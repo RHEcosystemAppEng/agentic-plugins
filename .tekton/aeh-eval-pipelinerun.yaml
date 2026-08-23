@@ -27,7 +27,7 @@ spec:
         description: Submission directory name under submissions/ (e.g. rh-sre/cve-impact)
       - name: SUBMISSION_REVISION
         type: string
-        default: "konflux-skills-evaluation"
+        default: "main"
         description: Git branch/tag/SHA of the submission repo
 
       # === LLM infrastructure ===
@@ -95,7 +95,7 @@ spec:
         description: URL of the Agentic Eval Flow pipeline repo containing evaluation scripts
       - name: PIPELINE_REPO_REVISION
         type: string
-        default: "feature/konflux-aeh-integration"
+        default: "main"
         description: Branch or SHA of the pipeline repo
 
     workspaces:
