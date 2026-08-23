@@ -26,3 +26,4 @@ spec:
   params:
     - name: SUBMISSION_DIR
       value: "rh-sre/playbook-executor"
+
