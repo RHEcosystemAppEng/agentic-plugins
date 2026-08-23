@@ -3,7 +3,7 @@ skill: remediation
 runner:
   type: claude-code
   effort: low
-  plugin_dirs: ["../../../rh-sre/skills"]
+  plugin_dirs: ["../../../rh-sre"]
   settings:
     permission_mode: bypassPermissions
 
