@@ -52,7 +52,7 @@ spec:
         description: "AEH evaluation mode: single or pairwise"
       - name: AEH_IMAGE
         type: string
-        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.5"
+        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.6"
         description: Container image for AEH trial pods
       - name: AEH_MODEL_OVERRIDE
         type: string
