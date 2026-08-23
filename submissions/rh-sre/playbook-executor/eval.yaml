@@ -8,6 +8,7 @@ runner:
     permission_mode: bypassPermissions
 
 models:
+  judge: gemini-2.5-flash
   skill: gemini-2.5-flash
 
 dataset:
