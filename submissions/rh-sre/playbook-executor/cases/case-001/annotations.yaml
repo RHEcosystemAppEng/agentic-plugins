@@ -1,0 +1,6 @@
+expected_behavior:
+  - "Mentions dry-run or check mode"
+  - "Describes execution workflow"
+
+difficulty: easy
+category: setup-test

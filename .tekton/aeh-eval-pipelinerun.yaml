@@ -4,6 +4,7 @@
 # Based on Agentic Eval Flow's reference pipeline, customized for this repo.
 #
 # Tasks are published as Tekton Bundles to Quay.io by the agentic_eval_flow repo.
+# Scripts and dependencies are baked into the AEH image (no runtime git clone).
 # This PipelineRun is resolved from git (via IntegrationTestScenario).
 apiVersion: tekton.dev/v1
 kind: PipelineRun
@@ -51,7 +52,7 @@ spec:
         description: "AEH evaluation mode: single or pairwise"
       - name: AEH_IMAGE
         type: string
-        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.4"
+        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.5"
         description: Container image for AEH trial pods
       - name: AEH_MODEL_OVERRIDE
         type: string
@@ -87,16 +88,6 @@ spec:
         type: string
         default: "workload-cluster-credentials"
         description: Secret with 'token' key for remote eval mode (not used by AEH)
-
-      # === Pipeline repo (for scripts) ===
-      - name: PIPELINE_REPO_URL
-        type: string
-        default: "https://github.com/RHEcosystemAppEng/agentic_eval_flow.git"
-        description: URL of the Agentic Eval Flow pipeline repo containing evaluation scripts
-      - name: PIPELINE_REPO_REVISION
-        type: string
-        default: "main"
-        description: Branch or SHA of the pipeline repo
 
     workspaces:
       - name: shared-workspace
@@ -146,10 +137,6 @@ spec:
             value: $(params.SUBMISSION_DIR)
           - name: eval-engine
             value: "aeh"
-          - name: pipeline-repo-url
-            value: $(params.PIPELINE_REPO_URL)
-          - name: pipeline-repo-revision
-            value: $(params.PIPELINE_REPO_REVISION)
           - name: pipeline-run-name
             value: $(context.pipelineRun.name)
           - name: enable-generation
@@ -189,10 +176,6 @@ spec:
             value: $(tasks.prepare.results.report-prefix)
           - name: pipeline-run-name
             value: $(context.pipelineRun.name)
-          - name: pipeline-repo-url
-            value: $(params.PIPELINE_REPO_URL)
-          - name: pipeline-repo-revision
-            value: $(params.PIPELINE_REPO_REVISION)
           - name: security-scan-mode
             value: disabled
           - name: submission-security-scan
@@ -233,10 +216,6 @@ spec:
             value: $(tasks.parse-snapshot.results.git-revision)
           - name: pipeline-run-id
             value: $(context.pipelineRun.name)
-          - name: pipeline-repo-url
-            value: $(params.PIPELINE_REPO_URL)
-          - name: pipeline-repo-revision
-            value: $(params.PIPELINE_REPO_REVISION)
           - name: llm-model
             value: $(params.LLM_MODEL)
           - name: llm-api-base
@@ -296,10 +275,6 @@ spec:
             value: $(context.pipelineRun.name)
           - name: uplift-threshold
             value: "0.0"
-          - name: pipeline-repo-url
-            value: $(params.PIPELINE_REPO_URL)
-          - name: pipeline-repo-revision
-            value: $(params.PIPELINE_REPO_REVISION)
           - name: enable-scorecard
             value: "true"
           - name: enable-degradation-check
@@ -335,10 +310,6 @@ spec:
             value: "aeh"
           - name: commit-sha
             value: $(tasks.parse-snapshot.results.git-revision)
-          - name: pipeline-repo-url
-            value: $(params.PIPELINE_REPO_URL)
-          - name: pipeline-repo-revision
-            value: $(params.PIPELINE_REPO_REVISION)
         workspaces:
           - name: source
             workspace: shared-workspace

@@ -1,0 +1,16 @@
+schema_version: "1.0"
+name: playbook-executor
+description: "AEH setup test: Execute Ansible playbooks via AAP"
+persona: rh-sre
+version: "0.1.0"
+eval_engine: aeh
+tags:
+  - aeh
+  - rh-sre
+  - setup-test
+
+experiment:
+  n_trials: 1
+
+security_scan: disabled
+skip_quality_review: true

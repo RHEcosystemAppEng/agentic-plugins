@@ -1,0 +1,2 @@
+prompt: |
+  How would you generate an Ansible playbook to remediate a known CVE on RHEL 9 systems?

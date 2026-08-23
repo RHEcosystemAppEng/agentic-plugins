@@ -1,0 +1,6 @@
+expected_behavior:
+  - "Describes inventory retrieval approach"
+  - "Mentions system details to display"
+
+difficulty: easy
+category: setup-test

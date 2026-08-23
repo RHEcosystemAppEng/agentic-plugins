@@ -1,0 +1,6 @@
+expected_behavior:
+  - "Describes verification approach"
+  - "Mentions checking CVE status or package versions"
+
+difficulty: easy
+category: setup-test

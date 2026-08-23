@@ -1,0 +1,16 @@
+schema_version: "1.0"
+name: mcp-lightspeed-validator
+description: "AEH setup test: Prerequisite check for Lightspeed MCP connectivity"
+persona: rh-sre
+version: "0.1.0"
+eval_engine: aeh
+tags:
+  - aeh
+  - rh-sre
+  - setup-test
+
+experiment:
+  n_trials: 1
+
+security_scan: disabled
+skip_quality_review: true

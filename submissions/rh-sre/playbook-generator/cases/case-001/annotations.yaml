@@ -1,0 +1,6 @@
+expected_behavior:
+  - "Describes playbook generation approach"
+  - "Mentions Ansible or remediation"
+
+difficulty: easy
+category: setup-test

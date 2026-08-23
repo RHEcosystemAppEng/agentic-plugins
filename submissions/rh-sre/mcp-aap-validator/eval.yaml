@@ -1,0 +1,32 @@
+skill: mcp-aap-validator
+
+runner:
+  type: claude-code
+  effort: low
+  plugin_dirs: ["../../../rh-sre/skills"]
+  settings:
+    permission_mode: bypassPermissions
+
+models:
+  skill: claude-sonnet
+
+dataset:
+  path: cases
+
+reward:
+  formula: weighted
+  score_range: [0, 1]
+  weights:
+    relevance: 1.0
+
+judges:
+  - name: relevance
+    type: llm
+    prompt: |
+      Rate whether the response is relevant to the request and demonstrates
+      understanding of the skill's domain. Score 1.0 if relevant, 0.0 if not.
+
+      Request: {{ inputs }}
+      Response: {{ outputs }}
+
+      Respond with JSON: {"score": <number>, "reason": "<explanation>"}

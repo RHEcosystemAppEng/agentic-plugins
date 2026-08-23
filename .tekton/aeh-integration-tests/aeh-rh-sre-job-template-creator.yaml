@@ -1,0 +1,28 @@
+apiVersion: appstudio.redhat.com/v1beta2
+kind: IntegrationTestScenario
+metadata:
+  name: aeh-rh-sre-job-template-creator
+  namespace: ai5-marketplace-tenant
+  labels:
+    appstudio.openshift.io/application: agentic-plugins
+    abevalflow/engine: aeh
+    abevalflow/persona: rh-sre
+spec:
+  application: agentic-plugins
+  resolverRef:
+    resolver: git
+    resourceKind: pipelinerun
+    params:
+      - name: url
+        value: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git
+      - name: revision
+        value: main
+      - name: pathInRepo
+        value: .tekton/aeh-eval-pipelinerun.yaml
+      - name: gitToken
+        value: agentic-plugins-gitlab-sa
+      - name: gitTokenKey
+        value: password
+  params:
+    - name: SUBMISSION_DIR
+      value: "rh-sre/job-template-creator"
