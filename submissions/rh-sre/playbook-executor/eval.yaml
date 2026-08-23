@@ -21,6 +21,7 @@ reward:
 
 judges:
   - name: relevance
+    score_range: [0, 1]
     type: llm
     prompt: |
       Rate whether the response is relevant to the request and demonstrates
