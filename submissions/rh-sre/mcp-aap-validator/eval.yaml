@@ -29,6 +29,6 @@ judges:
       understanding of the skill's domain. Score 1.0 if relevant, 0.0 if not.
 
       Request: {{ inputs }}
-      Response: {{ outputs }}
+      Response: {{ conversation }}
 
       Respond with JSON: {"score": <number>, "reason": "<explanation>"}
