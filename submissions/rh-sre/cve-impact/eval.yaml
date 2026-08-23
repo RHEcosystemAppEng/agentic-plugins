@@ -8,7 +8,7 @@ runner:
     permission_mode: bypassPermissions
 
 models:
-  skill: claude-sonnet
+  skill: gemini-2.5-flash
 
 dataset:
   path: cases
