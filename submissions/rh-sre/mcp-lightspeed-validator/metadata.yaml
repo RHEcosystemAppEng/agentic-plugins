@@ -12,5 +12,5 @@ tags:
 experiment:
   n_trials: 1
 
-security_scan: disabled
-skip_quality_review: true
+security_scan: warn
+skip_quality_review: false

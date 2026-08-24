@@ -177,15 +177,17 @@ spec:
           - name: pipeline-run-name
             value: $(context.pipelineRun.name)
           - name: security-scan-mode
-            value: disabled
+            value: "warn"
           - name: submission-security-scan
             value: $(tasks.prepare.results.security-scan)
           - name: submission-skip-quality-review
             value: $(tasks.prepare.results.skip-quality-review)
           - name: enable-quality-review
-            value: "false"
+            value: "true"
           - name: llm-base-url
             value: $(params.LLM_API_BASE)
+          - name: llm-model
+            value: $(params.LLM_MODEL)
         workspaces:
           - name: source
             workspace: shared-workspace
