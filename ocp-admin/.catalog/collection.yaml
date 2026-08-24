@@ -178,7 +178,7 @@ resources:
   url: https://docs.redhat.com/en/documentation/openshift_container_platform/
   description: Platform guides for administrators installing and operating OpenShift.
 - title: agentic-plugins repository
-  url: https://github.com/RHEcosystemAppEng/agentic-plugins
+  url: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
   description: Source repository for these packs, skills, and catalog metadata.
 - title: Red Hat Security Data
   url: https://security.access.redhat.com/
@@ -190,13 +190,13 @@ resources:
   url: https://osv.dev/
   description: Open Source Vulnerability database with cross-references to Go, PyPI, npm ecosystems.
 legal_resources:
-  license_agreement_url: https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/LICENSE
+  license_agreement_url: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/LICENSE
   privacy_policy_url: https://www.redhat.com/en/about/privacy-policy
 author:
   name: Red Hat Ecosystem Engineering
   email: eco-engineering@redhat.com
-homepage: https://github.com/RHEcosystemAppEng/agentic-plugins
-repository: https://github.com/RHEcosystemAppEng/agentic-plugins
+homepage: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
+repository: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
 license: Apache-2.0
 keywords:
 - openshift

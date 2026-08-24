@@ -13,7 +13,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/rh-sre/skills/remediation/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/rh-sre/skills/remediation/SKILL.md
   tags:
     - ai-skill
     - sre
@@ -21,7 +21,7 @@ metadata:
     - cve
     - security
   links:
-    - url: https://github.com/RHEcosystemAppEng/agentic-plugins
+    - url: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
       title: Source Repository
       icon: github
 spec:

@@ -503,7 +503,7 @@ See main repository [README.md](../README.md) for:
 
 ## References
 
-- [Agentic skill pack for Red Hat OpenShift administration repository](https://github.com/RHEcosystemAppEng/agentic-plugins/tree/main/ocp-admin) - Documentation and details for this skill pack
+- [Agentic skill pack for Red Hat OpenShift administration repository](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/tree/main/ocp-admin) - Documentation and details for this skill pack
 - [OpenShift Virtualization Documentation](https://docs.openshift.com/container-platform/latest/virt/about_virt/about-virt.html)
 - [KubeVirt User Guide](https://docs.openshift.com/container-platform/latest/virt/about_virt/about-virt.html)
 - [OpenShift MCP Server](https://github.com/openshift/openshift-mcp-server) - Documentation and details for the OpenShift MCP Server

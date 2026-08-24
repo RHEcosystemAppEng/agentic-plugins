@@ -878,7 +878,7 @@ See main repository [README.md](../README.md) for:
 
 ## References
 
-- [Agentic skill pack for Red Hat OpenShift administration repository](https://github.com/RHEcosystemAppEng/agentic-plugins/tree/main/ocp-admin) - Documentation and details for this skill pack
+- [Agentic skill pack for Red Hat OpenShift administration repository](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/tree/main/ocp-admin) - Documentation and details for this skill pack
 - [OpenShift Container Platform documentation](https://docs.redhat.com/en/documentation/openshift_container_platform/4.18) - Documentation for Red Hat OpenShift Container Platform
 - [Assisted Installer documentation](https://docs.redhat.com/en/documentation/assisted_installer_for_openshift_container_platform) - Documentation for Red Hat OpenShift Container Platform Assisted Installer
 - [Assisted Service MCP Server](https://github.com/openshift-assisted/assisted-service-mcp) - Documentation for Assisted Service MCP Server

@@ -164,4 +164,4 @@ rh-basic/
 - [Red Hat Product Lifecycle](https://access.redhat.com/product-life-cycles/)
 - [Red Hat CVE Database](https://access.redhat.com/security/security-updates/#/cve)
 - [Lola Package Manager](https://github.com/LobsterTrap/lola)
-- [Main Repository](https://github.com/RHEcosystemAppEng/agentic-plugins)
+- [Main Repository](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins)

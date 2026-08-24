@@ -11,7 +11,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/rh-basic/skills/red-hat-get-started/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/rh-basic/skills/red-hat-get-started/SKILL.md
   tags:
     - ai-skill
     - red-hat
@@ -19,7 +19,7 @@ metadata:
     - bootstrap
     - onboarding
   links:
-    - url: https://github.com/RHEcosystemAppEng/agentic-plugins
+    - url: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
       title: Source Repository
       icon: github
 spec:

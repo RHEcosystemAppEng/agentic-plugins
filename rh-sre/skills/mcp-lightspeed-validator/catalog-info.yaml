@@ -11,7 +11,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/rh-sre/skills/mcp-lightspeed-validator/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/rh-sre/skills/mcp-lightspeed-validator/SKILL.md
   tags:
     - ai-skill
     - sre
@@ -19,7 +19,7 @@ metadata:
     - validation
     - lightspeed
   links:
-    - url: https://github.com/RHEcosystemAppEng/agentic-plugins
+    - url: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins
       title: Source Repository
       icon: github
 spec:
