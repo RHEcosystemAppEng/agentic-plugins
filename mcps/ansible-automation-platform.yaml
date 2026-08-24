@@ -12,7 +12,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/rh-sre/mcps.json
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/rh-sre/mcps.json
   tags:
     - ansible
     - aap
