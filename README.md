@@ -2,14 +2,14 @@
 
 **Production-ready AI skills and automation for Red Hat platforms** — specialized plugins for SREs, developers, platform administrators, and AI engineers working with RHEL, OpenShift, and Red Hat automation platforms.
 
-[![Skill Check Tier 2](https://github.com/RHEcosystemAppEng/agentic-plugins/actions/workflows/tier-2-check.yaml/badge.svg)](https://github.com/RHEcosystemAppEng/agentic-plugins/actions/workflows/tier-2-check.yaml)
-[![Skill Check Tier 1](https://github.com/RHEcosystemAppEng/agentic-plugins/actions/workflows/tier-1-check.yaml/badge.svg)](https://github.com/RHEcosystemAppEng/agentic-plugins/actions/workflows/tier-1-check.yaml)
+[![Skill Check Tier 2](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/actions/workflows/tier-2-check.yaml/badge.svg)](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/actions/workflows/tier-2-check.yaml)
+[![Skill Check Tier 1](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/actions/workflows/tier-1-check.yaml/badge.svg)](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/actions/workflows/tier-1-check.yaml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Catalog](https://img.shields.io/badge/Catalog-Browse%20Marketplace-blueviolet)](https://rhecosystemappeng.github.io/agentic-catalog/)
 
 ---
 
-> **Browse the catalog:** The published marketplace UI is at [rhecosystemappeng.github.io/agentic-catalog](https://rhecosystemappeng.github.io/agentic-catalog/) — powered by [agentic-catalog](https://github.com/RHEcosystemAppEng/agentic-catalog).
+> **Browse the catalog:** The published marketplace UI is at [rhecosystemappeng.github.io/agentic-catalog](https://rhecosystemappeng.github.io/agentic-catalog/) — powered by [agentic-catalog](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins).
 > This repo is where skills are authored and maintained. The catalog aggregates content from here periodically.
 
 ---
@@ -32,10 +32,10 @@ The `eval/` directory contains skill evaluation reports (`report.json` + `report
 
 ### Download Skill Packs
 
-Pre-packaged ZIP files are available on the [Releases page](https://github.com/RHEcosystemAppEng/agentic-plugins/releases). The `latest` release is auto-updated on every merge to main. Each ZIP contains all skills for a pack with documentation included.
+Pre-packaged ZIP files are available on the [Releases page](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/releases). The `latest` release is auto-updated on every merge to main. Each ZIP contains all skills for a pack with documentation included.
 
 To use them:
-1. Go to the [latest release](https://github.com/RHEcosystemAppEng/agentic-plugins/releases/tag/latest)
+1. Go to the [latest release](https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/releases/tag/latest)
 2. Download the ZIP for your pack (e.g., `ocp-admin.zip`)
 3. Upload to your AI agent of choice (e.g., ChatGPT Custom GPT, Claude)
 
