@@ -188,6 +188,8 @@ spec:
             value: $(params.LLM_API_BASE)
           - name: llm-model
             value: $(params.LLM_MODEL)
+          - name: llm-api-key
+            value: $(params.LLM_API_KEY)
         workspaces:
           - name: source
             workspace: shared-workspace
