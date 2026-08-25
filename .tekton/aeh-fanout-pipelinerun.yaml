@@ -1,0 +1,424 @@
+# AEH Fanout Skill Evaluation Orchestrator for agentic-plugins
+#
+# Single entrypoint replacing the former one-IntegrationTestScenario-per-skill
+# pattern (12 files previously under aeh-integration-tests/). Triggered by
+# the single `aeh-fanout-orchestrator` IntegrationTestScenario on every push
+# to main, this pipeline:
+#
+#   1. Resolves the current commit SHA from the Konflux Snapshot
+#      (`parse-snapshot`).
+#   2. Walks the Compass catalog tree (scripts/catalog_tree.py) and, for
+#      each discovered skill, git-diffs its registered SHA (recorded in its
+#      catalog-info.yaml `backstage.io/source-location` annotation) against
+#      the current SHA to determine whether it actually changed
+#      (`discover-changed-skills`, scripts/detect_changed_skills.py).
+#   3. Fans out the existing `aeh-skill-eval` Pipeline (see
+#      aeh-skill-eval-pipeline.yaml), once per changed skill, via a Tekton
+#      Matrix over an array Result -- "Pipelines in Pipelines" + Matrix
+#      (`evaluate-skill`).
+#   4. Bumps every discovered skill's registered SHA to the current commit
+#      -- except skills that failed evaluation this run, which are left
+#      stale on purpose so they keep getting flagged as changed and
+#      automatically retried on future runs -- and pushes ONE batched
+#      commit (`update-registered-shas`, scripts/register_evaluation_results.py).
+#   5. Emits an aggregated Konflux TEST_OUTPUT (`emit-result`,
+#      scripts/aggregate_fanout_result.py).
+#
+# --- Pipeline-development knobs (never used in normal operation) ---------
+# Iterating on THIS pipeline is expensive if every run fans out over every
+# changed skill. Two optional top-level params keep dev iterations cheap:
+#   - SKILLS_OVERRIDE: comma-separated submission_dirs (e.g.
+#     "rh-sre/cve-impact,rh-virt/vm-create"). When non-empty, discovery is
+#     skipped entirely and exactly these skills are fanned out, regardless
+#     of whether they actually changed.
+#   - MAX_SKILLS: caps the discovered/overridden list to at most N skills
+#     (0 = unlimited, the default). E.g. set to "2" while debugging the
+#     orchestrator itself so it doesn't fan out over all 36 skills on every
+#     try.
+# Both are forwarded straight into `scripts/detect_changed_skills.py`'s
+# `--override`/`--limit` flags; see that script for details.
+#
+# --- Preventing an infinite evaluation loop -------------------------------
+# The commit in step 4 is itself a push to `main`, i.e. exactly the event
+# that re-triggers this whole pipeline. Two structural properties make that
+# safe (see the design plan section "Preventing an infinite evaluation
+# loop" for the full rationale):
+#   a) `detect_changed_skills.py` excludes each skill's own catalog-info.yaml
+#      from the diffed pathspec, so a commit that only touches
+#      catalog-info.yaml annotations can never itself register as a change.
+#   b) `register_evaluation_results.py` registers the PRE-commit evaluated
+#      SHA (parse-snapshot's git-revision), never the bot commit's own SHA.
+# Together, the very next (bot-triggered) run always sees an empty
+# `changed-skills` list and is a fast, cheap no-op -- not a recursive loop.
+#
+# --- Cluster-specific assumptions requiring validation before first use ---
+#   - Matrix fanout over a `pipelineRef` ("Pipelines in Pipelines") requires
+#     `enable-api-fields: alpha` in the cluster's `feature-flags` ConfigMap
+#     (namespace `tekton-pipelines` or `openshift-pipelines`). This could NOT
+#     be validated while authoring this pipeline (no authenticated session
+#     against the ai5-marketplace-tenant cluster was available):
+#
+#       oc get configmap feature-flags -n <tekton-pipelines-namespace> \
+#         -o jsonpath='{.data.enable-api-fields}'
+#
+#     If that isn't `alpha` (or applying this file is rejected), replace the
+#     `evaluate-skill` PipelineTask's `matrix`/`pipelineRef` below with a
+#     plain Task (Matrix-over-Task is stable/beta and universally supported)
+#     whose single step creates a child PipelineRun of `aeh-skill-eval` via
+#     `oc create -f -`, waits for it, and republishes its TEST_OUTPUT
+#     result -- same evaluation logic, without nesting a `pipelineRef`
+#     inside a matrixed PipelineTask.
+#   - `git push` in `update-registered-shas` uses the `agentic-plugins-gitlab-sa`
+#     Secret's `password` key (a GitLab access token; the same key the ITS
+#     git resolver already references) with the fixed `oauth2` username
+#     convention -- confirm this service account's token actually has push
+#     access to `main` before relying on this in production.
+#   - Base images (`registry.access.redhat.com/ubi9/python-311:latest`) are
+#     a reasonable default; pin to a digest once validated.
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: aeh-fanout-eval
+spec:
+  timeouts:
+    pipeline: "6h"
+    tasks: "3h"
+  pipelineSpec:
+    params:
+      - name: SNAPSHOT
+        type: string
+        description: Konflux Snapshot JSON with component details (provided automatically)
+
+      # === Pipeline-development knobs (leave defaults for normal operation) ===
+      - name: SKILLS_OVERRIDE
+        type: string
+        default: ""
+        description: "[dev-only] Comma-separated submission_dirs to evaluate, bypassing change detection entirely, e.g. rh-sre/cve-impact,rh-virt/vm-create"
+      - name: MAX_SKILLS
+        type: string
+        default: "0"
+        description: "[dev-only] Cap the number of fanned-out skills to at most N (0 = unlimited), to keep pipeline-development iterations cheap"
+
+      # === LLM infrastructure (forwarded to every fanned-out skill evaluation) ===
+      - name: LLM_API_KEY
+        type: string
+        default: "sk-dummy"
+      - name: LLM_API_BASE
+        type: string
+        default: "https://lite-llm-lite-llm.apps.ai5-devel.apps.eco-engineering.lab.eng.tlv2.redhat.com"
+      - name: LLM_MODEL
+        type: string
+        default: "gemini-2.5-flash"
+
+      # === AEH configuration (forwarded) ===
+      - name: AEH_MODE
+        type: string
+        default: "single"
+      - name: AEH_IMAGE
+        type: string
+        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1"
+      - name: AEH_MODEL_OVERRIDE
+        type: string
+        default: ""
+      - name: AEH_JUDGE_MODEL_OVERRIDE
+        type: string
+        default: ""
+      - name: AEH_RUNNER
+        type: string
+        default: "harbor"
+      - name: AEH_CONTROL_CONFIG
+        type: string
+        default: "eval-control.yaml"
+      - name: AEH_TREATMENT_CONFIG
+        type: string
+        default: "eval-treatment.yaml"
+      - name: AEH_KUBECONFIG_SECRET
+        type: string
+        default: "integration-test-kubeconfig"
+
+      # === External workload cluster (forwarded) ===
+      - name: WORKLOAD_NAMESPACE
+        type: string
+        default: "agentic-plugins-evaluation"
+      - name: WORKLOAD_CREDENTIALS_SECRET
+        type: string
+        default: "workload-cluster-credentials"
+
+    workspaces:
+      - name: shared-workspace
+        description: Forwarded, once per fanned-out skill, to the referenced aeh-skill-eval Pipeline.
+      - name: orchestrator-workspace
+        description: Holds the orchestrator's own full repo clone (discovery + SHA registration); kept separate from shared-workspace to avoid any collision with the AEH bundle tasks' internal workspace usage.
+
+    results:
+      - name: TEST_OUTPUT
+        description: Standardized Konflux test output, aggregated across all fanned-out skill evaluations
+        value: $(tasks.emit-result.results.TEST_OUTPUT)
+
+    tasks:
+      # ================================================================
+      # Stage 1: Parse the Konflux Snapshot (same bundle Task as
+      # aeh-skill-eval-pipeline.yaml)
+      # ================================================================
+      - name: parse-snapshot
+        taskRef:
+          resolver: bundles
+          params:
+            - name: name
+              value: parse-snapshot
+            - name: bundle
+              value: quay.io/ecosystem-appeng/abevalflow-task-parse-snapshot:AEH
+            - name: kind
+              value: task
+        params:
+          - name: SNAPSHOT
+            value: $(params.SNAPSHOT)
+
+      # ================================================================
+      # Stage 2: Discover which skills changed since their registered SHA
+      # ================================================================
+      - name: discover-changed-skills
+        runAfter: [parse-snapshot]
+        taskSpec:
+          params:
+            - name: current-sha
+              type: string
+            - name: skills-override
+              type: string
+            - name: max-skills
+              type: string
+          workspaces:
+            - name: source
+          results:
+            - name: changed-skills
+              type: array
+              description: Skills (submission_dir form, e.g. rh-sre/cve-impact) that changed since their last registered SHA
+          steps:
+            - name: clone-and-detect
+              image: registry.access.redhat.com/ubi9/python-311:latest
+              workingDir: $(workspaces.source.path)
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                microdnf install -y git-core >/dev/null 2>&1
+                pip install --quiet --no-cache-dir pyyaml
+
+                REPO_DIR="$(workspaces.source.path)/repo"
+                git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
+                cd "${REPO_DIR}"
+                git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
+                git checkout --quiet "$(params.current-sha)"
+
+                # --override/--limit are dev-only no-ops when left at their
+                # defaults ("" / "0") -- see scripts/detect_changed_skills.py
+                python3 scripts/detect_changed_skills.py \
+                  --current-sha "$(params.current-sha)" \
+                  --repo-root "${REPO_DIR}" \
+                  --override "$(params.skills-override)" \
+                  --limit "$(params.max-skills)" \
+                  --format json > "$(results.changed-skills.path)"
+
+                echo "changed-skills result:"
+                cat "$(results.changed-skills.path)"
+                echo
+        params:
+          - name: current-sha
+            value: $(tasks.parse-snapshot.results.git-revision)
+          - name: skills-override
+            value: $(params.SKILLS_OVERRIDE)
+          - name: max-skills
+            value: $(params.MAX_SKILLS)
+        workspaces:
+          - name: source
+            workspace: orchestrator-workspace
+
+      # ================================================================
+      # Stage 3: Fan out the existing aeh-skill-eval Pipeline, once per
+      # changed skill (Matrix + pipelineRef == "Pipelines in Pipelines")
+      # ================================================================
+      - name: evaluate-skill
+        runAfter: [discover-changed-skills]
+        matrix:
+          params:
+            - name: SUBMISSION_DIR
+              value: $(tasks.discover-changed-skills.results.changed-skills[*])
+        pipelineRef:
+          resolver: git
+          params:
+            - name: url
+              value: "https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git"
+            - name: revision
+              value: $(tasks.parse-snapshot.results.git-revision)
+            - name: pathInRepo
+              value: .tekton/aeh-skill-eval-pipeline.yaml
+            - name: kind
+              value: pipeline
+        params:
+          - name: SNAPSHOT
+            value: $(params.SNAPSHOT)
+          - name: SUBMISSION_REVISION
+            value: $(tasks.parse-snapshot.results.git-revision)
+          - name: LLM_API_KEY
+            value: $(params.LLM_API_KEY)
+          - name: LLM_API_BASE
+            value: $(params.LLM_API_BASE)
+          - name: LLM_MODEL
+            value: $(params.LLM_MODEL)
+          - name: AEH_MODE
+            value: $(params.AEH_MODE)
+          - name: AEH_IMAGE
+            value: $(params.AEH_IMAGE)
+          - name: AEH_MODEL_OVERRIDE
+            value: $(params.AEH_MODEL_OVERRIDE)
+          - name: AEH_JUDGE_MODEL_OVERRIDE
+            value: $(params.AEH_JUDGE_MODEL_OVERRIDE)
+          - name: AEH_RUNNER
+            value: $(params.AEH_RUNNER)
+          - name: AEH_CONTROL_CONFIG
+            value: $(params.AEH_CONTROL_CONFIG)
+          - name: AEH_TREATMENT_CONFIG
+            value: $(params.AEH_TREATMENT_CONFIG)
+          - name: AEH_KUBECONFIG_SECRET
+            value: $(params.AEH_KUBECONFIG_SECRET)
+          - name: WORKLOAD_NAMESPACE
+            value: $(params.WORKLOAD_NAMESPACE)
+          - name: WORKLOAD_CREDENTIALS_SECRET
+            value: $(params.WORKLOAD_CREDENTIALS_SECRET)
+        workspaces:
+          - name: shared-workspace
+            workspace: shared-workspace
+
+      # ================================================================
+      # Stage 4: Register results -- bump every discovered skill's SHA
+      # except ones that failed this run, single batched commit + push
+      # ================================================================
+      - name: update-registered-shas
+        runAfter: [evaluate-skill]
+        taskSpec:
+          params:
+            - name: current-sha
+              type: string
+            - name: changed-skills
+              type: array
+            - name: eval-outcomes
+              type: array
+          workspaces:
+            - name: source
+          steps:
+            - name: register-and-push
+              image: registry.access.redhat.com/ubi9/python-311:latest
+              workingDir: $(workspaces.source.path)/repo
+              env:
+                - name: CURRENT_SHA
+                  value: $(params.current-sha)
+                # agentic-plugins-gitlab-sa only has a `password` key (a
+                # GitLab access token) -- no `username` key exists. GitLab
+                # accepts any fixed placeholder username with a token as the
+                # password over HTTPS; `oauth2` is the conventional choice.
+                - name: GIT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: agentic-plugins-gitlab-sa
+                      key: password
+              command: ["bash", "-c"]
+              # Array params (`changed-skills`, `eval-outcomes`) are passed
+              # as real argv entries (not shell-parsed words) via the
+              # `bash -c 'script' "$0" "$@"` idiom below, so TEST_OUTPUT
+              # values containing spaces are never mis-split.
+              args:
+                - |
+                  set -euo pipefail
+                  shift  # drop the dummy $0 placeholder
+                  microdnf install -y git-core >/dev/null 2>&1
+                  pip install --quiet --no-cache-dir pyyaml
+
+                  python3 scripts/register_evaluation_results.py "$@"
+
+                  if git diff --quiet -- .; then
+                    echo "No registered-SHA changes to commit."
+                    exit 0
+                  fi
+
+                  git config user.name "agentic-plugins-bot"
+                  git config user.email "agentic-plugins-bot@redhat.com"
+                  git config credential.helper store
+                  echo "https://oauth2:${GIT_TOKEN}@gitlab.cee.redhat.com" > ~/.git-credentials
+
+                  git add -A
+                  git commit --quiet -m "chore(fanout): register skill SHAs at ${CURRENT_SHA} [skip-fanout]"
+                  git push --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git HEAD:main
+                - "bash"
+                - "--current-sha"
+                - "$(params.current-sha)"
+                - "--changed-skills"
+                - "$(params.changed-skills[*])"
+                - "--eval-outcomes"
+                - "$(params.eval-outcomes[*])"
+        params:
+          - name: current-sha
+            value: $(tasks.parse-snapshot.results.git-revision)
+          - name: changed-skills
+            value: $(tasks.discover-changed-skills.results.changed-skills[*])
+          - name: eval-outcomes
+            value: $(tasks.evaluate-skill.results.TEST_OUTPUT[*])
+        workspaces:
+          - name: source
+            workspace: orchestrator-workspace
+
+      # ================================================================
+      # Stage 5: Emit the aggregated Konflux TEST_OUTPUT
+      # ================================================================
+      - name: emit-result
+        runAfter: [update-registered-shas]
+        taskSpec:
+          params:
+            - name: changed-skills
+              type: array
+            - name: eval-outcomes
+              type: array
+          workspaces:
+            - name: source
+          results:
+            - name: TEST_OUTPUT
+              description: Standardized Konflux test output
+          steps:
+            - name: aggregate
+              image: registry.access.redhat.com/ubi9/python-311:latest
+              workingDir: $(workspaces.source.path)/repo
+              command: ["bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  shift
+                  python3 scripts/aggregate_fanout_result.py "$@" --output "$(results.TEST_OUTPUT.path)"
+                  cat "$(results.TEST_OUTPUT.path)"
+                  echo
+                - "bash"
+                - "--changed-skills"
+                - "$(params.changed-skills[*])"
+                - "--eval-outcomes"
+                - "$(params.eval-outcomes[*])"
+        params:
+          - name: changed-skills
+            value: $(tasks.discover-changed-skills.results.changed-skills[*])
+          - name: eval-outcomes
+            value: $(tasks.evaluate-skill.results.TEST_OUTPUT[*])
+        workspaces:
+          - name: source
+            workspace: orchestrator-workspace
+
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi
+    - name: orchestrator-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 256Mi

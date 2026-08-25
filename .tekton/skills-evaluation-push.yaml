@@ -1,3 +1,10 @@
+# NOTE: `on-cel-expression` below includes a loop-prevention guard for the
+# fanout orchestrator (.tekton/aeh-fanout-pipelinerun.yaml): its own
+# SHA-registration commit carries a `[skip-fanout]` marker in the commit
+# message, which is excluded here so the resulting build+eval cycle isn't
+# re-triggered by the orchestrator's own bookkeeping push. This is a pure
+# optimization (the orchestrator's diff logic already treats such a commit
+# as a no-op); it just avoids one extra, cheap, no-op pipeline run.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -8,7 +15,7 @@ metadata:
     pipelinesascode.tekton.dev/cancel-in-progress: "false"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
     pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch
-      == "main"
+      == "main" && !body.commits.exists(c, c.message.contains("[skip-fanout]"))
   labels:
     appstudio.openshift.io/application: agentic-plugins
     appstudio.openshift.io/component: skills-evaluation
