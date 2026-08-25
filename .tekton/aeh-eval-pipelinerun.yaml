@@ -89,25 +89,6 @@ spec:
         default: "workload-cluster-credentials"
         description: Secret with 'token' key for remote eval mode (not used by AEH)
 
-      # === PR-label evaluation gate ===
-      - name: GITLAB_API_URL
-        type: string
-        default: "https://gitlab.cee.redhat.com/api/v4"
-        description: GitLab API base URL for looking up the source MR's labels
-      - name: GITLAB_PROJECT
-        type: string
-        default: "ai5-marketplace/agentic-plugins"
-        description: GitLab project path (namespace/name) for the MR lookup
-      - name: REQUIRED_LABEL
-        type: string
-        default: "evaluate"
-        description: >-
-          Label that must be present on the merge request this push came
-          from for the evaluation to proceed. A push with no associated MR,
-          or an MR missing this label, skips prepare/test/evaluate/
-          analyze-scorecard/store entirely (emit-result still reports a
-          neutral SUCCESS so this never blocks the PR/merge).
-
     workspaces:
       - name: shared-workspace
     results:
@@ -134,104 +115,10 @@ spec:
             value: $(params.SNAPSHOT)
 
       # ================================================================
-      # Stage 1b: Check for the required PR label before evaluating
-      # ================================================================
-      # Neither Konflux's IntegrationTestScenario nor Pipelines-as-Code's
-      # CEL expressions can do this: ITS `contexts` is a fixed enum with no
-      # label filtering, and PAC's label-aware CEL (body.pull_request.labels)
-      # only works for pull_request-event payloads -- this pipeline runs off
-      # a push event (the merge to main), whose webhook body carries no MR
-      # reference or label data at all. The only way to know the source MR's
-      # labels is an API lookup by commit SHA, done here at runtime.
-      - name: check-pr-label
-        runAfter: [parse-snapshot]
-        taskSpec:
-          params:
-            - name: commit-sha
-              type: string
-            - name: gitlab-api-url
-              type: string
-            - name: gitlab-project
-              type: string
-            - name: required-label
-              type: string
-          results:
-            - name: should-evaluate
-              description: "'true' if the source MR has required-label, 'false' otherwise"
-          steps:
-            - name: check-label
-              image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
-              env:
-                - name: GITLAB_TOKEN
-                  valueFrom:
-                    secretKeyRef:
-                      name: agentic-plugins-gitlab-sa
-                      key: password
-                      optional: true
-              script: |
-                #!/usr/bin/env bash
-                set -uo pipefail
-                echo "=== Checking for '$(params.required-label)' label on the source MR ==="
-                echo "Commit: $(params.commit-sha)"
-
-                if [ -z "${GITLAB_TOKEN:-}" ]; then
-                  echo "WARNING: no GitLab token available -- defaulting to skip"
-                  echo -n "false" > "$(results.should-evaluate.path)"
-                  exit 0
-                fi
-
-                PROJECT_ENC=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$(params.gitlab-project)")
-                URL="$(params.gitlab-api-url)/projects/${PROJECT_ENC}/repository/commits/$(params.commit-sha)/merge_requests"
-
-                HTTP_RESPONSE=$(curl -sk --max-time 30 -w $'\n%{http_code}' -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "$URL")
-                HTTP_CHECK=$(echo "$HTTP_RESPONSE" | tail -1)
-                RESPONSE=$(echo "$HTTP_RESPONSE" | sed '$d')
-
-                if [ "$HTTP_CHECK" != "200" ]; then
-                  echo "WARNING: GitLab API returned HTTP $HTTP_CHECK -- defaulting to skip"
-                  echo "$RESPONSE"
-                  echo -n "false" > "$(results.should-evaluate.path)"
-                  exit 0
-                fi
-
-                HAS_LABEL=$(python3 -c "
-                import json, sys
-                try:
-                    mrs = json.loads(sys.argv[1])
-                except Exception:
-                    print('false'); sys.exit(0)
-                if not isinstance(mrs, list) or not mrs:
-                    print('false'); sys.exit(0)
-                label = sys.argv[2]
-                found = any(label in (mr.get('labels') or []) for mr in mrs)
-                print('true' if found else 'false')
-                " "$RESPONSE" "$(params.required-label)")
-
-                if [ "$HAS_LABEL" = "true" ]; then
-                  echo "Found '$(params.required-label)' label -- proceeding with evaluation"
-                else
-                  echo "No MR with '$(params.required-label)' label found for this commit -- skipping evaluation"
-                fi
-                echo -n "$HAS_LABEL" > "$(results.should-evaluate.path)"
-        params:
-          - name: commit-sha
-            value: $(tasks.parse-snapshot.results.git-revision)
-          - name: gitlab-api-url
-            value: $(params.GITLAB_API_URL)
-          - name: gitlab-project
-            value: $(params.GITLAB_PROJECT)
-          - name: required-label
-            value: $(params.REQUIRED_LABEL)
-
-      # ================================================================
       # Stage 2: Prepare (clone + validate submission)
       # ================================================================
       - name: prepare
-        runAfter: [parse-snapshot, check-pr-label]
-        when:
-          - input: $(tasks.check-pr-label.results.should-evaluate)
-            operator: in
-            values: ["true"]
+        runAfter: [parse-snapshot]
         taskRef:
           resolver: bundles
           params:
@@ -269,10 +156,6 @@ spec:
       # ================================================================
       - name: test
         runAfter: [prepare]
-        when:
-          - input: $(tasks.check-pr-label.results.should-evaluate)
-            operator: in
-            values: ["true"]
         taskRef:
           resolver: bundles
           params:
@@ -317,10 +200,6 @@ spec:
       - name: evaluate
         runAfter: [test]
         timeout: "3h"
-        when:
-          - input: $(tasks.check-pr-label.results.should-evaluate)
-            operator: in
-            values: ["true"]
         taskRef:
           resolver: bundles
           params:
@@ -380,10 +259,6 @@ spec:
       # ================================================================
       - name: analyze-scorecard
         runAfter: [evaluate]
-        when:
-          - input: $(tasks.check-pr-label.results.should-evaluate)
-            operator: in
-            values: ["true"]
         taskRef:
           resolver: bundles
           params:
@@ -417,10 +292,6 @@ spec:
       # ================================================================
       - name: store
         runAfter: [analyze-scorecard]
-        when:
-          - input: $(tasks.check-pr-label.results.should-evaluate)
-            operator: in
-            values: ["true"]
         taskRef:
           resolver: bundles
           params:
@@ -451,13 +322,6 @@ spec:
       # Stage 7: Emit Konflux TEST_OUTPUT
       # ================================================================
       - name: emit-result
-        # Deliberately NOT gated by `when`, and its params deliberately do
-        # NOT reference results from any task that when-gating can skip
-        # (prepare/test/evaluate/analyze-scorecard/store) -- Tekton
-        # cascade-skips any task that references a result from a skipped
-        # task, and this one must always run so the PipelineRun always
-        # produces the TEST_OUTPUT result Konflux requires. submission-name
-        # is left empty so the task derives it from submission-dir instead.
         runAfter: [store]
         taskRef:
           resolver: bundles
@@ -469,10 +333,8 @@ spec:
             - name: kind
               value: task
         params:
-          - name: submission-dir
-            value: $(params.SUBMISSION_DIR)
-          - name: should-evaluate
-            value: $(tasks.check-pr-label.results.should-evaluate)
+          - name: submission-name
+            value: $(tasks.prepare.results.submission-name)
         workspaces:
           - name: source
             workspace: shared-workspace
