@@ -251,6 +251,16 @@ spec:
           params:
             - name: submission-dir
               value: $(tasks.discover-changed-skills.results.changed-skills[*])
+        # NOTE: `revision` here resolves WHICH Task definition to fetch, and
+        # must be a static value -- Tekton resolves/validates every taskRef
+        # in the Pipeline's task graph up front, before any task has run, so
+        # a cross-task result reference (e.g. parse-snapshot's git-revision)
+        # is passed through unsubstituted and fails resolution with "Not
+        # Found" (confirmed live). This mirrors the ITS's own top-level
+        # resolverRef, which also pins `revision: main`. The actual commit
+        # under evaluation still flows correctly into the task via the
+        # `submission-revision` param below (a plain data value into an
+        # already-resolved task, which results CAN populate).
         taskRef:
           resolver: git
           params:
@@ -263,7 +273,7 @@ spec:
             - name: scmType
               value: gitlab
             - name: revision
-              value: $(tasks.parse-snapshot.results.git-revision)
+              value: main
             - name: pathInRepo
               value: .tekton/tasks/aeh-run-skill-eval-child.yaml
             - name: token
