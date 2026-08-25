@@ -371,13 +371,19 @@ spec:
                       key: password
               command: ["bash", "-c"]
               # Array params (`changed-skills`, `eval-outcomes`) are passed
-              # as real argv entries (not shell-parsed words) via the
-              # `bash -c 'script' "$0" "$@"` idiom below, so TEST_OUTPUT
-              # values containing spaces are never mis-split.
+              # as real argv entries (not shell-parsed words) via
+              # `bash -c 'script' arg0 arg1 arg2 ...` below: in that form,
+              # $0 is the FIRST arg after the script string (here the dummy
+              # "bash" placeholder), and $1.. (== "$@" inside the script,
+              # which never includes $0) are the real args -- so TEST_OUTPUT
+              # values containing spaces are never mis-split. NOTE: do not
+              # `shift` here -- $1 is already the first real arg, not a
+              # placeholder to discard (confirmed live: an earlier version
+              # of this script incorrectly `shift`ed, which discarded
+              # `--current-sha` and broke argparse).
               args:
                 - |
                   set -euo pipefail
-                  shift  # drop the dummy $0 placeholder
                   # registry.access.redhat.com/ubi9/python-311 already ships
                   # git and pip; no microdnf/package install needed.
                   pip install --quiet --no-cache-dir pyyaml
@@ -444,7 +450,6 @@ spec:
               args:
                 - |
                   set -euo pipefail
-                  shift
                   python3 scripts/aggregate_fanout_result.py "$@" --output "$(results.TEST_OUTPUT.path)"
                   cat "$(results.TEST_OUTPUT.path)"
                   echo
