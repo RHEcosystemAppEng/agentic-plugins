@@ -72,7 +72,10 @@ spec:
       description: TEST_OUTPUT copied from the child PipelineRun's own result
   steps:
     - name: run-and-wait
-      image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+      # Needs the `oc` CLI (confirmed live: ubi9/ubi-minimal does NOT
+      # include it; registry.redhat.io/openshift4/ose-cli does, along with
+      # bash).
+      image: registry.redhat.io/openshift4/ose-cli:latest
       script: |
         #!/usr/bin/env bash
         set -euo pipefail

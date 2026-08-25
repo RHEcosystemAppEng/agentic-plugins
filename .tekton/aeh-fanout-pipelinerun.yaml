@@ -200,7 +200,9 @@ spec:
               script: |
                 #!/usr/bin/env bash
                 set -euo pipefail
-                microdnf install -y git-core >/dev/null 2>&1
+                # registry.access.redhat.com/ubi9/python-311 already ships git
+                # and pip; no microdnf/package install needed (confirmed live:
+                # this image has no microdnf binary at all).
                 pip install --quiet --no-cache-dir pyyaml
 
                 REPO_DIR="$(workspaces.source.path)/repo"
@@ -358,7 +360,8 @@ spec:
                 - |
                   set -euo pipefail
                   shift  # drop the dummy $0 placeholder
-                  microdnf install -y git-core >/dev/null 2>&1
+                  # registry.access.redhat.com/ubi9/python-311 already ships
+                  # git and pip; no microdnf/package install needed.
                   pip install --quiet --no-cache-dir pyyaml
 
                   python3 scripts/register_evaluation_results.py "$@"
