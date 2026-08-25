@@ -1,0 +1,159 @@
+# Task used by the `evaluate-skill` Matrix fanout in
+# ../aeh-fanout-pipelinerun.yaml.
+#
+# Confirmed live against the ai5-marketplace-tenant cluster: Matrix fanout
+# directly over a `pipelineRef` PipelineTask ("Pipelines in Pipelines") is
+# REJECTED by the tekton-kueue admission webhook --
+#   "pipelineRef requires \"enable-api-fields\" feature gate to be \"alpha\"
+#    but it is \"beta\""
+# -- so this cluster cannot run the originally-designed approach. Instead,
+# the matrix fans out over this plain Task (Matrix-over-Task is stable/beta
+# and works fine), and each matrix leg's single step creates its own child
+# PipelineRun of the `aeh-skill-eval` Pipeline via `oc create -f -`, waits
+# for it, and republishes its TEST_OUTPUT result -- reusing exactly the same
+# evaluation logic without needing a nested `pipelineRef` on a matrixed
+# PipelineTask.
+#
+# This Task is resolved fresh from git at runtime (see the `evaluate-skill`
+# PipelineTask's `taskRef.resolver: git` in aeh-fanout-pipelinerun.yaml) --
+# it is never applied directly to the cluster, since the namespace's RBAC
+# does not permit creating/getting standalone `tasks.tekton.dev` objects
+# (confirmed live), only `pipelineruns.tekton.dev`.
+#
+# The PipelineRun's own ServiceAccount (see `taskRunTemplate.serviceAccountName`
+# in aeh-fanout-pipelinerun.yaml) needs RBAC to create/get/watch
+# `pipelineruns.tekton.dev` in this namespace for the `oc create`/`oc wait`
+# calls below to succeed.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: aeh-run-skill-eval-child
+spec:
+  description: >-
+    Creates a child PipelineRun of the aeh-skill-eval Pipeline for exactly
+    one skill, waits for it to finish, and republishes its TEST_OUTPUT
+    result. Used instead of a nested pipelineRef on a matrixed PipelineTask,
+    since this cluster's enable-api-fields is pinned at "beta", not "alpha".
+  params:
+    - name: submission-dir
+      type: string
+    - name: snapshot
+      type: string
+    - name: submission-revision
+      type: string
+    - name: llm-api-key
+      type: string
+    - name: llm-api-base
+      type: string
+    - name: llm-model
+      type: string
+    - name: aeh-mode
+      type: string
+    - name: aeh-image
+      type: string
+    - name: aeh-model-override
+      type: string
+    - name: aeh-judge-model-override
+      type: string
+    - name: aeh-runner
+      type: string
+    - name: aeh-control-config
+      type: string
+    - name: aeh-treatment-config
+      type: string
+    - name: aeh-kubeconfig-secret
+      type: string
+    - name: workload-namespace
+      type: string
+    - name: workload-credentials-secret
+      type: string
+  results:
+    - name: TEST_OUTPUT
+      description: TEST_OUTPUT copied from the child PipelineRun's own result
+  steps:
+    - name: run-and-wait
+      image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        SLUG="$(printf '%s' "$(params.submission-dir)" | tr '/' '-' | tr '[:upper:]' '[:lower:]')"
+        RUN_NAME="aeh-skill-eval-${SLUG}-$(date +%s)"
+
+        cat <<PIPELINERUN_EOF | oc create -f -
+        apiVersion: tekton.dev/v1
+        kind: PipelineRun
+        metadata:
+          name: ${RUN_NAME}
+        spec:
+          timeouts:
+            pipeline: "4h"
+            tasks: "3h"
+          pipelineRef:
+            resolver: git
+            params:
+              - name: org
+                value: "ai5-marketplace"
+              - name: repo
+                value: "agentic-plugins"
+              - name: serverURL
+                value: "https://gitlab.cee.redhat.com"
+              - name: scmType
+                value: "gitlab"
+              - name: revision
+                value: "$(params.submission-revision)"
+              - name: pathInRepo
+                value: .tekton/aeh-skill-eval-pipeline.yaml
+              - name: token
+                value: agentic-plugins-gitlab-sa
+              - name: tokenKey
+                value: password
+          params:
+            - name: SNAPSHOT
+              value: |
+                $(params.snapshot)
+            - name: SUBMISSION_DIR
+              value: "$(params.submission-dir)"
+            - name: SUBMISSION_REVISION
+              value: "$(params.submission-revision)"
+            - name: LLM_API_KEY
+              value: "$(params.llm-api-key)"
+            - name: LLM_API_BASE
+              value: "$(params.llm-api-base)"
+            - name: LLM_MODEL
+              value: "$(params.llm-model)"
+            - name: AEH_MODE
+              value: "$(params.aeh-mode)"
+            - name: AEH_IMAGE
+              value: "$(params.aeh-image)"
+            - name: AEH_MODEL_OVERRIDE
+              value: "$(params.aeh-model-override)"
+            - name: AEH_JUDGE_MODEL_OVERRIDE
+              value: "$(params.aeh-judge-model-override)"
+            - name: AEH_RUNNER
+              value: "$(params.aeh-runner)"
+            - name: AEH_CONTROL_CONFIG
+              value: "$(params.aeh-control-config)"
+            - name: AEH_TREATMENT_CONFIG
+              value: "$(params.aeh-treatment-config)"
+            - name: AEH_KUBECONFIG_SECRET
+              value: "$(params.aeh-kubeconfig-secret)"
+            - name: WORKLOAD_NAMESPACE
+              value: "$(params.workload-namespace)"
+            - name: WORKLOAD_CREDENTIALS_SECRET
+              value: "$(params.workload-credentials-secret)"
+          workspaces:
+            - name: shared-workspace
+              volumeClaimTemplate:
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests:
+                      storage: 1Gi
+        PIPELINERUN_EOF
+
+        oc wait "pipelinerun/${RUN_NAME}" --for=condition=Succeeded --timeout=4h || true
+
+        oc get "pipelinerun/${RUN_NAME}" \
+          -o jsonpath='{.status.results[?(@.name=="TEST_OUTPUT")].value}' \
+          > "$(results.TEST_OUTPUT.path)"

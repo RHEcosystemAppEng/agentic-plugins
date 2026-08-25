@@ -234,59 +234,78 @@ spec:
 
       # ================================================================
       # Stage 3: Fan out the existing aeh-skill-eval Pipeline, once per
-      # changed skill (Matrix + pipelineRef == "Pipelines in Pipelines")
+      # changed skill.
+      #
+      # Matrix + nested pipelineRef ("Pipelines in Pipelines") was the
+      # original design, but is REJECTED by this cluster's tekton-kueue
+      # admission webhook (enable-api-fields is pinned at "beta", not
+      # "alpha" -- confirmed live). Instead, Matrix fans out over the plain
+      # `aeh-run-skill-eval-child` Task (Matrix-over-Task is stable/beta),
+      # whose single step creates its own child PipelineRun of
+      # `aeh-skill-eval` per matrix leg -- see
+      # .tekton/tasks/aeh-run-skill-eval-child.yaml.
       # ================================================================
       - name: evaluate-skill
         runAfter: [discover-changed-skills]
         matrix:
           params:
-            - name: SUBMISSION_DIR
+            - name: submission-dir
               value: $(tasks.discover-changed-skills.results.changed-skills[*])
-        pipelineRef:
+        taskRef:
           resolver: git
           params:
-            - name: url
-              value: "https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git"
+            - name: org
+              value: ai5-marketplace
+            - name: repo
+              value: agentic-plugins
+            - name: serverURL
+              value: https://gitlab.cee.redhat.com
+            - name: scmType
+              value: gitlab
             - name: revision
               value: $(tasks.parse-snapshot.results.git-revision)
             - name: pathInRepo
-              value: .tekton/aeh-skill-eval-pipeline.yaml
+              value: .tekton/tasks/aeh-run-skill-eval-child.yaml
+            - name: token
+              value: agentic-plugins-gitlab-sa
+            - name: tokenKey
+              value: password
             - name: kind
-              value: pipeline
+              value: task
+        # `submission-dir` is supplied per matrix combination via
+        # `matrix.params` above (matching the Task's own `submission-dir`
+        # param) -- it must NOT be repeated in this static `params` list.
         params:
-          - name: SNAPSHOT
+          - name: snapshot
             value: $(params.SNAPSHOT)
-          - name: SUBMISSION_REVISION
+          - name: submission-revision
             value: $(tasks.parse-snapshot.results.git-revision)
-          - name: LLM_API_KEY
+          - name: llm-api-key
             value: $(params.LLM_API_KEY)
-          - name: LLM_API_BASE
+          - name: llm-api-base
             value: $(params.LLM_API_BASE)
-          - name: LLM_MODEL
+          - name: llm-model
             value: $(params.LLM_MODEL)
-          - name: AEH_MODE
+          - name: aeh-mode
             value: $(params.AEH_MODE)
-          - name: AEH_IMAGE
+          - name: aeh-image
             value: $(params.AEH_IMAGE)
-          - name: AEH_MODEL_OVERRIDE
+          - name: aeh-model-override
             value: $(params.AEH_MODEL_OVERRIDE)
-          - name: AEH_JUDGE_MODEL_OVERRIDE
+          - name: aeh-judge-model-override
             value: $(params.AEH_JUDGE_MODEL_OVERRIDE)
-          - name: AEH_RUNNER
+          - name: aeh-runner
             value: $(params.AEH_RUNNER)
-          - name: AEH_CONTROL_CONFIG
+          - name: aeh-control-config
             value: $(params.AEH_CONTROL_CONFIG)
-          - name: AEH_TREATMENT_CONFIG
+          - name: aeh-treatment-config
             value: $(params.AEH_TREATMENT_CONFIG)
-          - name: AEH_KUBECONFIG_SECRET
+          - name: aeh-kubeconfig-secret
             value: $(params.AEH_KUBECONFIG_SECRET)
-          - name: WORKLOAD_NAMESPACE
+          - name: workload-namespace
             value: $(params.WORKLOAD_NAMESPACE)
-          - name: WORKLOAD_CREDENTIALS_SECRET
+          - name: workload-credentials-secret
             value: $(params.WORKLOAD_CREDENTIALS_SECRET)
-        workspaces:
-          - name: shared-workspace
-            workspace: shared-workspace
 
       # ================================================================
       # Stage 4: Register results -- bump every discovered skill's SHA

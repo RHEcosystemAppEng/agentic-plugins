@@ -7,14 +7,21 @@
 # is (or becomes) registered in the catalog-info.yaml spec.targets tree is
 # automatically covered without adding another ITS file here.
 #
-# NOTE on private-repo auth: use `token`/`tokenKey`, NOT `gitToken`/
-# `gitTokenKey`. The latter is a valid upstream Tekton git-resolver param
-# pair, but Konflux's integration-service controller only recognizes
-# `token`/`tokenKey` when normalizing an IntegrationTestScenario's
-# resolverRef -- anything else is silently dropped (confirmed live: applying
-# with `gitToken`/`gitTokenKey` resulted in a spec with NO auth params at
-# all, and the resulting PipelineRun failed resolution with "authentication
-# required"). See https://konflux-ci.dev/docs/testing/integration/accessing-private-repositories/
+# NOTE on private-repo auth: Tekton's git resolver has two distinct modes
+# with DIFFERENT auth param pairs (https://tekton.dev/docs/pipelines/git-resolver/):
+#   - `url` + clone mode              -> auth via `gitToken`/`gitTokenKey`
+#   - `org`+`repo`+`scmType` API mode -> auth via `token`/`tokenKey`
+# We use the API mode below (org/repo/serverURL/scmType), NOT `url`, for two
+# reasons confirmed live against this cluster:
+#   1. Konflux's integration-service controller silently drops `gitToken`/
+#      `gitTokenKey` when normalizing an IntegrationTestScenario's
+#      resolverRef -- it only forwards `token`/`tokenKey`.
+#   2. `token`/`tokenKey` only take effect in Tekton's API mode, which
+#      requires `org`+`repo`(+`serverURL`+`scmType`) instead of `url`. Using
+#      `url` alongside `token`/`tokenKey` (as originally tried) resolves as
+#      anonymous clone mode and still fails with "authentication required".
+# This matches Konflux's own documented example:
+# https://konflux-ci.dev/docs/testing/integration/accessing-private-repositories/
 apiVersion: appstudio.redhat.com/v1beta2
 kind: IntegrationTestScenario
 metadata:
@@ -29,8 +36,14 @@ spec:
     resolver: git
     resourceKind: pipelinerun
     params:
-      - name: url
-        value: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git
+      - name: org
+        value: ai5-marketplace
+      - name: repo
+        value: agentic-plugins
+      - name: serverURL
+        value: https://gitlab.cee.redhat.com
+      - name: scmType
+        value: gitlab
       - name: revision
         value: main
       - name: pathInRepo
