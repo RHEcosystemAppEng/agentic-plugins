@@ -6,6 +6,15 @@
 # registered SHA against the current commit -- so any skill in any pack that
 # is (or becomes) registered in the catalog-info.yaml spec.targets tree is
 # automatically covered without adding another ITS file here.
+#
+# NOTE on private-repo auth: use `token`/`tokenKey`, NOT `gitToken`/
+# `gitTokenKey`. The latter is a valid upstream Tekton git-resolver param
+# pair, but Konflux's integration-service controller only recognizes
+# `token`/`tokenKey` when normalizing an IntegrationTestScenario's
+# resolverRef -- anything else is silently dropped (confirmed live: applying
+# with `gitToken`/`gitTokenKey` resulted in a spec with NO auth params at
+# all, and the resulting PipelineRun failed resolution with "authentication
+# required"). See https://konflux-ci.dev/docs/testing/integration/accessing-private-repositories/
 apiVersion: appstudio.redhat.com/v1beta2
 kind: IntegrationTestScenario
 metadata:
@@ -26,7 +35,7 @@ spec:
         value: main
       - name: pathInRepo
         value: .tekton/aeh-fanout-pipelinerun.yaml
-      - name: gitToken
+      - name: token
         value: agentic-plugins-gitlab-sa
-      - name: gitTokenKey
+      - name: tokenKey
         value: password
