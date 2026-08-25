@@ -205,6 +205,13 @@ spec:
                 # this image has no microdnf binary at all).
                 pip install --quiet --no-cache-dir pyyaml
 
+                # gitlab.cee.redhat.com's cert chains to Red Hat's internal
+                # root CA, which this minimal image doesn't trust by default
+                # (confirmed live: "self-signed certificate in certificate
+                # chain"). Accepted tradeoff: skip TLS verification here
+                # rather than mounting the cluster's trusted-ca ConfigMap.
+                export GIT_SSL_NO_VERIFY=true
+
                 REPO_DIR="$(workspaces.source.path)/repo"
                 git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
                 cd "${REPO_DIR}"
@@ -363,6 +370,11 @@ spec:
                   # registry.access.redhat.com/ubi9/python-311 already ships
                   # git and pip; no microdnf/package install needed.
                   pip install --quiet --no-cache-dir pyyaml
+
+                  # See discover-changed-skills for why: accepted tradeoff,
+                  # skip TLS verification for the eventual git push below
+                  # rather than mounting the cluster's trusted-ca ConfigMap.
+                  export GIT_SSL_NO_VERIFY=true
 
                   python3 scripts/register_evaluation_results.py "$@"
 
