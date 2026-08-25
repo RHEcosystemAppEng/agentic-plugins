@@ -1,0 +1,718 @@
+# "Baked" single-Task AEH skill evaluation, merged from the 7 chained Tasks
+# in aeh-skill-eval-pipeline.yaml (which themselves mirror
+# agentic_eval_flow's pipeline/tasks/konflux/{prepare,test,evaluate,
+# analyze-scorecard,store,emit-result}.yaml -- parse-snapshot is dropped,
+# see below).
+#
+# WHY THIS EXISTS: Matrix fanout over a Task is native/stable on this
+# cluster; Matrix fanout over a Pipeline ("Pipelines in Pipelines") is not
+# (enable-api-fields is pinned at "beta"). The 7-stage AEH logic has real
+# per-skill data dependencies between stages (e.g. `test` needs `prepare`'s
+# submission-name) that Tekton's Matrix cannot correlate correctly across
+# independently-matrixed chained PipelineTasks (a documented limitation --
+# only whole-array aggregation is supported, not "my lane's" result). The
+# fix: merge all stages into ONE Task's sequential steps. Steps in a single
+# Task share one pod/workspace, so cross-stage values are passed via plain
+# files under `${LEG_DIR}/.baked-vars/` instead of Tekton's
+# `$(tasks.X.results.Y)` (a Pipeline-only construct) -- this is a mechanical
+# rewiring of *how* values move between stages, not a reimplementation of
+# what each stage does. Every step below uses the exact same
+# `agent-eval-harness:v1.1.1` image and script logic as the upstream
+# agentic_eval_flow Tasks it was ported from (see the comment above each
+# step), with the following intentional trims -- all dead code for THIS
+# pipeline's fixed configuration, not functionality loss:
+#   - parse-snapshot: dropped entirely. The orchestrator's own top-level
+#     parse-snapshot (in aeh-fanout-pipelinerun.yaml) already resolved the
+#     commit SHA once; re-deriving it per fanned-out skill was redundant.
+#   - prepare's generate-tests step: dropped (enable-generation is always
+#     "false" for AEH skill submissions).
+#   - test/store's eval-engine=="mcpchecker" early-exits: dropped (this
+#     pipeline always uses eval-engine=aeh).
+#   - evaluate's remote-mode block and a2a/mcpchecker/ase/harbor branches:
+#     dropped (this pipeline always uses eval-mode=local, eval-engine=aeh).
+#   - analyze-scorecard's check-degradation step: dropped (this pipeline
+#     always sets enable-degradation-check=false).
+#
+# CONCURRENCY: Matrix fans out multiple TaskRuns of this Task in PARALLEL,
+# all sharing the SAME `shared-workspace` PVC (bound once at the Pipeline
+# level, not per-leg). Every step below therefore first computes
+# `LEG_DIR="$(workspaces.source.path)/legs/<slug of submission-dir>"` and
+# does ALL its work under that leg-private subdirectory -- never directly
+# at the workspace root -- so concurrent skills (e.g. `clone-repo`'s
+# clean-checkout `rm -rf`) can never collide with or clobber each other.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: aeh-skill-eval-baked
+spec:
+  description: >-
+    Runs a single skill's full AEH evaluation (clone, validate, security
+    scan, quality review, evaluate, analyze/scorecard, store, emit) as one
+    Task, so Matrix can fan out over it natively -- one TaskRun per changed
+    skill, no child-PipelineRun spawning required. Safe for concurrent
+    matrix legs sharing one workspace (see CONCURRENCY note above).
+  params:
+    - name: submission-dir
+      type: string
+      description: Submission directory name under submissions/ (AEH convention, e.g. rh-sre/cve-impact)
+    - name: submission-revision
+      type: string
+      description: Commit SHA of the submissions repo to evaluate
+    - name: llm-api-key
+      type: string
+      default: "sk-dummy"
+    - name: llm-api-base
+      type: string
+      default: ""
+    - name: llm-model
+      type: string
+      default: "gemini-2.5-flash"
+    - name: aeh-mode
+      type: string
+      default: "single"
+    - name: aeh-image
+      type: string
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1"
+    - name: aeh-model-override
+      type: string
+      default: ""
+    - name: aeh-judge-model-override
+      type: string
+      default: ""
+    - name: aeh-runner
+      type: string
+      default: "harbor"
+    - name: aeh-control-config
+      type: string
+      default: "eval-control.yaml"
+    - name: aeh-treatment-config
+      type: string
+      default: "eval-treatment.yaml"
+    - name: aeh-kubeconfig-secret
+      type: string
+      default: "integration-test-kubeconfig"
+    - name: workload-namespace
+      type: string
+      default: "agentic-plugins-evaluation"
+    - name: workload-credentials-secret
+      type: string
+      default: "workload-cluster-credentials"
+  workspaces:
+    - name: source
+      description: >-
+        Shared across ALL concurrent matrix legs. Each step computes its own
+        LEG_DIR subdirectory first -- see the CONCURRENCY note above.
+  results:
+    - name: TEST_OUTPUT
+      description: Standardized Konflux test output
+  volumes:
+    - name: aeh-kubeconfig
+      secret:
+        secretName: $(params.aeh-kubeconfig-secret)
+        optional: true
+  steps:
+    # ================================================================
+    # Ported from agentic_eval_flow pipeline/tasks/konflux/prepare.yaml,
+    # step "clone-repo" (repo-url/revision hardcoded to this repo; the
+    # branch-first shallow-clone fallback is dropped since our revision
+    # is always a commit SHA, never a branch/tag).
+    # ================================================================
+    - name: clone-repo
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      env:
+        - name: GIT_SSL_NO_VERIFY
+          value: "true"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== PREPARE: Clone Repository ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        REVISION="$(params.submission-revision)"
+        mkdir -p "${LEG_DIR}"
+        git config --global --add safe.directory "${LEG_DIR}"
+        rm -rf "${LEG_DIR:?}"/{,.[!.],..?}* 2>/dev/null || true
+        echo "Cloning https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git @ ${REVISION}"
+        git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${LEG_DIR}"
+        cd "${LEG_DIR}"
+        git checkout --quiet "${REVISION}"
+        echo "Cloned at $(git rev-parse HEAD)"
+        mkdir -p "${LEG_DIR}/.baked-vars"
+
+    # ================================================================
+    # Ported from prepare.yaml, step "validate" (generate-tests step
+    # dropped -- enable-generation is always false here).
+    # Cross-step values (submission-name, report-prefix, security-scan
+    # mode, security-scan-use-llm, skip-quality-review) are written to
+    # .baked-vars/ instead of $(results.*.path), since later STEPS in
+    # this same Task read them back directly (no Pipeline-level
+    # $(tasks.X.results.Y) addressing needed within one Task).
+    # ================================================================
+    - name: validate
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== PREPARE: Validate Submission ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        PIPELINE_DIR="/opt/agent-eval-harness"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        cd "$PIPELINE_DIR"
+        export PYTHONPATH="$PIPELINE_DIR"
+        python scripts/validate.py "$SUBMISSION_PATH" --eval-engine aeh \
+          --aeh-mode "$(params.aeh-mode)" \
+          --aeh-control-config "$(params.aeh-control-config)" \
+          --aeh-treatment-config "$(params.aeh-treatment-config)" \
+          | tee /tmp/validation-output.json
+        REPORTS_DIR="${LEG_DIR}/reports/$(params.submission-dir)"
+        mkdir -p "$REPORTS_DIR"
+        cp /tmp/validation-output.json "$REPORTS_DIR/validation.json"
+        VALID=$(python3 -c "import json; print(json.load(open('/tmp/validation-output.json'))['valid'])")
+        if [ "$VALID" != "True" ]; then
+          echo "Validation FAILED"
+          exit 1
+        fi
+        python3 -c "
+        import yaml, sys
+        meta = yaml.safe_load(open(sys.argv[1]))
+        print(meta['name'], end='')
+        " "$SUBMISSION_PATH/metadata.yaml" > "$VARS_DIR/submission-name"
+        python3 -c "
+        import yaml, sys
+        meta = yaml.safe_load(open(sys.argv[1]))
+        print(meta.get('security_scan', 'warn'), end='')
+        " "$SUBMISSION_PATH/metadata.yaml" > "$VARS_DIR/submission-security-scan"
+        python3 -c "
+        import yaml, sys
+        meta = yaml.safe_load(open(sys.argv[1]))
+        print(str(meta.get('security_scan_use_llm', True)).lower(), end='')
+        " "$SUBMISSION_PATH/metadata.yaml" > "$VARS_DIR/security-scan-use-llm"
+        python3 -c "
+        import yaml, sys
+        meta = yaml.safe_load(open(sys.argv[1]))
+        print(str(meta.get('skip_quality_review', False)).lower(), end='')
+        " "$SUBMISSION_PATH/metadata.yaml" > "$VARS_DIR/skip-quality-review"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        TIMESTAMP=$(date -u +%Y%m%d_%H%M%S)
+        echo -n "${TIMESTAMP}_${SUBMISSION_NAME}_$(context.taskRun.name)" > "$VARS_DIR/report-prefix"
+        echo "Validation PASSED"
+        echo "Submission: $SUBMISSION_NAME"
+        echo "Report prefix: $(cat "$VARS_DIR/report-prefix")"
+
+    # ================================================================
+    # Ported from test.yaml, steps "setup" + "security-scan" merged
+    # (mcpchecker early-exit dropped -- always eval-engine=aeh here).
+    # ================================================================
+    - name: security-scan
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      env:
+        - name: LLM_API_KEY
+          value: "$(params.llm-api-key)"
+        # See sitecustomize.py in the AEH image: Python's openai/anthropic
+        # clients don't honor NODE_TLS_REJECT_UNAUTHORIZED/PYTHONHTTPSVERIFY
+        # for the internal LiteLLM route's self-signed cert.
+        - name: AEH_INSECURE_SSL
+          value: "1"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== TEST: Security Scan ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        SCAN_MODE=$(cat "$VARS_DIR/submission-security-scan")
+        USE_LLM=$(cat "$VARS_DIR/security-scan-use-llm")
+        if [ "$SCAN_MODE" = "disabled" ]; then
+          echo "Security scanning disabled"
+          exit 0
+        fi
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+        JSON_PATH="$REPORT_DIR/security-scan.json"
+        SARIF_PATH="$REPORT_DIR/security-scan.sarif"
+        mkdir -p "$REPORT_DIR"
+        if [ -d "$SUBMISSION_PATH/skills" ] && [ -f "$SUBMISSION_PATH/skills/SKILL.md" ]; then
+          SUBMISSION_PATH="$SUBMISSION_PATH/skills"
+        fi
+        if [ -f "$SUBMISSION_PATH/eval.yaml" ]; then
+          cat > /tmp/resolve_skill_dir.py << 'PYEOF'
+        import sys
+        import yaml
+        from pathlib import Path
+
+        submission_dir = Path(sys.argv[1])
+        data = yaml.safe_load((submission_dir / "eval.yaml").read_text()) or {}
+        skill_name = data.get("skill") or (data.get("execution") or {}).get("skill")
+        plugin_dirs = (data.get("runner") or {}).get("plugin_dirs") or []
+
+        for rel in plugin_dirs:
+            root = (submission_dir / str(rel)).resolve()
+            candidates = []
+            if skill_name:
+                candidates.append(root / str(skill_name))
+                candidates.append(root / "skills" / str(skill_name))
+            candidates.append(root)
+            for cand in candidates:
+                if (cand / "SKILL.md").is_file():
+                    print(cand)
+                    sys.exit(0)
+        sys.exit(1)
+        PYEOF
+          RESOLVED_SKILL_DIR=$(python3 /tmp/resolve_skill_dir.py "$SUBMISSION_PATH" 2>/dev/null || true)
+          if [ -n "$RESOLVED_SKILL_DIR" ]; then
+            echo "Resolved AEH skill directory for scanning: $RESOLVED_SKILL_DIR"
+            SUBMISSION_PATH="$RESOLVED_SKILL_DIR"
+          fi
+        fi
+        SCANNER_VENV=/tmp/skill-scanner-venv
+        SCANNER_READY=true
+        if ! python3 -m venv "$SCANNER_VENV" 2>&1 | tail -30; then
+          SCANNER_READY=false
+        fi
+        if [ "$SCANNER_READY" = "true" ]; then
+          SITECUSTOMIZE_SRC=$(python3 -c "import sitecustomize, os; print(os.path.abspath(sitecustomize.__file__))" 2>/dev/null || true)
+          SCANNER_VENV_SITE=$("$SCANNER_VENV/bin/python3" -c "import site; print(site.getsitepackages()[0])" 2>/dev/null || true)
+          if [ -n "$SITECUSTOMIZE_SRC" ] && [ -n "$SCANNER_VENV_SITE" ]; then
+            cp "$SITECUSTOMIZE_SRC" "$SCANNER_VENV_SITE/sitecustomize.py"
+          fi
+        fi
+        if [ "$SCANNER_READY" = "true" ] \
+            && ! "$SCANNER_VENV/bin/pip" install --quiet --no-cache-dir 'cisco-ai-skill-scanner==2.0.11' 2>&1 | tail -30; then
+          SCANNER_READY=false
+        fi
+        if [ "$SCANNER_READY" != "true" ]; then
+          echo "WARNING: failed to install cisco-ai-skill-scanner, skipping security scan"
+          exit 0
+        fi
+        SCANNER_CMD=("$SCANNER_VENV/bin/skill-scanner" scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
+        if [ "$SCAN_MODE" = "block" ]; then
+          SCANNER_CMD+=(--fail-on-severity high)
+        fi
+        if [ "$USE_LLM" = "true" ]; then
+          SCANNER_CMD+=(--use-llm)
+          export SKILL_SCANNER_LLM_PROVIDER="openai"
+          export SKILL_SCANNER_LLM_MODEL="openai/$(params.llm-model)"
+          export SKILL_SCANNER_LLM_API_KEY="${LLM_API_KEY:-}"
+          export SKILL_SCANNER_LLM_BASE_URL="$(params.llm-api-base)"
+        fi
+        set +e
+        "${SCANNER_CMD[@]}" 2>&1 | tee /tmp/scan-output.txt
+        SCAN_EXIT=$?
+        set -e
+        if [ "$SCAN_MODE" = "block" ] && [ "$SCAN_EXIT" -ne 0 ]; then
+          echo "ERROR: security scan blocked (mode=block, exit=$SCAN_EXIT)"
+          exit 1
+        fi
+        echo "Security scan complete"
+
+    # ================================================================
+    # Ported from test.yaml, step "quality-review".
+    # ================================================================
+    - name: quality-review
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      env:
+        - name: LLM_API_KEY
+          value: "$(params.llm-api-key)"
+        - name: AEH_INSECURE_SSL
+          value: "1"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== TEST: Quality Review ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_SKIP=$(cat "$VARS_DIR/skip-quality-review")
+        if [ "$SUBMISSION_SKIP" = "true" ]; then
+          echo "Quality review disabled (skip_quality_review=true)"
+          exit 0
+        fi
+        PIPELINE_DIR="/opt/agent-eval-harness"
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        cd "$PIPELINE_DIR"
+        export PYTHONPATH="$PIPELINE_DIR"
+        export LLM_BASE_URL="$(params.llm-api-base)"
+        export LLM_MODEL="$(params.llm-model)"
+        set +e
+        python scripts/test_quality_review.py "$SUBMISSION_PATH" | tee /tmp/review-output.json
+        set -e
+        cp /tmp/review-output.json "${LEG_DIR}/_ai_review.json" 2>/dev/null || true
+        PASSED=$(python3 -c "import json; print(str(json.load(open('/tmp/review-output.json')).get('passed', False)).lower())" 2>/dev/null || echo "true")
+        echo "Quality review: passed=$PASSED"
+
+    # ================================================================
+    # Ported from evaluate.yaml, AEH-local branch only (remote mode and
+    # the a2a/mcpchecker/ase/harbor engine branches are dropped -- this
+    # pipeline always uses eval-mode=local, eval-engine=aeh).
+    # ================================================================
+    - name: run-eval
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      volumeMounts:
+        - name: aeh-kubeconfig
+          mountPath: /tmp/aeh-kubeconfig
+          readOnly: true
+      env:
+        - name: OPENAI_API_KEY
+          value: "$(params.llm-api-key)"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== EVALUATE (AEH, local mode) ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+        mkdir -p "$REPORT_DIR"
+
+        PIPELINE_DIR="/opt/agent-eval-harness"
+        cd "$PIPELINE_DIR"
+        export PYTHONPATH="$PIPELINE_DIR"
+
+        AEH_MODE="$(params.aeh-mode)"
+        AEH_RUNNER="$(params.aeh-runner)"
+        AEH_IMAGE="$(params.aeh-image)"
+        echo "Mode: $AEH_MODE | Runner: $AEH_RUNNER"
+
+        if [ -f /tmp/aeh-kubeconfig/kubeconfig ]; then
+          echo "External kubeconfig detected, configuring remote cluster access"
+          export KUBECONFIG=/tmp/aeh-kubeconfig/kubeconfig
+          unset KUBERNETES_SERVICE_HOST KUBERNETES_SERVICE_PORT 2>/dev/null || true
+          WORKLOAD_NS="$(params.workload-namespace)"
+          if [ -n "$WORKLOAD_NS" ]; then
+            kubectl config set-context --current --namespace="$WORKLOAD_NS" 2>/dev/null || true
+            export AGENT_EVAL_K8S_NAMESPACE="$WORKLOAD_NS"
+          else
+            export AGENT_EVAL_K8S_NAMESPACE=$(kubectl config view --minify -o jsonpath='{.contexts[0].context.namespace}' 2>/dev/null || echo "default")
+          fi
+        else
+          export AGENT_EVAL_K8S_NAMESPACE=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace 2>/dev/null || echo "default")
+        fi
+        export AGENT_EVAL_K8S_CREDENTIALS_SECRET="llm-credentials"
+        export AGENT_EVAL_RUNS_DIR="$REPORT_DIR"
+        export ANTHROPIC_BASE_URL="$(params.llm-api-base)"
+        export ANTHROPIC_API_KEY="$OPENAI_API_KEY"
+        export AGENT_EVAL_K8S_KEEP_RUN="0"
+        echo "K8s namespace: $AGENT_EVAL_K8S_NAMESPACE"
+        echo "KUBECONFIG: ${KUBECONFIG:-in-cluster}"
+
+        EVAL_CONFIG="eval.yaml"
+        CONTROL_CONFIG="$(params.aeh-control-config)"
+        TREATMENT_CONFIG="$(params.aeh-treatment-config)"
+
+        MODEL="$(params.aeh-model-override)"
+        if [ -z "$MODEL" ]; then
+          CFG_FILE="$SUBMISSION_PATH/$EVAL_CONFIG"
+          [ "$AEH_MODE" = "pairwise" ] && CFG_FILE="$SUBMISSION_PATH/$TREATMENT_CONFIG"
+          MODEL=$(python3 -c "
+        import yaml
+        config = yaml.safe_load(open('$CFG_FILE'))
+        models = config.get('models', {})
+        if isinstance(models, str):
+            print(models)
+        else:
+            print(models.get('skill', 'claude-sonnet'))
+        ")
+        fi
+
+        JUDGE_OVERRIDE="$(params.aeh-judge-model-override)"
+        if [ -z "$JUDGE_OVERRIDE" ] && [ -n "$MODEL" ]; then
+          JUDGE_OVERRIDE="$MODEL"
+        fi
+        echo "Model: $MODEL | Judge: ${JUDGE_OVERRIDE:-none}"
+
+        AEH_THRESHOLD=$(python3 -c "
+        from pathlib import Path
+        from abevalflow.aeh_scoring import resolve_evaluation_threshold
+        print(resolve_evaluation_threshold(Path('$SUBMISSION_PATH') / 'metadata.yaml'))
+        ")
+        echo "AEH threshold: $AEH_THRESHOLD"
+
+        SKILL_NAME=$(python3 -c "
+        import yaml
+        cfg = '$EVAL_CONFIG'
+        if '$AEH_MODE' == 'pairwise':
+            cfg = '$TREATMENT_CONFIG'
+        config = yaml.safe_load(open('$SUBMISSION_PATH/' + cfg))
+        print(config.get('skill', '$SUBMISSION_NAME'))
+        ")
+
+        EVAL_TMP="${LEG_DIR}/_eval_tmp"
+        mkdir -p "$EVAL_TMP/aeh-tasks" "$EVAL_TMP/aeh-jobs"
+
+        if [ "$AEH_MODE" = "pairwise" ]; then
+          echo "=== AEH Pairwise A/B Evaluation ==="
+          set +e
+          python scripts/run_aeh.py pairwise \
+            --runner "$AEH_RUNNER" \
+            --control-config "$SUBMISSION_PATH/$CONTROL_CONFIG" \
+            --treatment-config "$SUBMISSION_PATH/$TREATMENT_CONFIG" \
+            --output "$REPORT_DIR" \
+            --run-id "$(context.taskRun.name)" \
+            --model "$MODEL" \
+            ${JUDGE_OVERRIDE:+--judge-model "$JUDGE_OVERRIDE"} \
+            ${AEH_IMAGE:+--image "$AEH_IMAGE"} \
+            --tasks-dir "$EVAL_TMP/aeh-tasks" \
+            --jobs-dir "$EVAL_TMP/aeh-jobs" \
+            --judge pairwise
+          AEH_EXIT=$?
+          set -e
+
+          CONTROL_DIR="$REPORT_DIR/$SKILL_NAME/control-$(context.taskRun.name)"
+          TREATMENT_DIR="$REPORT_DIR/$SKILL_NAME/treatment-$(context.taskRun.name)"
+
+          if [ ! -f "$CONTROL_DIR/summary.yaml" ]; then
+            echo "ERROR: Control run failed - no summary.yaml in $CONTROL_DIR"
+            exit 1
+          fi
+          if [ ! -f "$TREATMENT_DIR/summary.yaml" ]; then
+            echo "ERROR: Treatment run failed - no summary.yaml in $TREATMENT_DIR"
+            exit 1
+          fi
+
+          python scripts/aggregate_aeh.py "$TREATMENT_DIR" \
+            --mode pairwise \
+            --control-dir "$CONTROL_DIR" \
+            --submission-name "$SUBMISSION_NAME" \
+            --threshold "$AEH_THRESHOLD" \
+            --output "$REPORT_DIR/report.json"
+        else
+          echo "=== AEH Single Evaluation ==="
+          OUT_DIR="$REPORT_DIR/$SKILL_NAME/$(context.taskRun.name)"
+          mkdir -p "$OUT_DIR"
+
+          set +e
+          python scripts/run_aeh.py single \
+            --runner "$AEH_RUNNER" \
+            --config "$SUBMISSION_PATH/$EVAL_CONFIG" \
+            --output "$OUT_DIR" \
+            ${MODEL:+--model "$MODEL"} \
+            ${JUDGE_OVERRIDE:+--judge-model "$JUDGE_OVERRIDE"} \
+            ${AEH_IMAGE:+--image "$AEH_IMAGE"} \
+            --tasks-dir "$EVAL_TMP/aeh-tasks" \
+            --jobs-dir "$EVAL_TMP/aeh-jobs"
+          AEH_EXIT=$?
+          set -e
+
+          if [ ! -f "$OUT_DIR/summary.yaml" ] && [ ! -f "$OUT_DIR/run_result.json" ]; then
+            echo "ERROR: AEH single produced no summary.yaml or run_result.json"
+            exit 1
+          fi
+
+          python scripts/aggregate_aeh.py "$OUT_DIR" \
+            --submission-name "$SUBMISSION_NAME" \
+            --threshold "$AEH_THRESHOLD" \
+            --output "$REPORT_DIR/report.json"
+        fi
+
+        if [ "$AEH_EXIT" -ne 0 ] && [ ! -f "$REPORT_DIR/report.json" ]; then
+          echo "ERROR: AEH evaluation exited $AEH_EXIT with no report"
+          exit "$AEH_EXIT"
+        fi
+
+        REC=$(python3 -c "
+        import json
+        r = json.load(open('$REPORT_DIR/report.json'))
+        s = r.get('summary', {})
+        print(s.get('recommendation', 'fail'))
+        ")
+        echo -n "$REC" > "$VARS_DIR/recommendation"
+        echo "Recommendation: $REC"
+        echo "=== Evaluate phase complete ==="
+
+    # ================================================================
+    # Ported from analyze-scorecard.yaml, steps "analyze" +
+    # "aggregate-scorecard" (check-degradation step dropped --
+    # enable-degradation-check is always false here).
+    # ================================================================
+    - name: analyze-and-scorecard
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== ANALYZE + SCORECARD ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        PIPELINE_DIR="/opt/agent-eval-harness"
+        cd "$PIPELINE_DIR"
+        export PYTHONPATH="$PIPELINE_DIR"
+
+        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+        RESULTS_DIR="${LEG_DIR}/eval-results/$SUBMISSION_NAME"
+
+        if [ -f "$REPORT_DIR/report.json" ]; then
+          echo "=== report.json already computed by evaluate phase ==="
+          python3 -c "
+        import json, sys
+        r = json.load(open(sys.argv[1]))
+        s = r.get('summary', {})
+        t = s.get('treatment', {})
+        print(f\"Recommendation: {s.get('recommendation', 'N/A')}\")
+        print(f\"Mean reward: {t.get('mean_reward', 'N/A')}\")
+        " "$REPORT_DIR/report.json"
+        else
+          echo "=== No pre-computed report, running analyze.py ==="
+          python scripts/analyze.py \
+            --results-dir "$RESULTS_DIR" \
+            --output-dir "$REPORT_DIR" \
+            --submission-name "$SUBMISSION_NAME" \
+            --threshold "0.0" \
+            --eval-engine aeh \
+            --commit-sha "$(params.submission-revision)" \
+            --pipeline-run-id "$(context.taskRun.name)"
+        fi
+
+        echo "=== Aggregating Unified Scorecard ==="
+        python scripts/aggregate_scorecard.py \
+          --submission-dir "${LEG_DIR}/submissions/$SUBMISSION_NAME" \
+          --results-dir "$RESULTS_DIR" \
+          --reports-dir "$REPORT_DIR" \
+          --workspace-root "${LEG_DIR}" \
+          --eval-engine aeh \
+          --pipeline-run-id "$(context.taskRun.name)"
+
+        if [ -f "$REPORT_DIR/scorecard.json" ]; then
+          python3 -m json.tool "$REPORT_DIR/scorecard.json" 2>/dev/null | head -30 || true
+        else
+          echo "WARNING: scorecard.json not created"
+        fi
+        echo "=== Analysis complete ==="
+
+    # ================================================================
+    # Ported from store.yaml, steps "store-to-db" + "upload-artifacts"
+    # (mcpchecker early-exit dropped; both steps already gracefully
+    # no-op when their respective secrets are absent).
+    # ================================================================
+    - name: store
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ab-eval-db-credentials
+              key: database-url
+              optional: true
+        - name: MINIO_ENDPOINT
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: endpoint-url
+              optional: true
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: root-user
+              optional: true
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: minio-credentials
+              key: root-password
+              optional: true
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== STORE ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        REPORT_PREFIX=$(cat "$VARS_DIR/report-prefix")
+        RECOMMENDATION=$(cat "$VARS_DIR/recommendation" 2>/dev/null || echo "fail")
+        PIPELINE_DIR="/opt/agent-eval-harness"
+        cd "$PIPELINE_DIR"
+        export PYTHONPATH="$PIPELINE_DIR"
+        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+
+        if [ -n "${DATABASE_URL:-}" ]; then
+          echo "Storing results for submission=$SUBMISSION_NAME run=$(context.taskRun.name)"
+          python scripts/store_results.py \
+            --report-dir "$REPORT_DIR" \
+            --run-id "$(context.taskRun.name)"
+        else
+          echo "DATABASE_URL not configured, skipping DB store"
+        fi
+
+        if [ -n "${MINIO_ENDPOINT:-}" ] && [ -n "${MINIO_ACCESS_KEY:-}" ] && [ -n "${MINIO_SECRET_KEY:-}" ]; then
+          echo "Publishing artifacts for submission=$SUBMISSION_NAME run=$(context.taskRun.name)"
+          python scripts/publish.py \
+            --report-dir "$REPORT_DIR" \
+            --submission-name "$SUBMISSION_NAME" \
+            --pipeline-run-id "$(context.taskRun.name)" \
+            --recommendation "$RECOMMENDATION" \
+            --uplift-threshold "-1.0" \
+            --minio-bucket "ab-eval-reports" \
+            --commit-sha "$(params.submission-revision)" \
+            --eval-engine aeh \
+            --workspace-root "${LEG_DIR}" \
+            --report-prefix "$REPORT_PREFIX"
+        else
+          echo "MinIO credentials not available, skipping artifact upload"
+        fi
+        echo "=== Store complete ==="
+
+    # ================================================================
+    # Ported from emit-result.yaml (rewritten to use python3 instead of
+    # jq/microdnf, since jq isn't guaranteed present on this image and
+    # python3 already is).
+    # ================================================================
+    - name: emit
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== EMIT KONFLUX TEST_OUTPUT ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name" 2>/dev/null || basename "$(params.submission-dir)")
+        REPORT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
+        python3 -c "
+        import json, datetime
+        from pathlib import Path
+
+        report_dir = Path('$REPORT_DIR')
+        scorecard = report_dir / 'scorecard.json'
+        report = report_dir / 'report.json'
+        result, note = 'ERROR', ''
+
+        if scorecard.is_file():
+            sc = json.loads(scorecard.read_text())
+            rec = sc.get('recommendation', 'fail')
+            result = {'pass': 'SUCCESS', 'warn': 'WARNING', 'fail': 'FAILURE'}.get(rec, 'ERROR')
+            note = (
+                f\"Agentic Eval Flow: recommendation={rec}, \"
+                f\"certification={sc.get('highest_certification', 'none')}, \"
+                f\"gates_passed={sc.get('gates_passed', 0)}, gates_failed={sc.get('gates_failed', 0)}\"
+            )
+        elif report.is_file():
+            r = json.loads(report.read_text())
+            rec = r.get('summary', {}).get('recommendation', 'fail')
+            result = {'pass': 'SUCCESS', 'fail': 'FAILURE'}.get(rec, 'ERROR')
+            note = f'Agentic Eval Flow: recommendation={rec} (no scorecard)'
+        else:
+            result = 'FAILURE'
+            note = 'Agentic Eval Flow: no scorecard.json or report.json found'
+
+        counts = {'SUCCESS': (1, 0, 0), 'WARNING': (0, 0, 1), 'FAILURE': (0, 1, 0), 'ERROR': (0, 1, 0)}
+        successes, failures, warnings = counts.get(result, (0, 1, 0))
+
+        payload = {
+            'result': result,
+            'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            'note': note,
+            'successes': successes,
+            'failures': failures,
+            'warnings': warnings,
+        }
+        print(json.dumps(payload))
+        Path('$(results.TEST_OUTPUT.path)').write_text(json.dumps(payload))
+        "
+        echo "=== TEST_OUTPUT emitted ==="

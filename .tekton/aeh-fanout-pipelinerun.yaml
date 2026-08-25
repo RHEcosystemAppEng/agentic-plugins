@@ -12,10 +12,9 @@
 #      catalog-info.yaml `backstage.io/source-location` annotation) against
 #      the current SHA to determine whether it actually changed
 #      (`discover-changed-skills`, scripts/detect_changed_skills.py).
-#   3. Fans out the existing `aeh-skill-eval` Pipeline (see
-#      aeh-skill-eval-pipeline.yaml), once per changed skill, via a Tekton
-#      Matrix over an array Result -- "Pipelines in Pipelines" + Matrix
-#      (`evaluate-skill`).
+#   3. Fans out the `aeh-skill-eval-baked` Task (see
+#      .tekton/tasks/aeh-skill-eval-baked.yaml), once per changed skill, via
+#      a native Tekton Matrix over an array Result (`evaluate-skill`).
 #   4. Bumps every discovered skill's registered SHA to the current commit
 #      -- except skills that failed evaluation this run, which are left
 #      stale on purpose so they keep getting flagged as changed and
@@ -51,23 +50,22 @@
 # Together, the very next (bot-triggered) run always sees an empty
 # `changed-skills` list and is a fast, cheap no-op -- not a recursive loop.
 #
-# --- Cluster-specific assumptions requiring validation before first use ---
-#   - Matrix fanout over a `pipelineRef` ("Pipelines in Pipelines") requires
-#     `enable-api-fields: alpha` in the cluster's `feature-flags` ConfigMap
-#     (namespace `tekton-pipelines` or `openshift-pipelines`). This could NOT
-#     be validated while authoring this pipeline (no authenticated session
-#     against the ai5-marketplace-tenant cluster was available):
-#
-#       oc get configmap feature-flags -n <tekton-pipelines-namespace> \
-#         -o jsonpath='{.data.enable-api-fields}'
-#
-#     If that isn't `alpha` (or applying this file is rejected), replace the
-#     `evaluate-skill` PipelineTask's `matrix`/`pipelineRef` below with a
-#     plain Task (Matrix-over-Task is stable/beta and universally supported)
-#     whose single step creates a child PipelineRun of `aeh-skill-eval` via
-#     `oc create -f -`, waits for it, and republishes its TEST_OUTPUT
-#     result -- same evaluation logic, without nesting a `pipelineRef`
-#     inside a matrixed PipelineTask.
+# --- Design history: why this fans out over a Task, not a Pipeline -------
+# The original design used Matrix + nested `pipelineRef` ("Pipelines in
+# Pipelines") directly over the existing 7-stage `aeh-skill-eval` Pipeline.
+# Confirmed live against this cluster, that is REJECTED outright by the
+# tekton-kueue admission webhook: "pipelineRef requires enable-api-fields
+# feature gate to be alpha but it is beta". A subsequent workaround (matrix
+# over a plain Task that spawned+babysat a child PipelineRun via `oc
+# create`/`oc wait`) worked but was genuinely non-native -- a pod blocked
+# for the whole evaluation duration, no proper DAG visibility. Since the
+# 7-stage logic's source is fully available (agentic_eval_flow), it was
+# instead merged into ONE Task's sequential steps --
+# `.tekton/tasks/aeh-skill-eval-baked.yaml` -- which Matrix fans out over
+# NATIVELY below, with no spawning/babysitting required. That file's own
+# header has the full rationale, the list of intentionally-dropped dead
+# branches (for this pipeline's fixed configuration), and the
+# per-leg-workspace-isolation note required for concurrent matrix legs.
 #   - `git push` in `update-registered-shas` uses the `agentic-plugins-gitlab-sa`
 #     Secret's `password` key (a GitLab access token; the same key the ITS
 #     git resolver already references) with the fixed `oauth2` username
@@ -157,8 +155,7 @@ spec:
 
     tasks:
       # ================================================================
-      # Stage 1: Parse the Konflux Snapshot (same bundle Task as
-      # aeh-skill-eval-pipeline.yaml)
+      # Stage 1: Parse the Konflux Snapshot
       # ================================================================
       - name: parse-snapshot
         taskRef:
@@ -242,17 +239,26 @@ spec:
             workspace: orchestrator-workspace
 
       # ================================================================
-      # Stage 3: Fan out the existing aeh-skill-eval Pipeline, once per
-      # changed skill.
+      # Stage 3: Fan out the aeh-skill-eval-baked Task, once per changed
+      # skill.
       #
       # Matrix + nested pipelineRef ("Pipelines in Pipelines") was the
       # original design, but is REJECTED by this cluster's tekton-kueue
       # admission webhook (enable-api-fields is pinned at "beta", not
-      # "alpha" -- confirmed live). Instead, Matrix fans out over the plain
-      # `aeh-run-skill-eval-child` Task (Matrix-over-Task is stable/beta),
-      # whose single step creates its own child PipelineRun of
-      # `aeh-skill-eval` per matrix leg -- see
-      # .tekton/tasks/aeh-run-skill-eval-child.yaml.
+      # "alpha" -- confirmed live). A subsequent workaround (matrix over a
+      # plain Task that spawned+babysat a child PipelineRun via `oc create`/
+      # `oc wait`) worked but was genuinely non-native: a pod blocked for the
+      # full evaluation duration, no proper DAG visibility, manual result
+      # scraping. Since the 7-stage AEH pipeline's inter-stage dependencies
+      # are all things we have full source access to (agentic_eval_flow),
+      # they were merged into ONE Task's sequential steps instead --
+      # `aeh-skill-eval-baked` (see .tekton/tasks/aeh-skill-eval-baked.yaml)
+      # -- which Matrix fans out over NATIVELY, no spawning/babysitting
+      # required. Steps within one Task share a pod/workspace, so the
+      # original $(tasks.X.results.Y) cross-task wiring was mechanically
+      # rewired to plain shared files instead (that Task's own header
+      # comment has the full rationale and list of intentionally-dropped
+      # dead branches for this pipeline's fixed configuration).
       # ================================================================
       - name: evaluate-skill
         runAfter: [discover-changed-skills]
@@ -284,7 +290,7 @@ spec:
             - name: revision
               value: main
             - name: pathInRepo
-              value: .tekton/tasks/aeh-run-skill-eval-child.yaml
+              value: .tekton/tasks/aeh-skill-eval-baked.yaml
             - name: token
               value: agentic-plugins-gitlab-sa
             - name: tokenKey
@@ -294,9 +300,11 @@ spec:
         # `submission-dir` is supplied per matrix combination via
         # `matrix.params` above (matching the Task's own `submission-dir`
         # param) -- it must NOT be repeated in this static `params` list.
+        # `snapshot` is no longer needed: aeh-skill-eval-baked has no
+        # parse-snapshot step (the orchestrator's own parse-snapshot above
+        # already resolved the commit once; re-deriving it per fanned-out
+        # skill was redundant).
         params:
-          - name: snapshot
-            value: $(params.SNAPSHOT)
           - name: submission-revision
             value: $(tasks.parse-snapshot.results.git-revision)
           - name: llm-api-key
@@ -325,6 +333,9 @@ spec:
             value: $(params.WORKLOAD_NAMESPACE)
           - name: workload-credentials-secret
             value: $(params.WORKLOAD_CREDENTIALS_SECRET)
+        workspaces:
+          - name: source
+            workspace: shared-workspace
 
       # ================================================================
       # Stage 4: Register results -- bump every discovered skill's SHA
