@@ -14,3 +14,23 @@ experiment:
 
 security_scan: warn
 skip_quality_review: false
+gate_policy:
+  default_mode: warn
+  combination: all_pass
+
+  push_facts:
+    endpoint: https://compass.stage.redhat.com/api/soundcheck/facts/
+    entity_ref: airesource:ai5-marketplace/remediation
+    fact_ref_prefix: "ai5-marketplace:default/"
+    bearer_token: ${COMPASS_API_TOKEN}
+
+  gates:
+    evaluation:
+      mode: warn
+      push_fact: true
+    security:
+      mode: warn
+      push_fact: true
+    quality:
+      mode: warn
+      push_fact: true

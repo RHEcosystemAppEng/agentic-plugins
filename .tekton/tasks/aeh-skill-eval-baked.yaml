@@ -531,6 +531,17 @@ spec:
     # ================================================================
     - name: analyze-and-scorecard
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      env:
+        # Enables aggregate_scorecard.py's Compass Facts push for any
+        # submission whose metadata.yaml configures gate_policy.push_facts
+        # with bearer_token: ${COMPASS_API_TOKEN}. Optional: skills without
+        # push_facts configured are unaffected either way.
+        - name: COMPASS_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: compass-facts-api
+              key: token
+              optional: true
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
