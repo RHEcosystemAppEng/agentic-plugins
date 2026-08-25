@@ -2,13 +2,34 @@
 """
 Correlate the fanned-out `evaluate-skill` Matrix results back to skill
 directories, then bump every discovered skill's registered SHA to the
-current commit -- except skills that were evaluated this run and failed.
+current commit -- except skills that hit a RUNTIME error this run (as
+opposed to skills that were legitimately evaluated and simply scored a
+WARNING/FAILURE verdict; those still get bumped, see below).
 
 Used exclusively by the `update-registered-shas` task of
 .tekton/aeh-fanout-pipelinerun.yaml, which runs exactly once after the
 entire Matrix fanout finishes (never per fanned-out leg), so this script
 always produces at most one batch of changes for a single downstream
 `git commit` + `git push`.
+
+RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
+  - SUCCESS / WARNING / FAILURE all mean the skill's evaluation genuinely
+    ran to completion and produced a real verdict -- these ALWAYS bump the
+    SHA, even when the verdict itself is negative (WARNING/FAILURE),
+    because re-running the same content again won't produce a different
+    verdict without an actual code change; leaving it stale would just
+    cause it to be pointlessly re-evaluated forever.
+  - ERROR means the baked task (aeh-skill-eval-baked.yaml) hit a RUNTIME
+    failure (a step crashed) rather than completing evaluation -- these
+    are the ONLY outcomes excluded from the bump, so they keep getting
+    re-flagged as changed and retried on every subsequent run until the
+    underlying infra/transient issue is fixed. The baked task guarantees
+    every matrix leg always reaches its final `emit` step and always
+    produces exactly one well-formed TEST_OUTPUT (SUCCESS/WARNING/FAILURE/
+    ERROR) via `onError: continue` on every earlier step -- so a runtime
+    crash in one leg is converted into a controlled ERROR signal instead
+    of leaving that leg's TaskRun (and the Matrix PipelineTask as a whole)
+    failed, which would otherwise risk skipping this very task.
 
 Loop-prevention properties this script is responsible for (see
 "Preventing an infinite evaluation loop" in the design plan):
@@ -18,10 +39,11 @@ Loop-prevention properties this script is responsible for (see
   2. It bumps every discovered skill (not just the ones that were
      evaluated), which is a no-op for skills whose content did not change,
      but keeps the whole catalog uniformly stamped.
-  3. Skills that failed evaluation are deliberately excluded from the bump,
-     so they stay at their old (stale) SHA and keep getting re-flagged as
-     changed -- and therefore retried -- on every subsequent run until they
-     pass. Their failure is never silently masked.
+  3. Skills that hit a runtime error are deliberately excluded from the
+     bump, so they stay at their old (stale) SHA and keep getting
+     re-flagged as changed -- and therefore retried -- on every subsequent
+     run until they complete a real evaluation. Their runtime error is
+     never silently masked.
 
 `--changed-skills` and `--eval-outcomes` must be the same length and in the
 same order: both are derived, in Tekton, from the same
@@ -31,9 +53,9 @@ Tekton aggregates into an array in matrix-combination order). Both arrays use
 AEH's `submission_dir` convention (e.g. `rh-sre/cve-impact`), which
 `update_skill_shas.py` matches against `SkillManifest.submission_dir`.
 
-Exit code is always 0: a skill failing evaluation is a normal outcome
-reported via the orchestrator's own TEST_OUTPUT downstream, not a failure of
-this bookkeeping step.
+Exit code is always 0: a skill's evaluation outcome (or even a runtime
+error) is a normal thing for this bookkeeping step to observe and act on,
+not a failure of the bookkeeping itself.
 """
 
 from __future__ import annotations
@@ -45,25 +67,33 @@ from typing import List
 from update_skill_shas import update_skill_shas
 
 
-def _passed(test_output: str) -> bool:
-    """Best-effort check of a Konflux TEST_OUTPUT JSON blob for a passing result."""
+def _had_runtime_error(test_output: str) -> bool:
+    """
+    True only for a RUNTIME error (result=="ERROR"), never for a
+    legitimate evaluation verdict (SUCCESS/WARNING/FAILURE all return
+    False here -- see module docstring for why). Also treats a
+    missing/empty outcome as a runtime error, defensively.
+    """
     compact = test_output.replace(" ", "")
-    return '"result":"SUCCESS"' in compact
+    if not compact:
+        return True
+    return '"result":"ERROR"' in compact
 
 
-def compute_failed_skills(changed_skills: List[str], eval_outcomes: List[str]) -> set:
+def compute_runtime_failures(changed_skills: List[str], eval_outcomes: List[str]) -> set:
+    """Return the subset of `changed_skills` whose evaluation hit a runtime error."""
     if len(changed_skills) != len(eval_outcomes):
         sys.stderr.write(
             f"warning: changed-skills ({len(changed_skills)}) and "
             f"eval-outcomes ({len(eval_outcomes)}) length mismatch; "
-            "treating all changed skills as failed out of caution so none "
-            "are silently marked as passing.\n"
+            "treating all changed skills as runtime failures out of caution "
+            "so none are silently registered without a real result.\n"
         )
         return set(changed_skills)
     return {
         skill_dir
         for skill_dir, outcome in zip(changed_skills, eval_outcomes)
-        if not _passed(outcome)
+        if _had_runtime_error(outcome)
     }
 
 
@@ -74,14 +104,14 @@ def main() -> int:
     parser.add_argument("--eval-outcomes", nargs="*", default=[])
     args = parser.parse_args()
 
-    failed = compute_failed_skills(args.changed_skills, args.eval_outcomes)
+    runtime_failures = compute_runtime_failures(args.changed_skills, args.eval_outcomes)
 
-    if failed:
-        print("Skills that failed evaluation (left at stale SHA for automatic retry):", file=sys.stderr)
-        for skill_dir in sorted(failed):
+    if runtime_failures:
+        print("Skills with a runtime error this run (left at stale SHA for automatic retry):", file=sys.stderr)
+        for skill_dir in sorted(runtime_failures):
             print(f"  - {skill_dir}", file=sys.stderr)
 
-    changed = update_skill_shas(args.current_sha, exclude=failed)
+    changed = update_skill_shas(args.current_sha, exclude=runtime_failures)
 
     if not changed:
         print("No skill manifests needed updating.")

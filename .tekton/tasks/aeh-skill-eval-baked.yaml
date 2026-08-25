@@ -40,6 +40,26 @@
 # does ALL its work under that leg-private subdirectory -- never directly
 # at the workspace root -- so concurrent skills (e.g. `clone-repo`'s
 # clean-checkout `rm -rf`) can never collide with or clobber each other.
+#
+# RUNTIME ERROR ISOLATION: every step except the final `emit` has
+# `onError: continue` and a cascading skip-guard (checks all earlier
+# steps' exit codes via `$(steps.step-<name>.exitCode.path)`; if any
+# failed, it skips its own work with `exit 0` instead of also failing).
+# `emit` always runs, re-checks every step's exit code, and if any
+# genuinely failed, emits `TEST_OUTPUT` with `result: "ERROR"` (a RUNTIME
+# failure) instead of the normal report-derived SUCCESS/WARNING/FAILURE
+# verdict -- then itself exits 0. Net effect: this leg's TaskRun is
+# NEVER marked Failed by Tekton, regardless of what crashed inside it, so
+# (a) sibling matrix legs are never affected by one skill's crash, and
+# (b) the orchestrator's downstream update-registered-shas/emit-result
+# tasks always run normally (no `finally:` needed). See
+# scripts/register_evaluation_results.py for how ERROR vs a real verdict
+# is then used to decide whether to bump that skill's registered SHA.
+# One known imprecision: security-scan's own `mode: block` hard-exit
+# (`exit 1` on a blocking finding) is indistinguishable from a genuine
+# crash here and is currently also classified as ERROR rather than a
+# "real" FAILURE verdict -- not a concern for any skill's metadata.yaml
+# today (none use `mode: block`), revisit if that changes.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -119,6 +139,17 @@ spec:
     # ================================================================
     - name: clone-repo
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      # onError: continue (here and on every step below except the final
+      # `emit`) means a runtime crash in this step never fails the whole
+      # TaskRun -- `emit` always runs, checks every step's exit code (see
+      # RUNTIME ERROR vs EVALUATION OUTCOME in the module header), and
+      # converts any crash into a well-formed TEST_OUTPUT with
+      # result="ERROR" instead. This keeps this leg's TaskRun itself
+      # "Succeeded" from Tekton's perspective even when the underlying
+      # evaluation crashed, so sibling matrix legs and the downstream
+      # update-registered-shas/emit-result orchestrator tasks are never
+      # disrupted by one skill's runtime failure.
+      onError: continue
       env:
         - name: GIT_SSL_NO_VERIFY
           value: "true"
@@ -150,9 +181,18 @@ spec:
     # ================================================================
     - name: validate
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        # Cascading skip: if an earlier step already had a runtime error,
+        # there's nothing useful for this step to do -- skip cleanly
+        # (exit 0, not a NEW failure) so `emit` sees only the ORIGINAL
+        # failure when it checks every step's exit code.
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: clone-repo failed earlier"
+          exit 0
+        fi
         echo "=== PREPARE: Validate Submission ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -215,9 +255,15 @@ spec:
         # for the internal LiteLLM route's self-signed cert.
         - name: AEH_INSECURE_SSL
           value: "1"
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
         echo "=== TEST: Security Scan ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -318,9 +364,16 @@ spec:
           value: "$(params.llm-api-key)"
         - name: AEH_INSECURE_SSL
           value: "1"
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
         echo "=== TEST: Quality Review ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -357,9 +410,17 @@ spec:
       env:
         - name: OPENAI_API_KEY
           value: "$(params.llm-api-key)"
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
         echo "=== EVALUATE (AEH, local mode) ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -542,9 +603,18 @@ spec:
               name: compass-facts-api
               key: token
               optional: true
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
         echo "=== ANALYZE + SCORECARD ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -627,9 +697,19 @@ spec:
               name: minio-credentials
               key: root-password
               optional: true
+      onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
         echo "=== STORE ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
@@ -672,7 +752,18 @@ spec:
     # ================================================================
     # Ported from emit-result.yaml (rewritten to use python3 instead of
     # jq/microdnf, since jq isn't guaranteed present on this image and
-    # python3 already is).
+    # python3 already is), PLUS a new runtime-error check: this step
+    # ALWAYS runs (no onError/skip-guard -- it's the final aggregator),
+    # and first checks every earlier step's exit code. If any failed, it
+    # emits result="ERROR" directly (a RUNTIME failure, distinct from a
+    # legitimate SUCCESS/WARNING/FAILURE evaluation verdict -- see the
+    # module header and scripts/register_evaluation_results.py, which
+    # treats ERROR as "don't bump the SHA, retry next run" and treats
+    # every other result as "a real verdict was produced, bump it"). This
+    # step itself always exits 0 regardless, so this leg's TaskRun is
+    # never marked Failed by Tekton even when the underlying evaluation
+    # crashed -- keeping sibling matrix legs and downstream orchestrator
+    # tasks (update-registered-shas, emit-result) unaffected.
     # ================================================================
     - name: emit
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
@@ -685,32 +776,61 @@ spec:
         VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name" 2>/dev/null || basename "$(params.submission-dir)")
         REPORT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
-        python3 -c "
-        import json, datetime
+
+        FAILED_STEP=""
+        FAILED_EXIT=""
+        for pair in \
+          "clone-repo:$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" \
+          "validate:$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" \
+          "security-scan:$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" \
+          "quality-review:$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" \
+          "run-eval:$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" \
+          "analyze-and-scorecard:$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" \
+          "store:$(cat $(steps.step-store.exitCode.path) 2>/dev/null || echo 0)"
+        do
+          name="${pair%%:*}"
+          code="${pair##*:}"
+          if [ "$code" != "0" ] && [ -z "$FAILED_STEP" ]; then
+            FAILED_STEP="$name"
+            FAILED_EXIT="$code"
+          fi
+        done
+        if [ -n "$FAILED_STEP" ]; then
+          echo "Runtime error detected: step '$FAILED_STEP' exited $FAILED_EXIT"
+        fi
+
+        FAILED_STEP="$FAILED_STEP" FAILED_EXIT="$FAILED_EXIT" python3 -c "
+        import json, datetime, os
         from pathlib import Path
 
-        report_dir = Path('$REPORT_DIR')
-        scorecard = report_dir / 'scorecard.json'
-        report = report_dir / 'report.json'
-        result, note = 'ERROR', ''
+        failed_step = os.environ.get('FAILED_STEP', '')
+        failed_exit = os.environ.get('FAILED_EXIT', '')
 
-        if scorecard.is_file():
-            sc = json.loads(scorecard.read_text())
-            rec = sc.get('recommendation', 'fail')
-            result = {'pass': 'SUCCESS', 'warn': 'WARNING', 'fail': 'FAILURE'}.get(rec, 'ERROR')
-            note = (
-                f\"Agentic Eval Flow: recommendation={rec}, \"
-                f\"certification={sc.get('highest_certification', 'none')}, \"
-                f\"gates_passed={sc.get('gates_passed', 0)}, gates_failed={sc.get('gates_failed', 0)}\"
-            )
-        elif report.is_file():
-            r = json.loads(report.read_text())
-            rec = r.get('summary', {}).get('recommendation', 'fail')
-            result = {'pass': 'SUCCESS', 'fail': 'FAILURE'}.get(rec, 'ERROR')
-            note = f'Agentic Eval Flow: recommendation={rec} (no scorecard)'
+        if failed_step:
+            result = 'ERROR'
+            note = f\"Runtime error: step '{failed_step}' exited {failed_exit} before evaluation completed\"
         else:
-            result = 'FAILURE'
-            note = 'Agentic Eval Flow: no scorecard.json or report.json found'
+            report_dir = Path('$REPORT_DIR')
+            scorecard = report_dir / 'scorecard.json'
+            report = report_dir / 'report.json'
+
+            if scorecard.is_file():
+                sc = json.loads(scorecard.read_text())
+                rec = sc.get('recommendation', 'fail')
+                result = {'pass': 'SUCCESS', 'warn': 'WARNING', 'fail': 'FAILURE'}.get(rec, 'ERROR')
+                note = (
+                    f\"Agentic Eval Flow: recommendation={rec}, \"
+                    f\"certification={sc.get('highest_certification', 'none')}, \"
+                    f\"gates_passed={sc.get('gates_passed', 0)}, gates_failed={sc.get('gates_failed', 0)}\"
+                )
+            elif report.is_file():
+                r = json.loads(report.read_text())
+                rec = r.get('summary', {}).get('recommendation', 'fail')
+                result = {'pass': 'SUCCESS', 'fail': 'FAILURE'}.get(rec, 'ERROR')
+                note = f'Agentic Eval Flow: recommendation={rec} (no scorecard)'
+            else:
+                result = 'FAILURE'
+                note = 'Agentic Eval Flow: no scorecard.json or report.json found'
 
         counts = {'SUCCESS': (1, 0, 0), 'WARNING': (0, 0, 1), 'FAILURE': (0, 1, 0), 'ERROR': (0, 1, 0)}
         successes, failures, warnings = counts.get(result, (0, 1, 0))
