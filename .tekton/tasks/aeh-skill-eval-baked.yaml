@@ -650,8 +650,16 @@ spec:
         fi
 
         echo "=== Aggregating Unified Scorecard ==="
+        # NOTE: --submission-dir must be the REAL on-disk submission path
+        # (e.g. rh-sre/cve-impact via $(params.submission-dir)) so
+        # aggregate_scorecard.py can actually find metadata.yaml -- NOT
+        # $SUBMISSION_NAME (just "cve-impact", metadata.yaml's own `name:`
+        # field), which points at a directory that doesn't exist and
+        # silently falls back to defaults (confirmed live: this caused
+        # "push_facts not configured" even when it genuinely was, because
+        # metadata.yaml was never found at all).
         python scripts/aggregate_scorecard.py \
-          --submission-dir "${LEG_DIR}/submissions/$SUBMISSION_NAME" \
+          --submission-dir "${LEG_DIR}/submissions/$(params.submission-dir)" \
           --results-dir "$RESULTS_DIR" \
           --reports-dir "$REPORT_DIR" \
           --workspace-root "${LEG_DIR}" \
