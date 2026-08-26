@@ -12,7 +12,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/af21bae7314c1292067164726413daeb2872b94b/rh-basic/skills/red-hat-diagnostics/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/388a2845fadcba37e110735ea82d9ae2e399689e/rh-basic/skills/red-hat-diagnostics/SKILL.md
   tags:
     - ai-skill
     - red-hat
