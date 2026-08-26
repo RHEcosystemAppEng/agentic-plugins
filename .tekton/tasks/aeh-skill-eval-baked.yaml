@@ -663,6 +663,83 @@ spec:
         else
           echo "WARNING: scorecard.json not created"
         fi
+
+        # Reconstruct and print the exact Compass Facts payload for every
+        # gate/certification-level fact that was attempted this run, plus
+        # whether each push actually succeeded -- purely for observability
+        # (never affects pass/fail; any error here is caught and logged,
+        # not raised, so a bug in this diagnostic can't itself trigger a
+        # false "runtime error" classification in the emit step).
+        python3 -c "
+        import json
+        from pathlib import Path
+
+        try:
+            scorecard_path = Path('$REPORT_DIR') / 'scorecard.json'
+            if not scorecard_path.is_file():
+                print('=== Compass Facts: no scorecard.json, nothing to show ===')
+                raise SystemExit(0)
+
+            sc = json.loads(scorecard_path.read_text())
+            push_facts_cfg = (sc.get('policy') or {}).get('push_facts')
+            fact_results = sc.get('fact_push_results') or []
+            cert_fact_results = sc.get('certification_fact_push_results') or []
+
+            if not push_facts_cfg:
+                print('=== Compass Facts: push_facts not configured for this submission ===')
+                raise SystemExit(0)
+
+            print('=== Compass Facts submitted this run ===')
+            entity_ref = push_facts_cfg.get('entity_ref')
+            prefix = push_facts_cfg.get('fact_ref_prefix', 'catalog:default/abevalflow_')
+
+            by_ref = {f.get('fact_ref'): f for f in fact_results}
+            shown = set()
+            for gate in (sc.get('gates') or []):
+                gate_name = gate.get('gate_name')
+                policy_key = gate.get('policy_key') or gate_name
+                expected_ref = (
+                    f\"{prefix}{gate_name}_{policy_key}\"
+                    if policy_key != gate_name
+                    else f\"{prefix}{gate_name}\"
+                )
+                match = by_ref.get(expected_ref)
+                if match is None:
+                    continue  # this gate did not have push_fact: true
+                shown.add(expected_ref)
+                fact_json = {
+                    'factRef': expected_ref,
+                    'entityRef': entity_ref,
+                    'data': {
+                        'gate_name': gate_name,
+                        'passed': gate.get('passed'),
+                        'score': gate.get('score'),
+                        'mode': gate.get('mode'),
+                        'message': gate.get('message') or '',
+                        'details': gate.get('details') or {},
+                        'evaluated_at': gate.get('evaluated_at'),
+                    },
+                }
+                status = 'SUCCESS' if match.get('success') else f\"FAILED ({match.get('error')})\"
+                print(f'--- gate fact [{status}] ---')
+                print(json.dumps(fact_json, indent=2))
+
+            for f in fact_results:
+                if f.get('fact_ref') not in shown:
+                    print(f\"--- gate fact [unmatched, raw record only] ---\")
+                    print(json.dumps(f, indent=2))
+
+            for cert in cert_fact_results:
+                level = cert.get('level', 'certification')
+                status = 'SUCCESS' if cert.get('success') else f\"FAILED ({cert.get('error')})\"
+                print(f'--- certification fact [{level}] [{status}] ---')
+                print(json.dumps(cert, indent=2))
+
+            if not fact_results and not cert_fact_results:
+                print('(push_facts was configured, but no facts were actually attempted -- check that at least one gate has push_fact: true)')
+        except Exception as e:
+            print(f'WARNING: could not reconstruct Compass Facts payloads for logging: {e}')
+        " || true
         echo "=== Analysis complete ==="
 
     # ================================================================
