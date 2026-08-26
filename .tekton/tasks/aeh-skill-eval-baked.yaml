@@ -603,6 +603,18 @@ spec:
               name: compass-facts-api
               key: token
               optional: true
+        # compass.stage.redhat.com's cert chains to Red Hat's internal root
+        # CA (same as gitlab.cee.redhat.com), which this container doesn't
+        # trust by default (confirmed live: "CERTIFICATE_VERIFY_FAILED:
+        # unable to get local issuer certificate" on every Compass Facts
+        # push). compass_facts.py posts via plain urllib.request, which
+        # (unlike httpx/requests/aiohttp) DOES honor the module-level
+        # ssl._create_default_https_context override -- and the AEH image's
+        # sitecustomize.py (auto-imported by every Python process in this
+        # image) already applies exactly that override whenever
+        # AEH_INSECURE_SSL=1 is set, so no code change is needed here.
+        - name: AEH_INSECURE_SSL
+          value: "1"
       onError: continue
       script: |
         #!/usr/bin/env bash
