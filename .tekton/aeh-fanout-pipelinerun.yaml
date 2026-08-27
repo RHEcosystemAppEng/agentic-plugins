@@ -7,20 +7,26 @@
 #
 #   1. Resolves the current commit SHA from the Konflux Snapshot
 #      (`parse-snapshot`).
-#   2. Walks the Compass catalog tree (scripts/catalog_tree.py) and, for
+#   2. Gates the rest of the pipeline on whether the merge request that
+#      produced this commit is labeled "evaluate" (`check-pr-label`) --
+#      evaluation is expensive, so it only runs when explicitly opted into
+#      via that label on the merged MR, not on every push to main. Fails
+#      closed: no merged MR at all (e.g. a direct push) also skips.
+#   3. Walks the Compass catalog tree (scripts/catalog_tree.py) and, for
 #      each discovered skill, git-diffs its registered SHA (recorded in its
 #      catalog-info.yaml `backstage.io/source-location` annotation) against
 #      the current SHA to determine whether it actually changed
-#      (`discover-changed-skills`, scripts/detect_changed_skills.py).
-#   3. Fans out the `aeh-skill-eval-baked` Task (see
+#      (`discover-changed-skills`, scripts/detect_changed_skills.py) --
+#      skipped entirely (empty result) when step 2 said not to evaluate.
+#   4. Fans out the `aeh-skill-eval-baked` Task (see
 #      .tekton/tasks/aeh-skill-eval-baked.yaml), once per changed skill, via
 #      a native Tekton Matrix over an array Result (`evaluate-skill`).
-#   4. Bumps every discovered skill's registered SHA to the current commit
+#   5. Bumps every discovered skill's registered SHA to the current commit
 #      -- except skills that failed evaluation this run, which are left
 #      stale on purpose so they keep getting flagged as changed and
 #      automatically retried on future runs -- and pushes ONE batched
 #      commit (`update-registered-shas`, scripts/register_evaluation_results.py).
-#   5. Emits an aggregated Konflux TEST_OUTPUT (`emit-result`,
+#   6. Emits an aggregated Konflux TEST_OUTPUT (`emit-result`,
 #      scripts/aggregate_fanout_result.py).
 #
 # --- Preventing an infinite evaluation loop -------------------------------
@@ -162,13 +168,100 @@ spec:
             value: $(params.SNAPSHOT)
 
       # ================================================================
-      # Stage 2: Discover which skills changed since their registered SHA
+      # Stage 1.5: Gate evaluation on the merged MR's "evaluate" label
       # ================================================================
-      - name: discover-changed-skills
+      # Evaluation is expensive (fans out a full AEH run per changed
+      # skill), so it should only run when a human explicitly opted in by
+      # labeling the merge request "evaluate" -- not on every merge to
+      # main. Looks up the merge request(s) GitLab associates with the
+      # current commit SHA (GET .../commits/:sha/merge_requests, which
+      # works regardless of merge strategy -- merge commit, squash, or
+      # fast-forward) and requires at least one MERGED MR carrying the
+      # "evaluate" label. A commit with NO associated MR at all (e.g. a
+      # direct push, not merged via a PR) fails CLOSED: evaluation is
+      # skipped, no exceptions.
+      - name: check-pr-label
         runAfter: [parse-snapshot]
         taskSpec:
           params:
             - name: current-sha
+              type: string
+          results:
+            - name: should-evaluate
+              description: "'true' only if a MERGED MR for current-sha carries the 'evaluate' label; 'false' otherwise (including when no merged MR is found at all)"
+          steps:
+            - name: check-label
+              image: registry.access.redhat.com/ubi9/python-311:latest
+              env:
+                - name: CURRENT_SHA
+                  value: $(params.current-sha)
+                # Same GitLab access token used for git operations elsewhere
+                # in this pipeline; also works as a GitLab REST API bearer
+                # token via the PRIVATE-TOKEN header (requires api/read_api
+                # scope -- verify if this lookup ever 401s).
+                - name: GIT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: agentic-plugins-gitlab-sa
+                      key: password
+              script: |
+                #!/usr/bin/env bash
+                set -euo pipefail
+                python3 << 'PYEOF' > "$(results.should-evaluate.path)"
+                import json
+                import os
+                import ssl
+                import sys
+                import urllib.request
+
+                sha = os.environ["CURRENT_SHA"]
+                token = os.environ["GIT_TOKEN"]
+                project_path = "ai5-marketplace%2Fagentic-plugins"
+                url = (
+                    f"https://gitlab.cee.redhat.com/api/v4/projects/{project_path}"
+                    f"/repository/commits/{sha}/merge_requests"
+                )
+                req = urllib.request.Request(url, headers={"PRIVATE-TOKEN": token})
+                # gitlab.cee.redhat.com's cert chains to Red Hat's internal
+                # root CA, which this minimal image doesn't trust by default
+                # (same tradeoff made for git operations elsewhere in this
+                # pipeline).
+                ctx = ssl._create_unverified_context()
+                try:
+                    with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+                        mrs = json.loads(resp.read())
+                except Exception as e:
+                    print(f"warning: GitLab merge_requests lookup failed for {sha}: {e}", file=sys.stderr)
+                    mrs = []
+
+                merged = [mr for mr in mrs if mr.get("state") == "merged"]
+                labeled = [mr for mr in merged if "evaluate" in (mr.get("labels") or [])]
+
+                if not merged:
+                    print(f"No merged MR found for {sha} -- skipping evaluation (fail-closed)", file=sys.stderr)
+                elif labeled:
+                    print(f"Merged MR !{labeled[0].get('iid')} has the 'evaluate' label -- evaluation approved", file=sys.stderr)
+                else:
+                    iids = ", ".join(f"!{mr.get('iid')}" for mr in merged)
+                    print(f"Merged MR(s) {iids} found but none labeled 'evaluate' -- skipping evaluation", file=sys.stderr)
+
+                print("true" if labeled else "false", end="")
+                PYEOF
+                echo "should-evaluate: $(cat "$(results.should-evaluate.path)")"
+        params:
+          - name: current-sha
+            value: $(tasks.parse-snapshot.results.git-revision)
+
+      # ================================================================
+      # Stage 2: Discover which skills changed since their registered SHA
+      # ================================================================
+      - name: discover-changed-skills
+        runAfter: [check-pr-label]
+        taskSpec:
+          params:
+            - name: current-sha
+              type: string
+            - name: should-evaluate
               type: string
           workspaces:
             - name: source
@@ -195,11 +288,28 @@ spec:
                 # rather than mounting the cluster's trusted-ca ConfigMap.
                 export GIT_SSL_NO_VERIFY=true
 
+                # This clone always happens, even when the gate below skips
+                # change detection: `orchestrator-workspace`'s repo/ checkout
+                # is also relied on by the downstream update-registered-shas
+                # and emit-result tasks (same workspace, `scripts/*.py`
+                # invocations), and the clone itself is cheap -- only the
+                # actual per-skill git-diff loop below is worth gating.
                 REPO_DIR="$(workspaces.source.path)/repo"
                 git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
                 cd "${REPO_DIR}"
                 git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
                 git checkout --quiet "$(params.current-sha)"
+
+                # Gate: check-pr-label already decided whether this commit's
+                # merged MR is labeled "evaluate". If not, short-circuit with
+                # an empty result -- identical downstream to "no skills
+                # changed" (Matrix over an empty array fans out zero
+                # TaskRuns; register/aggregate scripts already handle that).
+                if [ "$(params.should-evaluate)" != "true" ]; then
+                  echo "Skipping change detection: check-pr-label said should-evaluate=$(params.should-evaluate)"
+                  echo -n "[]" > "$(results.changed-skills.path)"
+                  exit 0
+                fi
 
                 python3 scripts/detect_changed_skills.py \
                   --current-sha "$(params.current-sha)" \
@@ -212,6 +322,8 @@ spec:
         params:
           - name: current-sha
             value: $(tasks.parse-snapshot.results.git-revision)
+          - name: should-evaluate
+            value: $(tasks.check-pr-label.results.should-evaluate)
         workspaces:
           - name: source
             workspace: orchestrator-workspace
@@ -322,7 +434,7 @@ spec:
             workspace: shared-workspace
 
       # ================================================================
-      # Stage 4: Register results -- bump every discovered skill's SHA
+      # Stage 5: Register results -- bump every discovered skill's SHA
       # except ones that failed this run, single batched commit + push
       # ================================================================
       - name: update-registered-shas
@@ -330,6 +442,8 @@ spec:
         taskSpec:
           params:
             - name: current-sha
+              type: string
+            - name: should-evaluate
               type: string
             - name: changed-skills
               type: array
@@ -344,6 +458,8 @@ spec:
               env:
                 - name: CURRENT_SHA
                   value: $(params.current-sha)
+                - name: SHOULD_EVALUATE
+                  value: $(params.should-evaluate)
                 # agentic-plugins-gitlab-sa only has a `password` key (a
                 # GitLab access token) -- no `username` key exists. GitLab
                 # accepts any fixed placeholder username with a token as the
@@ -368,6 +484,23 @@ spec:
               args:
                 - |
                   set -euo pipefail
+
+                  # Gate: register_evaluation_results.py unconditionally
+                  # bumps EVERY discovered skill's SHA (not just changed
+                  # ones -- see its own docstring), which is a safe no-op
+                  # ONLY when `changed-skills` being empty genuinely means
+                  # "nothing changed". When check-pr-label instead forced
+                  # it empty (should-evaluate=false) skills may well have
+                  # real, unevaluated changes -- bumping their SHA here
+                  # would permanently hide those changes from every future
+                  # run's diff, even once a labeled PR eventually merges.
+                  # So: skip this whole step, leaving every registered SHA
+                  # untouched, whenever evaluation itself was skipped.
+                  if [ "$SHOULD_EVALUATE" != "true" ]; then
+                    echo "Skipping SHA registration: evaluation was skipped this run (should-evaluate=$SHOULD_EVALUATE)"
+                    exit 0
+                  fi
+
                   # registry.access.redhat.com/ubi9/python-311 already ships
                   # git and pip; no microdnf/package install needed.
                   pip install --quiet --no-cache-dir pyyaml
@@ -402,6 +535,8 @@ spec:
         params:
           - name: current-sha
             value: $(tasks.parse-snapshot.results.git-revision)
+          - name: should-evaluate
+            value: $(tasks.check-pr-label.results.should-evaluate)
           - name: changed-skills
             value: $(tasks.discover-changed-skills.results.changed-skills[*])
           - name: eval-outcomes
@@ -411,12 +546,14 @@ spec:
             workspace: orchestrator-workspace
 
       # ================================================================
-      # Stage 5: Emit the aggregated Konflux TEST_OUTPUT
+      # Stage 6: Emit the aggregated Konflux TEST_OUTPUT
       # ================================================================
       - name: emit-result
         runAfter: [update-registered-shas]
         taskSpec:
           params:
+            - name: should-evaluate
+              type: string
             - name: changed-skills
               type: array
             - name: eval-outcomes
@@ -438,11 +575,15 @@ spec:
                   cat "$(results.TEST_OUTPUT.path)"
                   echo
                 - "bash"
+                - "--should-evaluate"
+                - "$(params.should-evaluate)"
                 - "--changed-skills"
                 - "$(params.changed-skills[*])"
                 - "--eval-outcomes"
                 - "$(params.eval-outcomes[*])"
         params:
+          - name: should-evaluate
+            value: $(tasks.check-pr-label.results.should-evaluate)
           - name: changed-skills
             value: $(tasks.discover-changed-skills.results.changed-skills[*])
           - name: eval-outcomes
