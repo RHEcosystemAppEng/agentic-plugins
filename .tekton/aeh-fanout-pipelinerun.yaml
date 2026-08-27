@@ -23,20 +23,6 @@
 #   5. Emits an aggregated Konflux TEST_OUTPUT (`emit-result`,
 #      scripts/aggregate_fanout_result.py).
 #
-# --- Pipeline-development knobs (never used in normal operation) ---------
-# Iterating on THIS pipeline is expensive if every run fans out over every
-# changed skill. Two optional top-level params keep dev iterations cheap:
-#   - SKILLS_OVERRIDE: comma-separated submission_dirs (e.g.
-#     "rh-sre/cve-impact,rh-virt/vm-create"). When non-empty, discovery is
-#     skipped entirely and exactly these skills are fanned out, regardless
-#     of whether they actually changed.
-#   - MAX_SKILLS: caps the discovered/overridden list to at most N skills
-#     (0 = unlimited, the default). E.g. set to "2" while debugging the
-#     orchestrator itself so it doesn't fan out over all 36 skills on every
-#     try.
-# Both are forwarded straight into `scripts/detect_changed_skills.py`'s
-# `--override`/`--limit` flags; see that script for details.
-#
 # --- Preventing an infinite evaluation loop -------------------------------
 # The commit in step 4 is itself a push to `main`, i.e. exactly the event
 # that re-triggers this whole pipeline. Two structural properties make that
@@ -87,16 +73,6 @@ spec:
         type: string
         description: Konflux Snapshot JSON with component details (provided automatically)
 
-      # === Pipeline-development knobs (leave defaults for normal operation) ===
-      - name: SKILLS_OVERRIDE
-        type: string
-        default: ""
-        description: "[dev-only] Comma-separated submission_dirs to evaluate, bypassing change detection entirely, e.g. rh-sre/cve-impact,rh-virt/vm-create"
-      - name: MAX_SKILLS
-        type: string
-        default: "0"
-        description: "[dev-only] Cap the number of fanned-out skills to at most N (0 = unlimited), to keep pipeline-development iterations cheap"
-
       # === LLM infrastructure (forwarded to every fanned-out skill evaluation) ===
       - name: LLM_API_KEY
         type: string
@@ -114,7 +90,7 @@ spec:
         default: "single"
       - name: AEH_IMAGE
         type: string
-        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1"
+        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4"
       - name: AEH_MODEL_OVERRIDE
         type: string
         default: ""
@@ -141,6 +117,20 @@ spec:
       - name: WORKLOAD_CREDENTIALS_SECRET
         type: string
         default: "workload-cluster-credentials"
+
+      # === Gap-closure additions (forwarded; all inert at their defaults) ===
+      - name: HARNESS_EVAL_VERSION
+        type: string
+        default: "7.9.0"
+        description: Pinned harness-eval version for the skillmd-scan step
+      - name: ENABLE_AEH_EVAL_CHECK
+        type: string
+        default: "false"
+        description: Advisory AEH harness-inventory scan; off by default (matches upstream)
+      - name: OTEL_EXPORTER_ENDPOINT
+        type: string
+        default: ""
+        description: Optional OTLP gRPC endpoint for tracing; inert when empty
 
     workspaces:
       - name: shared-workspace
@@ -180,10 +170,6 @@ spec:
           params:
             - name: current-sha
               type: string
-            - name: skills-override
-              type: string
-            - name: max-skills
-              type: string
           workspaces:
             - name: source
           results:
@@ -215,13 +201,9 @@ spec:
                 git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
                 git checkout --quiet "$(params.current-sha)"
 
-                # --override/--limit are dev-only no-ops when left at their
-                # defaults ("" / "0") -- see scripts/detect_changed_skills.py
                 python3 scripts/detect_changed_skills.py \
                   --current-sha "$(params.current-sha)" \
                   --repo-root "${REPO_DIR}" \
-                  --override "$(params.skills-override)" \
-                  --limit "$(params.max-skills)" \
                   --format json > "$(results.changed-skills.path)"
 
                 echo "changed-skills result:"
@@ -230,10 +212,6 @@ spec:
         params:
           - name: current-sha
             value: $(tasks.parse-snapshot.results.git-revision)
-          - name: skills-override
-            value: $(params.SKILLS_OVERRIDE)
-          - name: max-skills
-            value: $(params.MAX_SKILLS)
         workspaces:
           - name: source
             workspace: orchestrator-workspace
@@ -333,6 +311,12 @@ spec:
             value: $(params.WORKLOAD_NAMESPACE)
           - name: workload-credentials-secret
             value: $(params.WORKLOAD_CREDENTIALS_SECRET)
+          - name: harness-eval-version
+            value: $(params.HARNESS_EVAL_VERSION)
+          - name: enable-aeh-eval-check
+            value: $(params.ENABLE_AEH_EVAL_CHECK)
+          - name: otel-exporter-endpoint
+            value: $(params.OTEL_EXPORTER_ENDPOINT)
         workspaces:
           - name: source
             workspace: shared-workspace

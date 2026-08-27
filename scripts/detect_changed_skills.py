@@ -28,20 +28,9 @@ For every skill discovered via `catalog_tree.discover_skills()`:
 Requires a full (non-shallow) local clone containing both the registered SHA
 and the current SHA in its history.
 
-Two development-only knobs exist purely to keep pipeline iteration cheap
-while building/debugging the fanout orchestrator itself -- neither is
-intended for production use, since both bypass real change detection:
-  --override  Skip git-diff detection entirely; evaluate exactly these
-              skill dirs (still validated against the catalog tree).
-  --limit     Truncate whatever list was found (real diff or --override)
-              to at most N skills, so you don't pay for a full 36-skill
-              fanout on every pipeline-development iteration.
-
 Usage:
     uv run python scripts/detect_changed_skills.py --current-sha <sha>
     uv run python scripts/detect_changed_skills.py --current-sha <sha> --format json
-    uv run python scripts/detect_changed_skills.py --current-sha <sha> --override rh-sre/cve-impact,rh-virt/vm-create
-    uv run python scripts/detect_changed_skills.py --current-sha <sha> --limit 2
 """
 
 from __future__ import annotations
@@ -51,7 +40,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 
 from catalog_tree import REPO_ROOT, SkillManifest, discover_skills
 
@@ -86,47 +75,17 @@ def _skill_changed(manifest: SkillManifest, current_sha: str, repo_root: Path) -
 def detect_changed_skills(
     current_sha: str,
     repo_root: Path = REPO_ROOT,
-    override: Optional[List[str]] = None,
-    limit: int = 0,
 ) -> List[str]:
     """
     Return skills (in `submission_dir` form, e.g. `rh-sre/playbook-executor`)
     that changed since their registered SHA.
-
-    `override` (dev-only): if given, skip diff detection and return exactly
-    these submission dirs, intersected with what's actually discoverable in
-    the catalog tree (so a typo'd dir is dropped with a warning rather than
-    silently fanning out on a non-existent path).
-
-    `limit` (dev-only): if > 0, truncate the result (whichever source
-    produced it) to at most this many entries, in stable sorted order.
     """
     discovered = discover_skills()
-
-    if override:
-        wanted = set(override)
-        found = {m.submission_dir for m in discovered}
-        unknown = wanted - found
-        if unknown:
-            sys.stderr.write(
-                f"warning: --override submission dir(s) not found in the catalog tree, "
-                f"ignoring: {', '.join(sorted(unknown))}\n"
-            )
-        changed = sorted(wanted & found)
-    else:
-        changed = [
-            manifest.submission_dir
-            for manifest in discovered
-            if _skill_changed(manifest, current_sha, repo_root)
-        ]
-
-    if limit > 0 and len(changed) > limit:
-        sys.stderr.write(
-            f"dev-mode: capping {len(changed)} changed skill(s) down to --limit {limit}\n"
-        )
-        changed = changed[:limit]
-
-    return changed
+    return [
+        manifest.submission_dir
+        for manifest in discovered
+        if _skill_changed(manifest, current_sha, repo_root)
+    ]
 
 
 def main() -> int:
@@ -144,18 +103,9 @@ def main() -> int:
         help="'lines' (default, one skill dir per stdout line) or 'json' (single-line JSON array, "
              "suitable for writing directly to a Tekton array result path)",
     )
-    parser.add_argument(
-        "--override", default="",
-        help="[dev-only] Comma-separated skill dirs to evaluate, bypassing git-diff detection entirely",
-    )
-    parser.add_argument(
-        "--limit", type=int, default=0,
-        help="[dev-only] Cap the result to at most N skills (0 = unlimited), to keep pipeline-development iterations cheap",
-    )
     args = parser.parse_args()
 
-    override = [s.strip() for s in args.override.split(",") if s.strip()] or None
-    changed = detect_changed_skills(args.current_sha, Path(args.repo_root), override=override, limit=args.limit)
+    changed = detect_changed_skills(args.current_sha, Path(args.repo_root))
 
     if args.format == "json":
         sys.stdout.write(json.dumps(changed))

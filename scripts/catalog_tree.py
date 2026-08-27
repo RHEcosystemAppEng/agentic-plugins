@@ -63,8 +63,8 @@ class SkillManifest:
         `skill_dir` with the literal `skills` path segment removed. This is
         the identifier used everywhere skills flow through the fanout
         orchestrator pipeline (matrix SUBMISSION_DIR values, --skills/
-        --exclude/--override CLI flags, changed-skills/eval-outcomes
-        correlation arrays), matching the convention the original
+        --exclude CLI flags, changed-skills/eval-outcomes correlation
+        arrays), matching the convention the original
         per-skill IntegrationTestScenarios used
         (e.g. `SUBMISSION_DIR: "rh-sre/playbook-executor"`). `skill_dir`
         itself (the real repo path, with `skills/`) is used only for git

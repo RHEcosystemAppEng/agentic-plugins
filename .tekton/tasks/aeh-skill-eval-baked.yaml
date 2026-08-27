@@ -17,7 +17,7 @@
 # `$(tasks.X.results.Y)` (a Pipeline-only construct) -- this is a mechanical
 # rewiring of *how* values move between stages, not a reimplementation of
 # what each stage does. Every step below uses the exact same
-# `agent-eval-harness:v1.1.1` image and script logic as the upstream
+# `agent-eval-harness:v1.1.4` image and script logic as the upstream
 # agentic_eval_flow Tasks it was ported from (see the comment above each
 # step), with the following intentional trims -- all dead code for THIS
 # pipeline's fixed configuration, not functionality loss:
@@ -31,7 +31,60 @@
 #   - evaluate's remote-mode block and a2a/mcpchecker/ase/harbor branches:
 #     dropped (this pipeline always uses eval-mode=local, eval-engine=aeh).
 #   - analyze-scorecard's check-degradation step: dropped (this pipeline
-#     always sets enable-degradation-check=false).
+#     always sets enable-degradation-check=false; it's a monitoring-only
+#     concern -- Slack alerts on historical regression -- with no
+#     equivalent in the old per-skill ITS setup either).
+#   - red-team.yaml (Konflux task never wired into any pipeline we ported
+#     from -- confirmed by audit -- and pyrit/promptfoo endpoints aren't
+#     configured for AEH skills; genuinely not applicable here).
+#
+# GAP-CLOSURE AUDIT (see PR history): a full audit against
+# agentic_eval_flow's phases/*.yaml (the more actively-maintained,
+# non-Konflux variant) found 4 things present there but missing from the
+# konflux/*.yaml tasks this file was originally ported from -- all now
+# ported in below:
+#   - skillmd-scan step (harness-eval skill-submission-scan): produces
+#     skillmd-security-scan.json / skillmd-quality-scan.json, which feed
+#     the registered-but-previously-dormant SkillMdScannerGate /
+#     SkillMdQualityGate gates (they were silently passing trivially with
+#     "no artifact found" until this step existed).
+#   - aeh-eval-check step: advisory AEH harness-inventory scan; off by
+#     default (enable-aeh-eval-check=false, matching upstream's default)
+#     since no gate consumes its output.
+#   - write-metrics-checkpoint step: token-usage telemetry from quality
+#     review; purely observability, no gate consumes it.
+#   - OTEL tracing env vars on analyze-and-scorecard: inert unless
+#     otel-exporter-endpoint is explicitly set (empty by default).
+#
+# IMAGE: bumped to agent-eval-harness:v1.1.3 (from v1.1.1), same AEH_SHA
+# throughout -- purely added-dependency bumps, not upstream AEH version
+# changes (see agentic_eval_flow's containers/agent-eval-harness/Containerfile
+# for the full history):
+#   - v1.1.2 baked in cisco-ai-skill-scanner==2.0.11 and harness-eval==7.9.0,
+#     removing the redundant per-leg `pip install`/venv-build every one of
+#     Matrix's parallel legs previously ran for the same two packages.
+#     `security-scan` and `skillmd-scan` below check `command -v` first and
+#     use the baked-in binary directly when present, falling back to
+#     installing fresh (matching their pre-v1.1.2 behavior) if ever run
+#     against an older image tag.
+#   - v1.1.3 additionally baked in psycopg[binary] + minio, closing a
+#     pre-existing (not introduced by this pipeline) gap where `store`'s
+#     store_results.py/publish.py would have crashed with
+#     ModuleNotFoundError the moment DATABASE_URL/MinIO secrets were ever
+#     configured -- confirmed via `pip freeze` against the live v1.1.1
+#     image that neither was ever present. Currently a no-op either way
+#     since those secrets don't exist in this cluster; this just makes the
+#     `store` step correct if that ever changes, with no live-behavior
+#     change today.
+#   - v1.1.4 adds no new pip deps -- it exists purely to carry two new
+#     utility scripts (resolve_skill_dir.py, print_compass_facts_debug.py)
+#     that used to be inline Python heredocs in this file's `security-scan`
+#     and `analyze-and-scorecard` steps. Both are pure business/utility
+#     logic (not pipeline-specific orchestration), so they were promoted to
+#     real scripts under agentic_eval_flow's scripts/ and baked in like
+#     every other *.py this Task calls -- resolve_skill_dir.py also
+#     deduplicates an identical heredoc that lived in upstream's own
+#     konflux/test.yaml.
 #
 # CONCURRENCY: Matrix fans out multiple TaskRuns of this Task in PARALLEL,
 # all sharing the SAME `shared-workspace` PVC (bound once at the Pipeline
@@ -92,7 +145,7 @@ spec:
       default: "single"
     - name: aeh-image
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4"
     - name: aeh-model-override
       type: string
       default: ""
@@ -117,6 +170,25 @@ spec:
     - name: workload-credentials-secret
       type: string
       default: "workload-cluster-credentials"
+    - name: harness-eval-version
+      type: string
+      default: "7.9.0"
+      description: >-
+        Pinned harness-eval version for deterministic SKILL.md scanning.
+        Bump this when a new harness-eval release is tested and ready.
+    - name: enable-aeh-eval-check
+      type: string
+      default: "false"
+      description: >-
+        When true, run the advisory AEH harness-inventory scan (no gate
+        consumes its output). Defaults off, matching upstream's default,
+        to avoid extra work on every run.
+    - name: otel-exporter-endpoint
+      type: string
+      default: ""
+      description: >-
+        Optional OTLP gRPC endpoint for the OTEL collector (e.g.
+        otel-collector:4317). Tracing is inert unless this is set.
   workspaces:
     - name: source
       description: >-
@@ -138,7 +210,7 @@ spec:
     # is always a commit SHA, never a branch/tag).
     # ================================================================
     - name: clone-repo
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       # onError: continue (here and on every step below except the final
       # `emit`) means a runtime crash in this step never fails the whole
       # TaskRun -- `emit` always runs, checks every step's exit code (see
@@ -180,7 +252,7 @@ spec:
     # $(tasks.X.results.Y) addressing needed within one Task).
     # ================================================================
     - name: validate
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -246,7 +318,7 @@ spec:
     # (mcpchecker early-exit dropped -- always eval-engine=aeh here).
     # ================================================================
     - name: security-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -283,57 +355,54 @@ spec:
         if [ -d "$SUBMISSION_PATH/skills" ] && [ -f "$SUBMISSION_PATH/skills/SKILL.md" ]; then
           SUBMISSION_PATH="$SUBMISSION_PATH/skills"
         fi
+        # resolve_skill_dir.py is a real script baked into the image (see
+        # agentic_eval_flow's scripts/resolve_skill_dir.py) rather than an
+        # inline heredoc -- it's pure utility logic (AEH plugin_dirs
+        # indirection resolution), not pipeline-specific orchestration, so
+        # it belongs in the image like the other business-logic scripts.
+        # Also deduplicates the identical heredoc that used to live here
+        # AND in upstream's own konflux/test.yaml.
         if [ -f "$SUBMISSION_PATH/eval.yaml" ]; then
-          cat > /tmp/resolve_skill_dir.py << 'PYEOF'
-        import sys
-        import yaml
-        from pathlib import Path
-
-        submission_dir = Path(sys.argv[1])
-        data = yaml.safe_load((submission_dir / "eval.yaml").read_text()) or {}
-        skill_name = data.get("skill") or (data.get("execution") or {}).get("skill")
-        plugin_dirs = (data.get("runner") or {}).get("plugin_dirs") or []
-
-        for rel in plugin_dirs:
-            root = (submission_dir / str(rel)).resolve()
-            candidates = []
-            if skill_name:
-                candidates.append(root / str(skill_name))
-                candidates.append(root / "skills" / str(skill_name))
-            candidates.append(root)
-            for cand in candidates:
-                if (cand / "SKILL.md").is_file():
-                    print(cand)
-                    sys.exit(0)
-        sys.exit(1)
-        PYEOF
-          RESOLVED_SKILL_DIR=$(python3 /tmp/resolve_skill_dir.py "$SUBMISSION_PATH" 2>/dev/null || true)
+          RESOLVED_SKILL_DIR=$(python3 /opt/agent-eval-harness/scripts/resolve_skill_dir.py "$SUBMISSION_PATH" 2>/dev/null || true)
           if [ -n "$RESOLVED_SKILL_DIR" ]; then
             echo "Resolved AEH skill directory for scanning: $RESOLVED_SKILL_DIR"
             SUBMISSION_PATH="$RESOLVED_SKILL_DIR"
           fi
         fi
-        SCANNER_VENV=/tmp/skill-scanner-venv
-        SCANNER_READY=true
-        if ! python3 -m venv "$SCANNER_VENV" 2>&1 | tail -30; then
-          SCANNER_READY=false
-        fi
-        if [ "$SCANNER_READY" = "true" ]; then
-          SITECUSTOMIZE_SRC=$(python3 -c "import sitecustomize, os; print(os.path.abspath(sitecustomize.__file__))" 2>/dev/null || true)
-          SCANNER_VENV_SITE=$("$SCANNER_VENV/bin/python3" -c "import site; print(site.getsitepackages()[0])" 2>/dev/null || true)
-          if [ -n "$SITECUSTOMIZE_SRC" ] && [ -n "$SCANNER_VENV_SITE" ]; then
-            cp "$SITECUSTOMIZE_SRC" "$SCANNER_VENV_SITE/sitecustomize.py"
+        # agent-eval-harness:v1.1.3+ bakes cisco-ai-skill-scanner into the
+        # base image (see containers/agent-eval-harness/Containerfile in
+        # agentic_eval_flow) -- use it directly with no venv/install when
+        # present, so concurrent matrix legs stop redundantly re-installing
+        # the same package. Fall back to the original per-leg venv install
+        # for any older/unbaked image tag.
+        if command -v skill-scanner >/dev/null 2>&1; then
+          echo "Using baked-in skill-scanner (no per-leg install needed)"
+          SCANNER_BIN="skill-scanner"
+        else
+          echo "skill-scanner not found on PATH; falling back to per-leg venv install"
+          SCANNER_VENV=/tmp/skill-scanner-venv
+          SCANNER_READY=true
+          if ! python3 -m venv "$SCANNER_VENV" 2>&1 | tail -30; then
+            SCANNER_READY=false
           fi
+          if [ "$SCANNER_READY" = "true" ]; then
+            SITECUSTOMIZE_SRC=$(python3 -c "import sitecustomize, os; print(os.path.abspath(sitecustomize.__file__))" 2>/dev/null || true)
+            SCANNER_VENV_SITE=$("$SCANNER_VENV/bin/python3" -c "import site; print(site.getsitepackages()[0])" 2>/dev/null || true)
+            if [ -n "$SITECUSTOMIZE_SRC" ] && [ -n "$SCANNER_VENV_SITE" ]; then
+              cp "$SITECUSTOMIZE_SRC" "$SCANNER_VENV_SITE/sitecustomize.py"
+            fi
+          fi
+          if [ "$SCANNER_READY" = "true" ] \
+              && ! "$SCANNER_VENV/bin/pip" install --quiet --no-cache-dir 'cisco-ai-skill-scanner==2.0.11' 2>&1 | tail -30; then
+            SCANNER_READY=false
+          fi
+          if [ "$SCANNER_READY" != "true" ]; then
+            echo "WARNING: failed to install cisco-ai-skill-scanner, skipping security scan"
+            exit 0
+          fi
+          SCANNER_BIN="$SCANNER_VENV/bin/skill-scanner"
         fi
-        if [ "$SCANNER_READY" = "true" ] \
-            && ! "$SCANNER_VENV/bin/pip" install --quiet --no-cache-dir 'cisco-ai-skill-scanner==2.0.11' 2>&1 | tail -30; then
-          SCANNER_READY=false
-        fi
-        if [ "$SCANNER_READY" != "true" ]; then
-          echo "WARNING: failed to install cisco-ai-skill-scanner, skipping security scan"
-          exit 0
-        fi
-        SCANNER_CMD=("$SCANNER_VENV/bin/skill-scanner" scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
+        SCANNER_CMD=("$SCANNER_BIN" scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
         if [ "$SCAN_MODE" = "block" ]; then
           SCANNER_CMD+=(--fail-on-severity high)
         fi
@@ -355,10 +424,111 @@ spec:
         echo "Security scan complete"
 
     # ================================================================
+    # Ported from phases/test.yaml, step "skillmd-scan" -- this step was
+    # NEVER present in konflux/test.yaml (the file the rest of this Task
+    # was originally ported from), which is why SkillMdScannerGate /
+    # SkillMdQualityGate were silently passing trivially ("no artifact
+    # found") until now. Runs harness-eval's deterministic scanner against
+    # SKILL.md, with an optional LLM semantic security pass appended.
+    # Fails closed (exit 1) if the CLI crashes and produces no output --
+    # this is a genuine test-phase failure, so (unlike aeh-eval-check /
+    # write-metrics-checkpoint below) it IS included in every downstream
+    # step's cascading skip-guard and in `emit`'s failure enumeration.
+    # ================================================================
+    - name: skillmd-scan
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      env:
+        - name: LLM_API_KEY
+          value: "$(params.llm-api-key)"
+        - name: AEH_INSECURE_SSL
+          value: "1"
+      onError: continue
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
+        echo "=== TEST: SKILL.md Scan (harness-eval) ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        SCAN_MODE=$(cat "$VARS_DIR/submission-security-scan")
+        USE_LLM=$(cat "$VARS_DIR/security-scan-use-llm")
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+        # SkillMdScannerGate reads reports/<submission>/skillmd-security-scan.json;
+        # SkillMdQualityGate reads <workspace-root>/skillmd-quality-scan.json,
+        # where "workspace root" for aggregate_scorecard.py's --workspace-root
+        # is LEG_DIR (see analyze-and-scorecard step below) -- NOT the shared
+        # top-level workspace, to keep concurrent matrix legs isolated.
+        SECURITY_JSON="$REPORT_DIR/skillmd-security-scan.json"
+        QUALITY_JSON="${LEG_DIR}/skillmd-quality-scan.json"
+        mkdir -p "$REPORT_DIR"
+
+        # agent-eval-harness:v1.1.3+ bakes harness-eval into the base image
+        # (see containers/agent-eval-harness/Containerfile in
+        # agentic_eval_flow) -- skip the redundant per-leg install when
+        # already present on PATH. Fall back to installing the pinned
+        # version for any older/unbaked image tag.
+        HARNESS_VERSION="$(params.harness-eval-version)"
+        if command -v harness-eval >/dev/null 2>&1; then
+          echo "Using baked-in harness-eval ($(harness-eval --version 2>/dev/null || echo present)) -- no per-leg install needed"
+        else
+          echo "harness-eval not found on PATH; installing $HARNESS_VERSION"
+          pip install --quiet --no-cache-dir "harness-eval==$HARNESS_VERSION" 2>&1 | tail -3
+        fi
+
+        SCAN_CMD=(harness-eval skill-submission-scan "$SUBMISSION_PATH" --output-quality "$QUALITY_JSON")
+        if [ "$SCAN_MODE" != "disabled" ]; then
+          SCAN_CMD+=(--output-security "$SECURITY_JSON")
+        else
+          echo "Security scanning disabled; running quality-only scan"
+        fi
+
+        echo "Scanning: $SUBMISSION_PATH (mode=$SCAN_MODE, harness-eval==$HARNESS_VERSION)"
+        "${SCAN_CMD[@]}" 2>&1 || true
+
+        # Fail-closed: don't silently pass on a CLI crash.
+        if [ ! -f "$QUALITY_JSON" ]; then
+          echo "ERROR: quality scan output not produced ($QUALITY_JSON)"
+          echo "The harness-eval CLI may have failed to install or crashed."
+          exit 1
+        fi
+        if [ "$SCAN_MODE" != "disabled" ] && [ ! -f "$SECURITY_JSON" ]; then
+          echo "ERROR: security scan output not produced ($SECURITY_JSON)"
+          echo "The harness-eval CLI may have failed to install or crashed."
+          exit 1
+        fi
+
+        for JSON_FILE in "$SECURITY_JSON" "$QUALITY_JSON"; do
+          if [ -f "$JSON_FILE" ]; then
+            BASENAME=$(basename "$JSON_FILE")
+            COUNT=$(python3 -c "import json; print(len(json.load(open('$JSON_FILE')).get('findings', [])))" 2>/dev/null || echo "0")
+            echo "$BASENAME: $COUNT findings"
+          fi
+        done
+
+        # Optional: LLM semantic security review (appends into security JSON)
+        if [ "$USE_LLM" = "true" ] && [ "$SCAN_MODE" != "disabled" ]; then
+          echo "Running LLM semantic security review..."
+          export PYTHONPATH="/opt/agent-eval-harness"
+          export LLM_BASE_URL="$(params.llm-api-base)"
+          export LLM_MODEL="$(params.llm-model)"
+          python3 /opt/agent-eval-harness/scripts/llm_security_review.py \
+            "$SUBMISSION_PATH" --scan-json "$SECURITY_JSON" 2>&1 || true
+        fi
+
+        echo "SKILL.md scan complete"
+
+    # ================================================================
     # Ported from test.yaml, step "quality-review".
     # ================================================================
     - name: quality-review
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -370,7 +540,8 @@ spec:
         set -euo pipefail
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
         fi
@@ -397,12 +568,83 @@ spec:
         echo "Quality review: passed=$PASSED"
 
     # ================================================================
+    # Ported from test.yaml, step "aeh-eval-check" -- advisory AEH harness
+    # inventory. Off by default (enable-aeh-eval-check=false, matching
+    # upstream's default) since no registered gate reads its output; this
+    # step always exits 0 regardless of what happens inside it (matching
+    # upstream's own non-blocking `|| echo Warning` behavior), so it is
+    # deliberately NOT part of any downstream cascading skip-guard.
+    # ================================================================
+    - name: aeh-eval-check
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      onError: continue
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [ "$(params.enable-aeh-eval-check)" != "true" ]; then
+          echo "Skipping AEH eval-check (enable-aeh-eval-check=$(params.enable-aeh-eval-check))"
+          exit 0
+        fi
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
+        echo "=== TEST: AEH eval-check (advisory inventory) ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
+        OUT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
+        mkdir -p "$OUT_DIR"
+        python /opt/agent-eval-harness/scripts/run_aeh_eval_check.py \
+          --enabled true \
+          --root "$SUBMISSION_PATH" \
+          --output "$OUT_DIR/harness-inventory.yaml" \
+          2>&1 || echo "Warning: AEH eval-check failed to run (non-blocking)"
+
+    # ================================================================
+    # Ported from test.yaml, step "finalize"'s metrics-checkpoint call
+    # (the pass/fail aggregation half of "finalize" is superseded by this
+    # Task's own `emit` step below). Records token-usage telemetry from
+    # quality-review's _ai_review.json; purely observability, no gate
+    # consumes it, always best-effort/non-blocking like upstream.
+    # ================================================================
+    - name: write-metrics-checkpoint
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      onError: continue
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: an earlier step failed"
+          exit 0
+        fi
+        echo "=== TEST: Write Metrics Checkpoint ==="
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
+        REPORT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
+        REVIEW_FILE="${LEG_DIR}/_ai_review.json"
+        mkdir -p "$REPORT_DIR"
+        export PYTHONPATH="/opt/agent-eval-harness"
+        python3 /opt/agent-eval-harness/scripts/write_metrics_checkpoint.py \
+          --run-id "$(context.taskRun.name)" \
+          --submission-name "$SUBMISSION_NAME" \
+          --report-dir "$REPORT_DIR" \
+          --review-file "$REVIEW_FILE" \
+          2>&1 || echo "Warning: metrics checkpoint failed (non-blocking)"
+
+    # ================================================================
     # Ported from evaluate.yaml, AEH-local branch only (remote mode and
     # the a2a/mcpchecker/ase/harbor engine branches are dropped -- this
     # pipeline always uses eval-mode=local, eval-engine=aeh).
     # ================================================================
     - name: run-eval
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       volumeMounts:
         - name: aeh-kubeconfig
           mountPath: /tmp/aeh-kubeconfig
@@ -417,6 +659,7 @@ spec:
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
@@ -591,7 +834,7 @@ spec:
     # enable-degradation-check is always false here).
     # ================================================================
     - name: analyze-and-scorecard
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       env:
         # Enables aggregate_scorecard.py's Compass Facts push for any
         # submission whose metadata.yaml configures gate_policy.push_facts
@@ -615,6 +858,12 @@ spec:
         # AEH_INSECURE_SSL=1 is set, so no code change is needed here.
         - name: AEH_INSECURE_SSL
           value: "1"
+        # Inert unless otel-exporter-endpoint is explicitly set (empty by
+        # default). See "GAP-CLOSURE AUDIT" in the module header.
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "$(params.otel-exporter-endpoint)"
+        - name: OTEL_SERVICE_NAME
+          value: "abevalflow"
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -622,12 +871,17 @@ spec:
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
         fi
         echo "=== ANALYZE + SCORECARD ==="
+        if [ -n "$(params.otel-exporter-endpoint)" ]; then
+          echo "OTEL tracing enabled -> $(params.otel-exporter-endpoint)"
+          pip install --quiet --no-cache-dir opentelemetry-api opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc 2>&1 | tail -3
+        fi
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         VARS_DIR="${LEG_DIR}/.baked-vars"
@@ -684,82 +938,16 @@ spec:
           echo "WARNING: scorecard.json not created"
         fi
 
-        # Reconstruct and print the exact Compass Facts payload for every
-        # gate/certification-level fact that was attempted this run, plus
-        # whether each push actually succeeded -- purely for observability
-        # (never affects pass/fail; any error here is caught and logged,
-        # not raised, so a bug in this diagnostic can't itself trigger a
-        # false "runtime error" classification in the emit step).
-        python3 -c "
-        import json
-        from pathlib import Path
-
-        try:
-            scorecard_path = Path('$REPORT_DIR') / 'scorecard.json'
-            if not scorecard_path.is_file():
-                print('=== Compass Facts: no scorecard.json, nothing to show ===')
-                raise SystemExit(0)
-
-            sc = json.loads(scorecard_path.read_text())
-            push_facts_cfg = (sc.get('policy') or {}).get('push_facts')
-            fact_results = sc.get('fact_push_results') or []
-            cert_fact_results = sc.get('certification_fact_push_results') or []
-
-            if not push_facts_cfg:
-                print('=== Compass Facts: push_facts not configured for this submission ===')
-                raise SystemExit(0)
-
-            print('=== Compass Facts submitted this run ===')
-            entity_ref = push_facts_cfg.get('entity_ref')
-            prefix = push_facts_cfg.get('fact_ref_prefix', 'catalog:default/abevalflow_')
-
-            by_ref = {f.get('fact_ref'): f for f in fact_results}
-            shown = set()
-            for gate in (sc.get('gates') or []):
-                gate_name = gate.get('gate_name')
-                policy_key = gate.get('policy_key') or gate_name
-                expected_ref = (
-                    f\"{prefix}{gate_name}_{policy_key}\"
-                    if policy_key != gate_name
-                    else f\"{prefix}{gate_name}\"
-                )
-                match = by_ref.get(expected_ref)
-                if match is None:
-                    continue  # this gate did not have push_fact: true
-                shown.add(expected_ref)
-                fact_json = {
-                    'factRef': expected_ref,
-                    'entityRef': entity_ref,
-                    'data': {
-                        'gate_name': gate_name,
-                        'passed': gate.get('passed'),
-                        'score': gate.get('score'),
-                        'mode': gate.get('mode'),
-                        'message': gate.get('message') or '',
-                        'details': gate.get('details') or {},
-                        'evaluated_at': gate.get('evaluated_at'),
-                    },
-                }
-                status = 'SUCCESS' if match.get('success') else f\"FAILED ({match.get('error')})\"
-                print(f'--- gate fact [{status}] ---')
-                print(json.dumps(fact_json, indent=2))
-
-            for f in fact_results:
-                if f.get('fact_ref') not in shown:
-                    print(f\"--- gate fact [unmatched, raw record only] ---\")
-                    print(json.dumps(f, indent=2))
-
-            for cert in cert_fact_results:
-                level = cert.get('level', 'certification')
-                status = 'SUCCESS' if cert.get('success') else f\"FAILED ({cert.get('error')})\"
-                print(f'--- certification fact [{level}] [{status}] ---')
-                print(json.dumps(cert, indent=2))
-
-            if not fact_results and not cert_fact_results:
-                print('(push_facts was configured, but no facts were actually attempted -- check that at least one gate has push_fact: true)')
-        except Exception as e:
-            print(f'WARNING: could not reconstruct Compass Facts payloads for logging: {e}')
-        " || true
+        # print_compass_facts_debug.py is a real script baked into the
+        # image (see agentic_eval_flow's scripts/print_compass_facts_debug.py)
+        # rather than an inline heredoc -- it's a self-contained diagnostic
+        # utility, not pipeline-specific orchestration, so it belongs in
+        # the image alongside the other business-logic scripts. Purely
+        # observability: never affects pass/fail, and the script itself
+        # catches and logs any internal error rather than raising, so a
+        # bug in it can't trigger a false "runtime error" classification
+        # in the emit step below.
+        python3 /opt/agent-eval-harness/scripts/print_compass_facts_debug.py --report-dir "$REPORT_DIR" || true
         echo "=== Analysis complete ==="
 
     # ================================================================
@@ -768,7 +956,7 @@ spec:
     # no-op when their respective secrets are absent).
     # ================================================================
     - name: store
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       env:
         - name: DATABASE_URL
           valueFrom:
@@ -801,6 +989,7 @@ spec:
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
+           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
@@ -863,7 +1052,7 @@ spec:
     # tasks (update-registered-shas, emit-result) unaffected.
     # ================================================================
     - name: emit
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.1
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
@@ -876,10 +1065,15 @@ spec:
 
         FAILED_STEP=""
         FAILED_EXIT=""
+        # aeh-eval-check and write-metrics-checkpoint are deliberately
+        # excluded here: both are best-effort/advisory (see their own step
+        # comments above) and always exit 0 by design, matching upstream's
+        # non-blocking treatment of the same two steps.
         for pair in \
           "clone-repo:$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" \
           "validate:$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" \
           "security-scan:$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" \
+          "skillmd-scan:$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" \
           "quality-review:$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" \
           "run-eval:$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" \
           "analyze-and-scorecard:$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" \
