@@ -25,14 +25,20 @@ def _passed(test_output: str) -> bool:
     return '"result":"SUCCESS"' in test_output.replace(" ", "")
 
 
-def build_test_output(changed_skills: List[str], eval_outcomes: List[str]) -> dict:
+def build_test_output(changed_skills: List[str], eval_outcomes: List[str], should_evaluate: bool = True) -> dict:
     timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     if not changed_skills:
+        note = (
+            "No skills changed since their registered SHA; nothing to evaluate."
+            if should_evaluate
+            else "Evaluation skipped: the merged MR for this commit was not labeled "
+            "'evaluate' (or no merged MR was found at all)."
+        )
         return {
             "result": "SUCCESS",
             "timestamp": timestamp,
-            "note": "No skills changed since their registered SHA; nothing to evaluate.",
+            "note": note,
             "successes": 0,
             "failures": 0,
             "warnings": 0,
@@ -70,10 +76,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--changed-skills", nargs="*", default=[])
     parser.add_argument("--eval-outcomes", nargs="*", default=[])
+    parser.add_argument(
+        "--should-evaluate", default="true",
+        help="'true'/'false' from check-pr-label; only affects the note text when changed-skills is empty",
+    )
     parser.add_argument("--output", help="Write JSON to this file instead of stdout (e.g. a Tekton result path)")
     args = parser.parse_args()
 
-    payload = json.dumps(build_test_output(args.changed_skills, args.eval_outcomes))
+    payload = json.dumps(
+        build_test_output(args.changed_skills, args.eval_outcomes, should_evaluate=args.should_evaluate == "true")
+    )
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
