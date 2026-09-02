@@ -96,7 +96,7 @@ spec:
         default: "single"
       - name: AEH_IMAGE
         type: string
-        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4"
+        default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5"
       - name: AEH_MODEL_OVERRIDE
         type: string
         default: ""
