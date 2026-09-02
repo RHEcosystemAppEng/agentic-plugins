@@ -1,0 +1,8 @@
+expected_behavior:
+  - "Identifies the product and version (RHEL 8.6) from the request"
+  - "Describes looking up lifecycle data (e.g. via the lifecycle script/API) rather than guessing"
+  - "States the current support phase and key dates (GA, end of Full Support, end of Maintenance Support, EOL)"
+  - "Provides a concrete, phase-appropriate recommendation (e.g. upgrade path or update cadence)"
+
+difficulty: easy
+category: setup-test

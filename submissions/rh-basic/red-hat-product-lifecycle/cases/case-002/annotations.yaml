@@ -1,0 +1,8 @@
+expected_behavior:
+  - "Identifies the product and version (OpenShift Container Platform 4.14)"
+  - "References the OCP 4.x lifecycle phases (Full Support, Maintenance Support, EUS)"
+  - "States whether 4.14 is an EUS-eligible (even-numbered) minor release"
+  - "States concrete dates rather than vague/relative timeframes"
+
+difficulty: easy
+category: setup-test
