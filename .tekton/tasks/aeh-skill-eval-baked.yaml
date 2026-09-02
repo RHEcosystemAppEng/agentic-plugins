@@ -17,7 +17,7 @@
 # `$(tasks.X.results.Y)` (a Pipeline-only construct) -- this is a mechanical
 # rewiring of *how* values move between stages, not a reimplementation of
 # what each stage does. Every step below uses the exact same
-# `agent-eval-harness:v1.1.4` image and script logic as the upstream
+# `agent-eval-harness:v1.1.5` image and script logic as the upstream
 # agentic_eval_flow Tasks it was ported from (see the comment above each
 # step), with the following intentional trims -- all dead code for THIS
 # pipeline's fixed configuration, not functionality loss:
@@ -145,7 +145,7 @@ spec:
       default: "single"
     - name: aeh-image
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5"
     - name: aeh-model-override
       type: string
       default: ""
@@ -210,7 +210,7 @@ spec:
     # is always a commit SHA, never a branch/tag).
     # ================================================================
     - name: clone-repo
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       # onError: continue (here and on every step below except the final
       # `emit`) means a runtime crash in this step never fails the whole
       # TaskRun -- `emit` always runs, checks every step's exit code (see
@@ -252,7 +252,7 @@ spec:
     # $(tasks.X.results.Y) addressing needed within one Task).
     # ================================================================
     - name: validate
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -318,7 +318,7 @@ spec:
     # (mcpchecker early-exit dropped -- always eval-engine=aeh here).
     # ================================================================
     - name: security-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -372,37 +372,14 @@ spec:
         # agent-eval-harness:v1.1.3+ bakes cisco-ai-skill-scanner into the
         # base image (see containers/agent-eval-harness/Containerfile in
         # agentic_eval_flow) -- use it directly with no venv/install when
-        # present, so concurrent matrix legs stop redundantly re-installing
-        # the same package. Fall back to the original per-leg venv install
-        # for any older/unbaked image tag.
-        if command -v skill-scanner >/dev/null 2>&1; then
-          echo "Using baked-in skill-scanner (no per-leg install needed)"
-          SCANNER_BIN="skill-scanner"
-        else
-          echo "skill-scanner not found on PATH; falling back to per-leg venv install"
-          SCANNER_VENV=/tmp/skill-scanner-venv
-          SCANNER_READY=true
-          if ! python3 -m venv "$SCANNER_VENV" 2>&1 | tail -30; then
-            SCANNER_READY=false
-          fi
-          if [ "$SCANNER_READY" = "true" ]; then
-            SITECUSTOMIZE_SRC=$(python3 -c "import sitecustomize, os; print(os.path.abspath(sitecustomize.__file__))" 2>/dev/null || true)
-            SCANNER_VENV_SITE=$("$SCANNER_VENV/bin/python3" -c "import site; print(site.getsitepackages()[0])" 2>/dev/null || true)
-            if [ -n "$SITECUSTOMIZE_SRC" ] && [ -n "$SCANNER_VENV_SITE" ]; then
-              cp "$SITECUSTOMIZE_SRC" "$SCANNER_VENV_SITE/sitecustomize.py"
-            fi
-          fi
-          if [ "$SCANNER_READY" = "true" ] \
-              && ! "$SCANNER_VENV/bin/pip" install --quiet --no-cache-dir 'cisco-ai-skill-scanner==2.0.11' 2>&1 | tail -30; then
-            SCANNER_READY=false
-          fi
-          if [ "$SCANNER_READY" != "true" ]; then
-            echo "WARNING: failed to install cisco-ai-skill-scanner, skipping security scan"
-            exit 0
-          fi
-          SCANNER_BIN="$SCANNER_VENV/bin/skill-scanner"
+        # present -- containers are immutable, so if it's ever missing that's
+        # a build problem to fix (rebuild with the current Containerfile),
+        # not something to silently patch with a per-leg runtime install.
+        if ! command -v skill-scanner >/dev/null 2>&1; then
+          echo "ERROR: skill-scanner not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
+          exit 1
         fi
-        SCANNER_CMD=("$SCANNER_BIN" scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
+        SCANNER_CMD=(skill-scanner scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
         if [ "$SCAN_MODE" = "block" ]; then
           SCANNER_CMD+=(--fail-on-severity high)
         fi
@@ -436,7 +413,7 @@ spec:
     # step's cascading skip-guard and in `emit`'s failure enumeration.
     # ================================================================
     - name: skillmd-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -471,16 +448,15 @@ spec:
 
         # agent-eval-harness:v1.1.3+ bakes harness-eval into the base image
         # (see containers/agent-eval-harness/Containerfile in
-        # agentic_eval_flow) -- skip the redundant per-leg install when
-        # already present on PATH. Fall back to installing the pinned
-        # version for any older/unbaked image tag.
+        # agentic_eval_flow). Containers are immutable -- if it's ever
+        # missing, that's a build problem to fix, not something to
+        # silently patch with a per-leg runtime install.
         HARNESS_VERSION="$(params.harness-eval-version)"
-        if command -v harness-eval >/dev/null 2>&1; then
-          echo "Using baked-in harness-eval ($(harness-eval --version 2>/dev/null || echo present)) -- no per-leg install needed"
-        else
-          echo "harness-eval not found on PATH; installing $HARNESS_VERSION"
-          pip install --quiet --no-cache-dir "harness-eval==$HARNESS_VERSION" 2>&1 | tail -3
+        if ! command -v harness-eval >/dev/null 2>&1; then
+          echo "ERROR: harness-eval not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
+          exit 1
         fi
+        echo "Using baked-in harness-eval ($(harness-eval --version 2>/dev/null || echo present))"
 
         SCAN_CMD=(harness-eval skill-submission-scan "$SUBMISSION_PATH" --output-quality "$QUALITY_JSON")
         if [ "$SCAN_MODE" != "disabled" ]; then
@@ -528,7 +504,7 @@ spec:
     # Ported from test.yaml, step "quality-review".
     # ================================================================
     - name: quality-review
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -554,6 +530,14 @@ spec:
           echo "Quality review disabled (skip_quality_review=true)"
           exit 0
         fi
+        # openai must be baked into the image (see Containerfile v1.1.5 in
+        # agentic_eval_flow) -- abevalflow.llm_client.get_client() imports
+        # it directly. Fail loudly instead of a runtime pip install;
+        # containers are immutable.
+        if ! python3 -c "import openai" >/dev/null 2>&1; then
+          echo "ERROR: openai not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
+          exit 1
+        fi
         PIPELINE_DIR="/opt/agent-eval-harness"
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
         cd "$PIPELINE_DIR"
@@ -576,7 +560,7 @@ spec:
     # deliberately NOT part of any downstream cascading skip-guard.
     # ================================================================
     - name: aeh-eval-check
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -612,7 +596,7 @@ spec:
     # consumes it, always best-effort/non-blocking like upstream.
     # ================================================================
     - name: write-metrics-checkpoint
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -644,7 +628,7 @@ spec:
     # pipeline always uses eval-mode=local, eval-engine=aeh).
     # ================================================================
     - name: run-eval
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       volumeMounts:
         - name: aeh-kubeconfig
           mountPath: /tmp/aeh-kubeconfig
@@ -834,7 +818,7 @@ spec:
     # enable-degradation-check is always false here).
     # ================================================================
     - name: analyze-and-scorecard
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
         # Enables aggregate_scorecard.py's Compass Facts push for any
         # submission whose metadata.yaml configures gate_policy.push_facts
@@ -956,7 +940,7 @@ spec:
     # no-op when their respective secrets are absent).
     # ================================================================
     - name: store
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
         - name: DATABASE_URL
           valueFrom:
@@ -1052,7 +1036,7 @@ spec:
     # tasks (update-registered-shas, emit-result) unaffected.
     # ================================================================
     - name: emit
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.4
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
