@@ -98,3 +98,4 @@ Applies to all Red Hat products (RHEL, OpenShift, Ansible, JBoss, Satellite, etc
 - EUS/E4S active -> "Extended support is active -- verify subscription coverage. Do not apply minor release upgrades while on EUS."
 
 Use today's date from context to determine if support has already ended. State dates concretely ("ends May 31, 2025"), never relatively. If a version has no data, say so and list what versions do. For inventory queries, report per-system phase when possible.
+
