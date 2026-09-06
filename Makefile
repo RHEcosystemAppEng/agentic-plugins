@@ -1,4 +1,4 @@
-.PHONY: help install validate validate-structure validate-collection-schema validate-collection-compliance validate-skill-design validate-skill-design-changed validate-mcp-tools validate-spelling package clean check-uv
+.PHONY: help install validate validate-structure validate-collection-schema validate-collection-compliance validate-skill-design validate-skill-design-changed validate-mcp-tools validate-compass-lifecycle validate-spelling package clean check-uv
 
 help:
 	@echo "agentic-plugins"
@@ -12,6 +12,7 @@ help:
 	@echo "  validate-skill-design         - Validate all skills (use PACK=rh-sre for a specific pack)"
 	@echo "  validate-skill-design-changed - Validate only changed skills (staged + unstaged, for local dev)"
 	@echo "  validate-mcp-tools            - Validate allowed-tools against live MCP servers (requires podman)"
+	@echo "  validate-compass-lifecycle    - Validate plugin/skill Compass lifecycle ceiling (scanner + pytest)"
 	@echo "  validate-spelling             - Run codespell spell check on all files"
 	@echo "  package                       - Package skills into ZIPs (output: dist/)"
 	@echo "  clean                         - Remove generated files"
@@ -59,6 +60,9 @@ validate: check-uv
 	uv run python scripts/validate_collection_compliance.py || EXIT=1; \
 	echo "=== Validating MCP tool references (skips gracefully without podman)..."; \
 	uv run python scripts/validate_mcp_tools.py --summary-only --log-file .validate/mcp-tools.log || EXIT=1; \
+	echo "=== Validating Compass plugin/skill lifecycle ceiling..."; \
+	uv run python scripts/validate_lifecycle_ceiling.py || EXIT=1; \
+	uv run pytest scripts/test_validate_lifecycle_ceiling.py -q || EXIT=1; \
 	echo "=== Validating skill design principles..."; \
 	uv run python scripts/validate_skills_tier2.py || EXIT=1; \
 	echo "=== Running spell check..."; \
@@ -81,6 +85,9 @@ validate-structure: check-uv
 	uv run python scripts/validate_collection_compliance.py || EXIT=1; \
 	echo "=== Validating MCP tool references (skips gracefully without podman)..."; \
 	uv run python scripts/validate_mcp_tools.py --summary-only --log-file .validate/mcp-tools.log || EXIT=1; \
+	echo "=== Validating Compass plugin/skill lifecycle ceiling..."; \
+	uv run python scripts/validate_lifecycle_ceiling.py || EXIT=1; \
+	uv run pytest scripts/test_validate_lifecycle_ceiling.py -q || EXIT=1; \
 	echo "=== Validation complete!"; \
 	exit $$EXIT
 
@@ -100,6 +107,10 @@ validate-mcp-tools: check-uv
 	@echo "Validating MCP tool references against live servers..."
 	@uv run python scripts/validate_mcp_tools.py $(if $(PACK),$(PACK))
 	@echo "MCP tool validation complete!"
+
+validate-compass-lifecycle: check-uv
+	@uv run python scripts/validate_lifecycle_ceiling.py
+	@uv run pytest scripts/test_validate_lifecycle_ceiling.py -q
 
 validate-spelling: check-uv
 	@echo "Running spell check with codespell..."
