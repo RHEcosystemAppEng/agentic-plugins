@@ -1,7 +1,3 @@
-default:
-  tags:
-    - itup-alm-x86
-
 stages:
   - test
   - deploy
