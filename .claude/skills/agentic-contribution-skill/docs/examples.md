@@ -210,7 +210,7 @@ Ready to commit? (yes/no)
 [Git workflow with confirmations]
 ```
 
-## Example 4: Large Skill Requires docs/ Folder
+## Example 4: Large Skill Requires references/ Folder
 
 ```
 [After Phase 2 - Definition]
@@ -236,14 +236,14 @@ Running validation...
 
 ❌ Tier 1: FAILED - Line count exceeds 500 (got 1533)
 
-**Iteration 1**: Moving detailed content to docs/ folder...
+**Iteration 1**: Moving detailed content to references/ folder...
 
-Creating docs/:
-✅ docs/workflow-details.md (extended step explanations)
-✅ docs/common-issues.md (full KB articles with solutions)
-✅ docs/examples.md (comprehensive success/rollback scenarios)
+Creating references/:
+✅ references/workflow-details.md (extended step explanations)
+✅ references/common-issues.md (full KB articles with solutions)
+✅ references/examples.md (comprehensive success/rollback scenarios)
 
-Updating SKILL.md with references to docs/...
+Updating SKILL.md with links into references/...
 
 Running validation again...
 
@@ -254,9 +254,9 @@ Running validation again...
 
 **Files**:
 ✅ ocp-admin/skills/cluster-upgrade/SKILL.md (323 lines)
-✅ ocp-admin/skills/cluster-upgrade/docs/workflow-details.md
-✅ ocp-admin/skills/cluster-upgrade/docs/common-issues.md
-✅ ocp-admin/skills/cluster-upgrade/docs/examples.md
+✅ ocp-admin/skills/cluster-upgrade/references/workflow-details.md
+✅ ocp-admin/skills/cluster-upgrade/references/common-issues.md
+✅ ocp-admin/skills/cluster-upgrade/references/examples.md
 
 **Quality**: Production-ready, comprehensive, validation compliant
 
