@@ -948,6 +948,20 @@ spec:
               name: ab-eval-db-credentials
               key: database-url
               optional: true
+        # Set only when Postgres lives on a remote cluster with no direct
+        # network path from Konflux (data-plane traffic is firewalled off;
+        # only the K8s API is reachable). When present, the script below
+        # opens a local TLS tunnel to this Route host:443 (passthrough,
+        # terminated by a tls-proxy sidecar next to the DB) and DATABASE_URL
+        # must point at 127.0.0.1:5432 with sslmode=disable. Leave both
+        # unset (or DATABASE_URL pointing directly at an in-cluster host)
+        # when Postgres is reachable directly -- this var is a no-op then.
+        - name: DB_TLS_ROUTE_HOST
+          valueFrom:
+            secretKeyRef:
+              name: ab-eval-db-credentials
+              key: database-tls-route-host
+              optional: true
         - name: MINIO_ENDPOINT
           valueFrom:
             secretKeyRef:
@@ -991,6 +1005,67 @@ spec:
         cd "$PIPELINE_DIR"
         export PYTHONPATH="$PIPELINE_DIR"
         REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+
+        # See DB_TLS_ROUTE_HOST comment above: only activates when the DB
+        # is on a remote cluster reachable only via its passthrough Route.
+        if [ -n "${DB_TLS_ROUTE_HOST:-}" ]; then
+          echo "=== Starting local TLS tunnel to remote Postgres (${DB_TLS_ROUTE_HOST}) ==="
+          python3 - "$DB_TLS_ROUTE_HOST" <<'PY' &
+        import socket, ssl, sys, threading
+
+        route_host = sys.argv[1]
+        LISTEN_PORT = 5432
+
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+
+        def relay(src, dst):
+            try:
+                while True:
+                    data = src.recv(65536)
+                    if not data:
+                        break
+                    dst.sendall(data)
+            except OSError:
+                pass
+            finally:
+                try:
+                    dst.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+
+        def handle(conn):
+            try:
+                raw = socket.create_connection((route_host, 443))
+                tls_conn = ctx.wrap_socket(raw, server_hostname=route_host)
+            except Exception as e:
+                print("tunnel: upstream TLS connect failed:", e, flush=True)
+                conn.close()
+                return
+            t1 = threading.Thread(target=relay, args=(conn, tls_conn), daemon=True)
+            t2 = threading.Thread(target=relay, args=(tls_conn, conn), daemon=True)
+            t1.start()
+            t2.start()
+            t1.join()
+            t2.join()
+            conn.close()
+            tls_conn.close()
+
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", LISTEN_PORT))
+        listener.listen(20)
+        print(f"tunnel: listening on 127.0.0.1:{LISTEN_PORT} -> {route_host}:443", flush=True)
+        while True:
+            conn, _ = listener.accept()
+            threading.Thread(target=handle, args=(conn,), daemon=True).start()
+        PY
+          for i in $(seq 1 20); do
+            python3 -c "import socket; socket.create_connection(('127.0.0.1',5432),1).close()" 2>/dev/null && break
+            sleep 0.5
+          done
+        fi
 
         if [ -n "${DATABASE_URL:-}" ]; then
           echo "Storing results for submission=$SUBMISSION_NAME run=$(context.taskRun.name)"
