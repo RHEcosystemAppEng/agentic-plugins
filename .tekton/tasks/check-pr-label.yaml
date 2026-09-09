@@ -1,0 +1,75 @@
+# Tier B opt-in gate (push pipeline only): gates the rest of Tier B on
+# whether the merge request that produced this push's commit is labeled
+# "evaluate". Fails closed: no merged MR at all (e.g. a direct push) also
+# skips Tier B. See .tekton/skills-evaluation-push.yaml's header for the
+# full two-tier design rationale.
+#
+# EXTERNALIZED for consistency with the rest of this pipeline's tasks --
+# unlike discover-all-skills.yaml/gate-tier-a-results.yaml, this Task
+# isn't duplicated anywhere today (Tier B only exists in the push
+# pipeline), so externalizing it doesn't eliminate duplication, just
+# keeps all six Tier A/B helper tasks organized the same way. Same
+# git-resolver-pinned-to-main trade-off as discover-all-skills.yaml
+# applies -- see that file's header.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: check-pr-label
+spec:
+  params:
+    - name: current-sha
+      type: string
+  results:
+    - name: should-evaluate
+      description: "'true' only if a MERGED MR for current-sha carries the 'evaluate' label; 'false' otherwise (including when no merged MR is found at all)"
+  steps:
+    - name: check-label
+      image: registry.access.redhat.com/ubi9/python-311:latest
+      env:
+        - name: CURRENT_SHA
+          value: $(params.current-sha)
+        - name: GIT_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: agentic-plugins-gitlab-sa
+              key: password
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        python3 << 'PYEOF' > "$(results.should-evaluate.path)"
+        import json
+        import os
+        import ssl
+        import sys
+        import urllib.request
+
+        sha = os.environ["CURRENT_SHA"]
+        token = os.environ["GIT_TOKEN"]
+        project_path = "ai5-marketplace%2Fagentic-plugins"
+        url = (
+            f"https://gitlab.cee.redhat.com/api/v4/projects/{project_path}"
+            f"/repository/commits/{sha}/merge_requests"
+        )
+        req = urllib.request.Request(url, headers={"PRIVATE-TOKEN": token})
+        ctx = ssl._create_unverified_context()
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+                mrs = json.loads(resp.read())
+        except Exception as e:
+            print(f"warning: GitLab merge_requests lookup failed for {sha}: {e}", file=sys.stderr)
+            mrs = []
+
+        merged = [mr for mr in mrs if mr.get("state") == "merged"]
+        labeled = [mr for mr in merged if "evaluate" in (mr.get("labels") or [])]
+
+        if not merged:
+            print(f"No merged MR found for {sha} -- skipping evaluation (fail-closed)", file=sys.stderr)
+        elif labeled:
+            print(f"Merged MR !{labeled[0].get('iid')} has the 'evaluate' label -- evaluation approved", file=sys.stderr)
+        else:
+            iids = ", ".join(f"!{mr.get('iid')}" for mr in merged)
+            print(f"Merged MR(s) {iids} found but none labeled 'evaluate' -- skipping evaluation", file=sys.stderr)
+
+        print("true" if labeled else "false", end="")
+        PYEOF
+        echo "should-evaluate: $(cat "$(results.should-evaluate.path)")"

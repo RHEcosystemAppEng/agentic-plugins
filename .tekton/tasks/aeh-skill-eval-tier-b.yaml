@@ -119,7 +119,7 @@
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: aeh-skill-eval-baked
+  name: aeh-skill-eval-tier-b
 spec:
   description: >-
     Runs a single skill's full AEH evaluation (clone, validate, security

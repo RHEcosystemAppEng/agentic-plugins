@@ -1,0 +1,43 @@
+# Tier B result aggregator (push pipeline only): combines every
+# evaluate-skill-tier-b matrix leg's TEST_OUTPUT into this pipeline's
+# TEST_OUTPUT_TIER_B result. Never passes --fail-on-non-success -- Tier B
+# stays purely informational, unlike Tier A's gate-tier-a-results.
+#
+# EXTERNALIZED for consistency -- see check-pr-label.yaml's header for the
+# same "not deduplicating anything today" caveat and the git-resolver
+# trade-off.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: emit-eval-result
+spec:
+  params:
+    - name: should-evaluate
+      type: string
+    - name: changed-skills
+      type: array
+    - name: eval-outcomes
+      type: array
+  workspaces:
+    - name: source
+  results:
+    - name: TEST_OUTPUT
+      description: Standardized Konflux test output
+  steps:
+    - name: aggregate
+      image: registry.access.redhat.com/ubi9/python-311:latest
+      workingDir: $(workspaces.source.path)/repo
+      command: ["bash", "-c"]
+      args:
+        - |
+          set -euo pipefail
+          python3 scripts/aggregate_fanout_result.py "$@" --output "$(results.TEST_OUTPUT.path)"
+          cat "$(results.TEST_OUTPUT.path)"
+          echo
+        - "bash"
+        - "--should-evaluate"
+        - "$(params.should-evaluate)"
+        - "--changed-skills"
+        - "$(params.changed-skills[*])"
+        - "--eval-outcomes"
+        - "$(params.eval-outcomes[*])"
