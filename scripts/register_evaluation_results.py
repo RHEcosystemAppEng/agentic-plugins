@@ -21,7 +21,7 @@ RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
     because re-running the same content again won't produce a different
     verdict without an actual code change; leaving it stale would just
     cause it to be pointlessly re-evaluated forever.
-  - ERROR means the baked task (aeh-skill-eval-baked.yaml) hit a RUNTIME
+  - ERROR means the baked task (aeh-skill-eval-tier-b.yaml) hit a RUNTIME
     failure (a step crashed) rather than completing evaluation -- these
     are the ONLY outcomes excluded from the bump, so they keep getting
     re-flagged as changed and retried on every subsequent run until the

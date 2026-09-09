@@ -137,16 +137,8 @@ spec:
 
     # === Skill evaluation params (Tier A only -- this
     # pipeline never runs Tier B, so no LLM/AEH-runner/workload params are
-    # needed here at all). ===
-    - name: AEH_MODE
-      type: string
-      default: "single"
-    - name: AEH_CONTROL_CONFIG
-      type: string
-      default: "eval-control.yaml"
-    - name: AEH_TREATMENT_CONFIG
-      type: string
-      default: "eval-treatment.yaml"
+    # needed here at all; Tier A itself has no AEH-mode/eval-contract
+    # params either, see aeh-skill-eval-tier-a.yaml's header). ===
     - name: HARNESS_EVAL_VERSION
       type: string
       default: "7.9.0"
@@ -586,40 +578,27 @@ spec:
     - name: discover-all-skills
       runAfter:
       - clone-repository
-      taskSpec:
+      taskRef:
+        resolver: git
         params:
-        - name: SOURCE_ARTIFACT
-          type: string
-        results:
-        - name: all-skills
-          type: array
-          description: Every skill (submission_dir form) registered in the Compass catalog tree
-        volumes:
-        - name: workdir
-          emptyDir: {}
-        steps:
-        - name: use-trusted-artifact
-          image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
-          volumeMounts:
-          - name: workdir
-            mountPath: /var/workdir
-          args:
-          - use
-          - $(params.SOURCE_ARTIFACT)=/var/workdir/source
-        - name: discover
-          image: registry.access.redhat.com/ubi9/python-311:latest
-          volumeMounts:
-          - name: workdir
-            mountPath: /var/workdir
-          script: |
-            #!/usr/bin/env bash
-            set -euo pipefail
-            pip install --quiet --no-cache-dir pyyaml
-            cd /var/workdir/source
-            python3 scripts/catalog_tree.py --format json > "$(results.all-skills.path)"
-            echo "all-skills result:"
-            cat "$(results.all-skills.path)"
-            echo
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/discover-all-skills.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
       params:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
@@ -657,12 +636,6 @@ spec:
         value: $(params.revision)
       - name: source-artifact
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: aeh-mode
-        value: $(params.AEH_MODE)
-      - name: aeh-control-config
-        value: $(params.AEH_CONTROL_CONFIG)
-      - name: aeh-treatment-config
-        value: $(params.AEH_TREATMENT_CONFIG)
       - name: harness-eval-version
         value: $(params.HARNESS_EVAL_VERSION)
       workspaces:
@@ -672,51 +645,27 @@ spec:
     - name: gate-tier-a-results
       runAfter:
       - evaluate-skill-tier-a
-      taskSpec:
+      taskRef:
+        resolver: git
         params:
-        - name: SOURCE_ARTIFACT
-          type: string
-        - name: all-skills
-          type: array
-        - name: eval-outcomes
-          type: array
-        results:
-        - name: TEST_OUTPUT
-          description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
-        volumes:
-        - name: workdir
-          emptyDir: {}
-        steps:
-        - name: use-trusted-artifact
-          image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
-          volumeMounts:
-          - name: workdir
-            mountPath: /var/workdir
-          args:
-          - use
-          - $(params.SOURCE_ARTIFACT)=/var/workdir/source
-        - name: aggregate-and-gate
-          image: registry.access.redhat.com/ubi9/python-311:latest
-          volumeMounts:
-          - name: workdir
-            mountPath: /var/workdir
-          command: ["bash", "-c"]
-          args:
-          - |
-            set -euo pipefail
-            cd /var/workdir/source
-            set +e
-            python3 scripts/aggregate_fanout_result.py "$@" --fail-on-non-success --output "$(results.TEST_OUTPUT.path)"
-            GATE_EXIT=$?
-            set -e
-            cat "$(results.TEST_OUTPUT.path)"
-            echo
-            exit "$GATE_EXIT"
-          - "bash"
-          - "--changed-skills"
-          - "$(params.all-skills[*])"
-          - "--eval-outcomes"
-          - "$(params.eval-outcomes[*])"
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/gate-tier-a-results.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
       params:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)

@@ -1,0 +1,61 @@
+# Tier A aggregator/hard-gate: combines every evaluate-skill-tier-a matrix
+# leg's TEST_OUTPUT and, unlike Tier B's emit-eval-result, actually fails
+# the pipeline (via --fail-on-non-success) if any skill's result isn't
+# SUCCESS. Used by BOTH .tekton/skills-evaluation-push.yaml and
+# .tekton/skills-evaluation-pull-request.yaml.
+#
+# EXTERNALIZED (was an inline taskSpec duplicated byte-for-byte in both
+# pipeline files) so both can reference the same Task instead of copying
+# it. Same git-resolver-pinned-to-main trade-off as discover-all-skills.yaml
+# applies here -- see that file's header.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: gate-tier-a-results
+spec:
+  params:
+    - name: SOURCE_ARTIFACT
+      type: string
+    - name: all-skills
+      type: array
+    - name: eval-outcomes
+      type: array
+  results:
+    - name: TEST_OUTPUT
+      description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
+  volumes:
+    - name: workdir
+      emptyDir: {}
+  steps:
+    - name: use-trusted-artifact
+      image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      args:
+        - use
+        - $(params.SOURCE_ARTIFACT)=/var/workdir/source
+    - name: aggregate-and-gate
+      image: registry.access.redhat.com/ubi9/python-311:latest
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      command: ["bash", "-c"]
+      # See update-registered-shas.yaml for the $0/$@ argv convention used
+      # here to safely pass array params containing spaces.
+      args:
+        - |
+          set -euo pipefail
+          cd /var/workdir/source
+          set +e
+          python3 scripts/aggregate_fanout_result.py "$@" --fail-on-non-success --output "$(results.TEST_OUTPUT.path)"
+          GATE_EXIT=$?
+          set -e
+          cat "$(results.TEST_OUTPUT.path)"
+          echo
+          exit "$GATE_EXIT"
+        - "bash"
+        - "--changed-skills"
+        - "$(params.all-skills[*])"
+        - "--eval-outcomes"
+        - "$(params.eval-outcomes[*])"

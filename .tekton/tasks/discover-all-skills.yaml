@@ -1,0 +1,63 @@
+# Tier A discovery: walks the full Compass catalog (scripts/catalog_tree.py),
+# unconditionally, no diffing, no label gate -- the Matrix source for
+# evaluate-skill-tier-a in BOTH .tekton/skills-evaluation-push.yaml and
+# .tekton/skills-evaluation-pull-request.yaml.
+#
+# EXTERNALIZED (was an inline taskSpec duplicated byte-for-byte in both
+# pipeline files) so both can reference the same Task instead of copying
+# it. Trade-off worth knowing: this Task is now resolved via the `git`
+# resolver pinned to `revision: main` (a hard Tekton constraint -- see
+# evaluate-skill-tier-a's own taskRef in either pipeline file for why it
+# can't be parameterized per-PR). That means a PR that edits THIS file
+# can't validate its own change -- the pipeline always resolves the
+# `main` copy until the PR merges. Accepted trade-off for eliminating the
+# duplication; if this file needs a change, expect its own effects to
+# only show up on the *next* PR/push after merging.
+#
+# Consumes the pipeline's own trusted Source Artifact (produced once by
+# clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
+# this Task's pod has no GitLab credentials of its own, and a plain
+# unauthenticated `git clone` over HTTPS fails closed with "could not
+# read Username ... No such device or address" (confirmed live). Same
+# pattern prefetch-dependencies-oci-ta uses to consume clone-repository's
+# SOURCE_ARTIFACT: a `use-trusted-artifact` step unpacks it into
+# /var/workdir (a Task-local emptyDir, shared across this Task's own
+# steps only) before the real logic runs.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: discover-all-skills
+spec:
+  params:
+    - name: SOURCE_ARTIFACT
+      type: string
+  results:
+    - name: all-skills
+      type: array
+      description: Every skill (submission_dir form) registered in the Compass catalog tree
+  volumes:
+    - name: workdir
+      emptyDir: {}
+  steps:
+    - name: use-trusted-artifact
+      image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      args:
+        - use
+        - $(params.SOURCE_ARTIFACT)=/var/workdir/source
+    - name: discover
+      image: registry.access.redhat.com/ubi9/python-311:latest
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        pip install --quiet --no-cache-dir pyyaml
+        cd /var/workdir/source
+        python3 scripts/catalog_tree.py --format json > "$(results.all-skills.path)"
+        echo "all-skills result:"
+        cat "$(results.all-skills.path)"
+        echo
