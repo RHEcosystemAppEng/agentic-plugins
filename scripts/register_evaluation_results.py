@@ -6,11 +6,13 @@ current commit -- except skills that hit a RUNTIME error this run (as
 opposed to skills that were legitimately evaluated and simply scored a
 WARNING/FAILURE verdict; those still get bumped, see below).
 
-Used exclusively by the `update-registered-shas` task of
-.tekton/aeh-fanout-pipelinerun.yaml, which runs exactly once after the
-entire Matrix fanout finishes (never per fanned-out leg), so this script
-always produces at most one batch of changes for a single downstream
-`git commit` + `git push`.
+Used exclusively by the `update-registered-shas` task (Tier B only) of
+.tekton/skills-evaluation-push.yaml (formerly a standalone
+.tekton/aeh-fanout-pipelinerun.yaml, now folded directly into the push
+build pipeline -- see that file's header), which runs exactly once after
+the entire Matrix fanout finishes (never per fanned-out leg), so this
+script always produces at most one batch of changes for a single
+downstream `git commit` + `git push`.
 
 RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
   - SUCCESS / WARNING / FAILURE all mean the skill's evaluation genuinely
