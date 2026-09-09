@@ -1,3 +1,12 @@
+# SKILL EVALUATION (Tier A only -- see .tekton/skills-evaluation-push.yaml
+# for the full two-tier design and its header comment): non-LLM checks
+# (aeh-skill-eval-tier-a.yaml), fan out over the FULL Compass catalog,
+# unconditionally, on every PR build -- same tasks as the push pipeline's
+# own Tier A run, so a failure is caught and fixed BEFORE merge. A genuine
+# failure hard-fails this pipeline (gate-tier-a-results calls
+# scripts/aggregate_fanout_result.py --fail-on-non-success). Tier B
+# (LLM, elective) never runs here -- only on push to main, see
+# the other file.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -125,6 +134,24 @@ spec:
         metadata, etc.) from the resulting image.
       name: omit-history
       type: string
+
+    # === Skill evaluation params (Tier A only -- this
+    # pipeline never runs Tier B, so no LLM/AEH-runner/workload params are
+    # needed here at all). ===
+    - name: AEH_MODE
+      type: string
+      default: "single"
+    - name: AEH_CONTROL_CONFIG
+      type: string
+      default: "eval-control.yaml"
+    - name: AEH_TREATMENT_CONFIG
+      type: string
+      default: "eval-treatment.yaml"
+    - name: HARNESS_EVAL_VERSION
+      type: string
+      default: "7.9.0"
+      description: Pinned harness-eval version for the skillmd-scan step
+
     results:
     - description: ""
       name: IMAGE_URL
@@ -138,6 +165,9 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
+    - description: Standardized Konflux test output for Tier A (non-LLM checks over the full catalog)
+      name: TEST_OUTPUT_TIER_A
+      value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
     tasks:
     - name: init
       params:
@@ -536,15 +566,144 @@ spec:
         operator: in
         values:
         - "false"
+
+    # ================================================================
+    # TIER A (non-LLM, hard-failing): full-catalog sweep, on every
+    # PR build -- identical to .tekton/skills-evaluation-push.yaml's own
+    # Tier A tasks (see that file's header for the full two-tier design
+    # rationale). Branches off clone-repository so it runs in parallel
+    # with the image build above.
+    # ================================================================
+    - name: discover-all-skills
+      runAfter:
+      - clone-repository
+      taskSpec:
+        results:
+        - name: all-skills
+          type: array
+          description: Every skill (submission_dir form) registered in the Compass catalog tree
+        steps:
+        - name: discover
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          env:
+          - name: REVISION
+            value: $(params.revision)
+          script: |
+            #!/usr/bin/env bash
+            set -euo pipefail
+            pip install --quiet --no-cache-dir pyyaml
+            export GIT_SSL_NO_VERIFY=true
+            REPO_DIR="$(mktemp -d)/repo"
+            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
+            cd "${REPO_DIR}"
+            git checkout --quiet "${REVISION}"
+            python3 scripts/catalog_tree.py --format json > "$(results.all-skills.path)"
+            echo "all-skills result:"
+            cat "$(results.all-skills.path)"
+            echo
+
+    - name: evaluate-skill-tier-a
+      runAfter:
+      - discover-all-skills
+      matrix:
+        params:
+        - name: submission-dir
+          value: $(tasks.discover-all-skills.results.all-skills[*])
+      taskRef:
+        resolver: git
+        params:
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/aeh-skill-eval-tier-a.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
+      params:
+      - name: submission-revision
+        value: $(params.revision)
+      - name: aeh-mode
+        value: $(params.AEH_MODE)
+      - name: aeh-control-config
+        value: $(params.AEH_CONTROL_CONFIG)
+      - name: aeh-treatment-config
+        value: $(params.AEH_TREATMENT_CONFIG)
+      - name: harness-eval-version
+        value: $(params.HARNESS_EVAL_VERSION)
+      workspaces:
+      - name: source
+        workspace: tier-a-shared-workspace
+
+    - name: gate-tier-a-results
+      runAfter:
+      - evaluate-skill-tier-a
+      taskSpec:
+        params:
+        - name: all-skills
+          type: array
+        - name: eval-outcomes
+          type: array
+        results:
+        - name: TEST_OUTPUT
+          description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
+        steps:
+        - name: aggregate-and-gate
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: ["bash", "-c"]
+          args:
+          - |
+            set -euo pipefail
+            export GIT_SSL_NO_VERIFY=true
+            REPO_DIR="$(mktemp -d)/repo"
+            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}" >/dev/null
+            cd "${REPO_DIR}"
+            set +e
+            python3 scripts/aggregate_fanout_result.py "$@" --fail-on-non-success --output "$(results.TEST_OUTPUT.path)"
+            GATE_EXIT=$?
+            set -e
+            cat "$(results.TEST_OUTPUT.path)"
+            echo
+            exit "$GATE_EXIT"
+          - "bash"
+          - "--changed-skills"
+          - "$(params.all-skills[*])"
+          - "--eval-outcomes"
+          - "$(params.eval-outcomes[*])"
+      params:
+      - name: all-skills
+        value: $(tasks.discover-all-skills.results.all-skills[*])
+      - name: eval-outcomes
+        value: $(tasks.evaluate-skill-tier-a.results.TEST_OUTPUT[*])
+
     workspaces:
     - name: git-auth
       optional: true
     - name: netrc
       optional: true
+    - name: tier-a-shared-workspace
+      description: Tier A matrix legs' shared PVC. Also used by .tekton/skills-evaluation-push.yaml.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
   - name: git-auth
     secret:
       secretName: '{{ git_auth_secret }}'
+  - name: tier-a-shared-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
 status: {}

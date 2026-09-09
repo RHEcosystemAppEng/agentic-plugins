@@ -21,9 +21,12 @@
 # agentic_eval_flow Tasks it was ported from (see the comment above each
 # step), with the following intentional trims -- all dead code for THIS
 # pipeline's fixed configuration, not functionality loss:
-#   - parse-snapshot: dropped entirely. The orchestrator's own top-level
-#     parse-snapshot (in aeh-fanout-pipelinerun.yaml) already resolved the
-#     commit SHA once; re-deriving it per fanned-out skill was redundant.
+#   - parse-snapshot: dropped entirely. The commit SHA is resolved once at
+#     the pipeline level (.tekton/skills-evaluation-push.yaml's own
+#     `$(params.revision)`, formerly a Konflux Snapshot's parsed
+#     git-revision when this lived in a standalone
+#     aeh-fanout-pipelinerun.yaml) and passed in via `submission-revision`;
+#     re-deriving it per fanned-out skill was redundant.
 #   - prepare's generate-tests step: dropped (enable-generation is always
 #     "false" for AEH skill submissions).
 #   - test/store's eval-engine=="mcpchecker" early-exits: dropped (this

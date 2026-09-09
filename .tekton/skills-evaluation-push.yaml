@@ -1,10 +1,29 @@
-# NOTE: `on-cel-expression` below includes a loop-prevention guard for the
-# fanout orchestrator (.tekton/aeh-fanout-pipelinerun.yaml): its own
-# SHA-registration commit carries a `[skip-fanout]` marker in the commit
-# message, which is excluded here so the resulting build+eval cycle isn't
-# re-triggered by the orchestrator's own bookkeeping push. This is a pure
-# optimization (the orchestrator's diff logic already treats such a commit
-# as a no-op); it just avoids one extra, cheap, no-op pipeline run.
+# NOTE: `on-cel-expression` below includes a loop-prevention guard: the
+# `update-registered-shas` task's own SHA-registration commit carries a
+# `[skip-fanout]` marker in the commit message, which is excluded here so
+# the resulting build+eval cycle isn't re-triggered by that task's own
+# bookkeeping push. This is a pure optimization (discover-changed-skills'
+# diff logic already treats such a commit as a no-op, since it only ever
+# touches catalog-info.yaml files); it just avoids one extra, cheap, no-op
+# pipeline run -- now of the WHOLE pipeline (image build + both eval tiers
+# below), not just a separate fanout orchestrator.
+#
+# SKILL EVALUATION (folded in below, replacing the former standalone
+# aeh-fanout-orchestrator IntegrationTestScenario + aeh-fanout-pipelinerun.yaml):
+#   - Tier A (tasks discover-all-skills/evaluate-skill-tier-a/
+#     gate-tier-a-results): non-LLM checks (aeh-skill-eval-tier-a.yaml), fan
+#     out over the FULL Compass catalog, unconditionally, on every push to
+#     main -- same tasks as .tekton/skills-evaluation-pull-request.yaml's
+#     PR-time run. A genuine failure here hard-fails this pipeline
+#     (gate-tier-a-results calls scripts/aggregate_fanout_result.py
+#     --fail-on-non-success).
+#   - Tier B (tasks check-pr-label/discover-changed-skills/
+#     evaluate-skill-tier-b/update-registered-shas/emit-eval-result):
+#     LLM-based checks (aeh-skill-eval-baked.yaml), gated by the merged
+#     MR's "evaluate" label, only for skills that changed since their
+#     registered SHA. Purely informational -- emit-eval-result never fails
+#     this pipeline, exactly like the removed orchestrator's emit-result
+#     never failed its own ITS.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -129,6 +148,62 @@ spec:
         metadata, etc.) from the resulting image.
       name: omit-history
       type: string
+
+    # === Skill evaluation params (Tier B only -- Tier A
+    # never needs LLM infrastructure, see aeh-skill-eval-tier-a.yaml).
+    # Ported from the removed .tekton/aeh-fanout-pipelinerun.yaml. ===
+    - name: LLM_API_KEY
+      type: string
+      default: "sk-dummy"
+    - name: LLM_API_BASE
+      type: string
+      default: "https://lite-llm-lite-llm.apps.ai5-devel.apps.eco-engineering.lab.eng.tlv2.redhat.com"
+    - name: LLM_MODEL
+      type: string
+      default: "gemini-2.5-flash"
+    - name: AEH_MODE
+      type: string
+      default: "single"
+    - name: AEH_IMAGE
+      type: string
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5"
+    - name: AEH_MODEL_OVERRIDE
+      type: string
+      default: ""
+    - name: AEH_JUDGE_MODEL_OVERRIDE
+      type: string
+      default: ""
+    - name: AEH_RUNNER
+      type: string
+      default: "harbor"
+    - name: AEH_CONTROL_CONFIG
+      type: string
+      default: "eval-control.yaml"
+    - name: AEH_TREATMENT_CONFIG
+      type: string
+      default: "eval-treatment.yaml"
+    - name: AEH_KUBECONFIG_SECRET
+      type: string
+      default: "integration-test-kubeconfig"
+    - name: WORKLOAD_NAMESPACE
+      type: string
+      default: "agentic-plugins-evaluation"
+    - name: WORKLOAD_CREDENTIALS_SECRET
+      type: string
+      default: "workload-cluster-credentials"
+    - name: HARNESS_EVAL_VERSION
+      type: string
+      default: "7.9.0"
+      description: Pinned harness-eval version, shared by both tiers' skillmd-scan step
+    - name: ENABLE_AEH_EVAL_CHECK
+      type: string
+      default: "false"
+      description: Advisory AEH harness-inventory scan (Tier B only); off by default (matches upstream)
+    - name: OTEL_EXPORTER_ENDPOINT
+      type: string
+      default: ""
+      description: Optional OTLP gRPC endpoint for tracing (Tier B only); inert when empty
+
     results:
     - description: ""
       name: IMAGE_URL
@@ -142,6 +217,12 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
+    - description: Standardized Konflux test output for Tier A (non-LLM checks over the full catalog)
+      name: TEST_OUTPUT_TIER_A
+      value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
+    - description: Standardized Konflux test output for Tier B (LLM checks over changed skills; informational only)
+      name: TEST_OUTPUT_TIER_B
+      value: $(tasks.emit-eval-result.results.TEST_OUTPUT)
     tasks:
     - name: init
       params:
@@ -540,15 +621,496 @@ spec:
         operator: in
         values:
         - "false"
+
+    # ================================================================
+    # TIER A (non-LLM, hard-failing): full-catalog sweep, on every
+    # push to main. Branches off clone-repository so it runs in parallel
+    # with the image build above -- see this file's header for the full
+    # two-tier design rationale. Identical to
+    # .tekton/skills-evaluation-pull-request.yaml's own Tier A tasks.
+    # ================================================================
+    - name: discover-all-skills
+      runAfter:
+      - clone-repository
+      taskSpec:
+        results:
+        - name: all-skills
+          type: array
+          description: Every skill (submission_dir form) registered in the Compass catalog tree
+        steps:
+        - name: discover
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          env:
+          - name: REVISION
+            value: $(params.revision)
+          script: |
+            #!/usr/bin/env bash
+            set -euo pipefail
+            pip install --quiet --no-cache-dir pyyaml
+            # See discover-changed-skills below for why TLS verification is
+            # skipped for this internal GitLab host.
+            export GIT_SSL_NO_VERIFY=true
+            REPO_DIR="$(mktemp -d)/repo"
+            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
+            cd "${REPO_DIR}"
+            git checkout --quiet "${REVISION}"
+            python3 scripts/catalog_tree.py --format json > "$(results.all-skills.path)"
+            echo "all-skills result:"
+            cat "$(results.all-skills.path)"
+            echo
+
+    - name: evaluate-skill-tier-a
+      runAfter:
+      - discover-all-skills
+      matrix:
+        params:
+        - name: submission-dir
+          value: $(tasks.discover-all-skills.results.all-skills[*])
+      taskRef:
+        resolver: git
+        params:
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/aeh-skill-eval-tier-a.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
+      params:
+      - name: submission-revision
+        value: $(params.revision)
+      - name: aeh-mode
+        value: $(params.AEH_MODE)
+      - name: aeh-control-config
+        value: $(params.AEH_CONTROL_CONFIG)
+      - name: aeh-treatment-config
+        value: $(params.AEH_TREATMENT_CONFIG)
+      - name: harness-eval-version
+        value: $(params.HARNESS_EVAL_VERSION)
+      workspaces:
+      - name: source
+        workspace: tier-a-shared-workspace
+
+    - name: gate-tier-a-results
+      runAfter:
+      - evaluate-skill-tier-a
+      taskSpec:
+        params:
+        - name: all-skills
+          type: array
+        - name: eval-outcomes
+          type: array
+        results:
+        - name: TEST_OUTPUT
+          description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
+        steps:
+        - name: aggregate-and-gate
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: ["bash", "-c"]
+          # See update-registered-shas below for the $0/$@ argv convention
+          # used here to safely pass array params containing spaces.
+          args:
+          - |
+            set -euo pipefail
+            export GIT_SSL_NO_VERIFY=true
+            REPO_DIR="$(mktemp -d)/repo"
+            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}" >/dev/null
+            cd "${REPO_DIR}"
+            set +e
+            python3 scripts/aggregate_fanout_result.py "$@" --fail-on-non-success --output "$(results.TEST_OUTPUT.path)"
+            GATE_EXIT=$?
+            set -e
+            cat "$(results.TEST_OUTPUT.path)"
+            echo
+            exit "$GATE_EXIT"
+          - "bash"
+          - "--changed-skills"
+          - "$(params.all-skills[*])"
+          - "--eval-outcomes"
+          - "$(params.eval-outcomes[*])"
+      params:
+      - name: all-skills
+        value: $(tasks.discover-all-skills.results.all-skills[*])
+      - name: eval-outcomes
+        value: $(tasks.evaluate-skill-tier-a.results.TEST_OUTPUT[*])
+
+    # ================================================================
+    # TIER B (LLM, informational-only): push-to-main only,
+    # gated by the merged MR's "evaluate" label, only for skills that
+    # changed since their registered SHA. Ported from the removed
+    # .tekton/aeh-fanout-pipelinerun.yaml -- logic unchanged, only the
+    # source of `current-sha`/`submission-revision` changed (this
+    # pipeline's own `$(params.revision)` instead of a Konflux Snapshot's
+    # parsed git-revision, since this IS the build pipeline now, not a
+    # separately-triggered IntegrationTestScenario pipeline).
+    # ================================================================
+
+    # Stage 1: Gate on the merged MR's "evaluate" label. See
+    # .tekton/tasks/aeh-skill-eval-baked.yaml and this file's header for
+    # the full rationale. Fails closed: no merged MR at all (e.g. a direct
+    # push) also skips Tier B.
+    - name: check-pr-label
+      runAfter:
+      - clone-repository
+      taskSpec:
+        params:
+        - name: current-sha
+          type: string
+        results:
+        - name: should-evaluate
+          description: "'true' only if a MERGED MR for current-sha carries the 'evaluate' label; 'false' otherwise (including when no merged MR is found at all)"
+        steps:
+        - name: check-label
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          env:
+          - name: CURRENT_SHA
+            value: $(params.current-sha)
+          - name: GIT_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: agentic-plugins-gitlab-sa
+                key: password
+          script: |
+            #!/usr/bin/env bash
+            set -euo pipefail
+            python3 << 'PYEOF' > "$(results.should-evaluate.path)"
+            import json
+            import os
+            import ssl
+            import sys
+            import urllib.request
+
+            sha = os.environ["CURRENT_SHA"]
+            token = os.environ["GIT_TOKEN"]
+            project_path = "ai5-marketplace%2Fagentic-plugins"
+            url = (
+                f"https://gitlab.cee.redhat.com/api/v4/projects/{project_path}"
+                f"/repository/commits/{sha}/merge_requests"
+            )
+            req = urllib.request.Request(url, headers={"PRIVATE-TOKEN": token})
+            ctx = ssl._create_unverified_context()
+            try:
+                with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+                    mrs = json.loads(resp.read())
+            except Exception as e:
+                print(f"warning: GitLab merge_requests lookup failed for {sha}: {e}", file=sys.stderr)
+                mrs = []
+
+            merged = [mr for mr in mrs if mr.get("state") == "merged"]
+            labeled = [mr for mr in merged if "evaluate" in (mr.get("labels") or [])]
+
+            if not merged:
+                print(f"No merged MR found for {sha} -- skipping evaluation (fail-closed)", file=sys.stderr)
+            elif labeled:
+                print(f"Merged MR !{labeled[0].get('iid')} has the 'evaluate' label -- evaluation approved", file=sys.stderr)
+            else:
+                iids = ", ".join(f"!{mr.get('iid')}" for mr in merged)
+                print(f"Merged MR(s) {iids} found but none labeled 'evaluate' -- skipping evaluation", file=sys.stderr)
+
+            print("true" if labeled else "false", end="")
+            PYEOF
+            echo "should-evaluate: $(cat "$(results.should-evaluate.path)")"
+      params:
+      - name: current-sha
+        value: $(params.revision)
+
+    # Stage 2: Discover which skills changed since their registered SHA.
+    - name: discover-changed-skills
+      runAfter: [check-pr-label]
+      taskSpec:
+        params:
+        - name: current-sha
+          type: string
+        - name: should-evaluate
+          type: string
+        workspaces:
+        - name: source
+        results:
+        - name: changed-skills
+          type: array
+          description: Skills (submission_dir form, e.g. rh-sre/cve-impact) that changed since their last registered SHA
+        steps:
+        - name: clone-and-detect
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          workingDir: $(workspaces.source.path)
+          script: |
+            #!/usr/bin/env bash
+            set -euo pipefail
+            pip install --quiet --no-cache-dir pyyaml
+            # gitlab.cee.redhat.com's cert chains to Red Hat's internal root
+            # CA, which this minimal image doesn't trust by default.
+            export GIT_SSL_NO_VERIFY=true
+
+            REPO_DIR="$(workspaces.source.path)/repo"
+            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
+            cd "${REPO_DIR}"
+            git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
+            git checkout --quiet "$(params.current-sha)"
+
+            if [ "$(params.should-evaluate)" != "true" ]; then
+              echo "Skipping change detection: check-pr-label said should-evaluate=$(params.should-evaluate)"
+              echo -n "[]" > "$(results.changed-skills.path)"
+              exit 0
+            fi
+
+            python3 scripts/detect_changed_skills.py \
+              --current-sha "$(params.current-sha)" \
+              --repo-root "${REPO_DIR}" \
+              --format json > "$(results.changed-skills.path)"
+
+            echo "changed-skills result:"
+            cat "$(results.changed-skills.path)"
+            echo
+      params:
+      - name: current-sha
+        value: $(params.revision)
+      - name: should-evaluate
+        value: $(tasks.check-pr-label.results.should-evaluate)
+      workspaces:
+      - name: source
+        workspace: orchestrator-workspace
+
+    # Stage 3: Fan out aeh-skill-eval-baked, once per changed skill (Matrix
+    # over an array Result -- see aeh-skill-eval-baked.yaml's own header
+    # for why this is a Task, not a nested Pipeline).
+    - name: evaluate-skill-tier-b
+      runAfter: [discover-changed-skills]
+      matrix:
+        params:
+        - name: submission-dir
+          value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      taskRef:
+        resolver: git
+        params:
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/aeh-skill-eval-baked.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
+      params:
+      - name: submission-revision
+        value: $(params.revision)
+      - name: llm-api-key
+        value: $(params.LLM_API_KEY)
+      - name: llm-api-base
+        value: $(params.LLM_API_BASE)
+      - name: llm-model
+        value: $(params.LLM_MODEL)
+      - name: aeh-mode
+        value: $(params.AEH_MODE)
+      - name: aeh-image
+        value: $(params.AEH_IMAGE)
+      - name: aeh-model-override
+        value: $(params.AEH_MODEL_OVERRIDE)
+      - name: aeh-judge-model-override
+        value: $(params.AEH_JUDGE_MODEL_OVERRIDE)
+      - name: aeh-runner
+        value: $(params.AEH_RUNNER)
+      - name: aeh-control-config
+        value: $(params.AEH_CONTROL_CONFIG)
+      - name: aeh-treatment-config
+        value: $(params.AEH_TREATMENT_CONFIG)
+      - name: aeh-kubeconfig-secret
+        value: $(params.AEH_KUBECONFIG_SECRET)
+      - name: workload-namespace
+        value: $(params.WORKLOAD_NAMESPACE)
+      - name: workload-credentials-secret
+        value: $(params.WORKLOAD_CREDENTIALS_SECRET)
+      - name: harness-eval-version
+        value: $(params.HARNESS_EVAL_VERSION)
+      - name: enable-aeh-eval-check
+        value: $(params.ENABLE_AEH_EVAL_CHECK)
+      - name: otel-exporter-endpoint
+        value: $(params.OTEL_EXPORTER_ENDPOINT)
+      workspaces:
+      - name: source
+        workspace: tier-b-shared-workspace
+
+    # Stage 4: Register results -- bump every discovered skill's SHA except
+    # ones that failed this run, single batched commit + push. This is the
+    # commit the `[skip-fanout]` guard at the top of this file exists for.
+    - name: update-registered-shas
+      runAfter: [evaluate-skill-tier-b]
+      taskSpec:
+        params:
+        - name: current-sha
+          type: string
+        - name: should-evaluate
+          type: string
+        - name: changed-skills
+          type: array
+        - name: eval-outcomes
+          type: array
+        workspaces:
+        - name: source
+        steps:
+        - name: register-and-push
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          workingDir: $(workspaces.source.path)/repo
+          env:
+          - name: CURRENT_SHA
+            value: $(params.current-sha)
+          - name: SHOULD_EVALUATE
+            value: $(params.should-evaluate)
+          - name: GIT_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: agentic-plugins-gitlab-sa
+                key: password
+          command: ["bash", "-c"]
+          args:
+          - |
+            set -euo pipefail
+
+            if [ "$SHOULD_EVALUATE" != "true" ]; then
+              echo "Skipping SHA registration: evaluation was skipped this run (should-evaluate=$SHOULD_EVALUATE)"
+              exit 0
+            fi
+
+            pip install --quiet --no-cache-dir pyyaml
+            export GIT_SSL_NO_VERIFY=true
+
+            python3 scripts/register_evaluation_results.py "$@"
+
+            if git diff --quiet -- .; then
+              echo "No registered-SHA changes to commit."
+              exit 0
+            fi
+
+            git config user.name "agentic-plugins-bot"
+            git config user.email "agentic-plugins-bot@redhat.com"
+            git config credential.helper store
+            echo "https://oauth2:${GIT_TOKEN}@gitlab.cee.redhat.com" > ~/.git-credentials
+
+            git add -A
+            git commit --quiet -m "chore(fanout): register skill SHAs at ${CURRENT_SHA} [skip-fanout]"
+            git push --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git HEAD:main
+          - "bash"
+          - "--current-sha"
+          - "$(params.current-sha)"
+          - "--changed-skills"
+          - "$(params.changed-skills[*])"
+          - "--eval-outcomes"
+          - "$(params.eval-outcomes[*])"
+      params:
+      - name: current-sha
+        value: $(params.revision)
+      - name: should-evaluate
+        value: $(tasks.check-pr-label.results.should-evaluate)
+      - name: changed-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: eval-outcomes
+        value: $(tasks.evaluate-skill-tier-b.results.TEST_OUTPUT[*])
+      workspaces:
+      - name: source
+        workspace: orchestrator-workspace
+
+    # Stage 5: Emit the aggregated Konflux TEST_OUTPUT. Never passes
+    # --fail-on-non-success -- Tier B stays purely informational.
+    - name: emit-eval-result
+      runAfter: [update-registered-shas]
+      taskSpec:
+        params:
+        - name: should-evaluate
+          type: string
+        - name: changed-skills
+          type: array
+        - name: eval-outcomes
+          type: array
+        workspaces:
+        - name: source
+        results:
+        - name: TEST_OUTPUT
+          description: Standardized Konflux test output
+        steps:
+        - name: aggregate
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          workingDir: $(workspaces.source.path)/repo
+          command: ["bash", "-c"]
+          args:
+          - |
+            set -euo pipefail
+            python3 scripts/aggregate_fanout_result.py "$@" --output "$(results.TEST_OUTPUT.path)"
+            cat "$(results.TEST_OUTPUT.path)"
+            echo
+          - "bash"
+          - "--should-evaluate"
+          - "$(params.should-evaluate)"
+          - "--changed-skills"
+          - "$(params.changed-skills[*])"
+          - "--eval-outcomes"
+          - "$(params.eval-outcomes[*])"
+      params:
+      - name: should-evaluate
+        value: $(tasks.check-pr-label.results.should-evaluate)
+      - name: changed-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: eval-outcomes
+        value: $(tasks.evaluate-skill-tier-b.results.TEST_OUTPUT[*])
+      workspaces:
+      - name: source
+        workspace: orchestrator-workspace
+
     workspaces:
     - name: git-auth
       optional: true
     - name: netrc
       optional: true
+    - name: tier-a-shared-workspace
+      description: Tier A matrix legs' shared PVC. Also used by .tekton/skills-evaluation-pull-request.yaml.
+    - name: tier-b-shared-workspace
+      description: Tier B matrix legs' shared PVC. Named distinctly from tier-a-shared-workspace so concurrent Tier A/Tier B matrix legs for the same skill can never collide on the same LEG_DIR.
+    - name: orchestrator-workspace
+      description: Tier B bookkeeping clone (discover-changed-skills/update-registered-shas/emit-eval-result). Kept separate from the matrix legs' workspaces to avoid any collision with their internal LEG_DIR usage.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
   - name: git-auth
     secret:
       secretName: '{{ git_auth_secret }}'
+  - name: tier-a-shared-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  - name: tier-b-shared-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  - name: orchestrator-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 256Mi
 status: {}

@@ -17,6 +17,8 @@ tree, per repository convention (see CLAUDE.md).
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -160,11 +162,37 @@ def find_by_submission_dir(submission_dirs, root_catalog_info: Path = ROOT_CATAL
 
 
 def _main() -> int:
-    """CLI: print discovered skills as `<submission_dir>\\t<skill_dir>\\t<ref>\\t<status>` for quick inspection."""
+    """
+    CLI: by default, print discovered skills as
+    `<submission_dir>\\t<skill_dir>\\t<ref>\\t<status>` for quick inspection.
+
+    `--format json` instead prints a single-line JSON array of
+    `submission_dir` values (AEH convention, e.g. `rh-sre/cve-impact`) --
+    the full catalog, unconditionally, with no diffing and no label gate.
+    This is the Tier A Matrix source used by both
+    .tekton/skills-evaluation-push.yaml and
+    .tekton/skills-evaluation-pull-request.yaml's `discover-all-skills`
+    task, mirroring scripts/detect_changed_skills.py's own `--format json`
+    output shape (suitable for writing directly to a Tekton array result
+    path).
+    """
+    parser = argparse.ArgumentParser(description=_main.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        "--format", choices=["lines", "json"], default="lines",
+        help="'lines' (default, tab-separated inspection format) or 'json' "
+             "(single-line JSON array of submission_dir values)",
+    )
+    args = parser.parse_args()
+
     skills = discover_skills()
-    for skill in skills:
-        status = "registered" if skill.ref_is_sha else "unregistered"
-        print(f"{skill.submission_dir}\t{skill.skill_dir}\t{skill.ref}\t{status}")
+
+    if args.format == "json":
+        sys.stdout.write(json.dumps([skill.submission_dir for skill in skills]))
+    else:
+        for skill in skills:
+            status = "registered" if skill.ref_is_sha else "unregistered"
+            print(f"{skill.submission_dir}\t{skill.skill_dir}\t{skill.ref}\t{status}")
+
     print(f"\n{len(skills)} skill(s) discovered in the Compass catalog tree.", file=sys.stderr)
     return 0
 
