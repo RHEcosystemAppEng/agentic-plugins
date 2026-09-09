@@ -629,35 +629,55 @@ spec:
     # two-tier design rationale. Identical to
     # .tekton/skills-evaluation-pull-request.yaml's own Tier A tasks.
     # ================================================================
+    # Consumes the pipeline's own trusted Source Artifact (produced once by
+    # clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
+    # this Task's pod has no GitLab credentials of its own, and a plain
+    # unauthenticated `git clone` over HTTPS fails closed with "could not
+    # read Username ... No such device or address" (confirmed live). Same
+    # pattern prefetch-dependencies-oci-ta uses to consume clone-repository's
+    # SOURCE_ARTIFACT: a `use-trusted-artifact` step unpacks it into
+    # /var/workdir (a Task-local emptyDir, shared across this Task's own
+    # steps only) before the real logic runs.
     - name: discover-all-skills
       runAfter:
       - clone-repository
       taskSpec:
+        params:
+        - name: SOURCE_ARTIFACT
+          type: string
         results:
         - name: all-skills
           type: array
           description: Every skill (submission_dir form) registered in the Compass catalog tree
+        volumes:
+        - name: workdir
+          emptyDir: {}
         steps:
+        - name: use-trusted-artifact
+          image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+          volumeMounts:
+          - name: workdir
+            mountPath: /var/workdir
+          args:
+          - use
+          - $(params.SOURCE_ARTIFACT)=/var/workdir/source
         - name: discover
           image: registry.access.redhat.com/ubi9/python-311:latest
-          env:
-          - name: REVISION
-            value: $(params.revision)
+          volumeMounts:
+          - name: workdir
+            mountPath: /var/workdir
           script: |
             #!/usr/bin/env bash
             set -euo pipefail
             pip install --quiet --no-cache-dir pyyaml
-            # See discover-changed-skills below for why TLS verification is
-            # skipped for this internal GitLab host.
-            export GIT_SSL_NO_VERIFY=true
-            REPO_DIR="$(mktemp -d)/repo"
-            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
-            cd "${REPO_DIR}"
-            git checkout --quiet "${REVISION}"
+            cd /var/workdir/source
             python3 scripts/catalog_tree.py --format json > "$(results.all-skills.path)"
             echo "all-skills result:"
             cat "$(results.all-skills.path)"
             echo
+      params:
+      - name: SOURCE_ARTIFACT
+        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
 
     - name: evaluate-skill-tier-a
       runAfter:
@@ -690,6 +710,8 @@ spec:
       params:
       - name: submission-revision
         value: $(params.revision)
+      - name: source-artifact
+        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: aeh-mode
         value: $(params.AEH_MODE)
       - name: aeh-control-config
@@ -707,6 +729,8 @@ spec:
       - evaluate-skill-tier-a
       taskSpec:
         params:
+        - name: SOURCE_ARTIFACT
+          type: string
         - name: all-skills
           type: array
         - name: eval-outcomes
@@ -714,19 +738,30 @@ spec:
         results:
         - name: TEST_OUTPUT
           description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
+        volumes:
+        - name: workdir
+          emptyDir: {}
         steps:
+        - name: use-trusted-artifact
+          image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+          volumeMounts:
+          - name: workdir
+            mountPath: /var/workdir
+          args:
+          - use
+          - $(params.SOURCE_ARTIFACT)=/var/workdir/source
         - name: aggregate-and-gate
           image: registry.access.redhat.com/ubi9/python-311:latest
+          volumeMounts:
+          - name: workdir
+            mountPath: /var/workdir
           command: ["bash", "-c"]
           # See update-registered-shas below for the $0/$@ argv convention
           # used here to safely pass array params containing spaces.
           args:
           - |
             set -euo pipefail
-            export GIT_SSL_NO_VERIFY=true
-            REPO_DIR="$(mktemp -d)/repo"
-            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}" >/dev/null
-            cd "${REPO_DIR}"
+            cd /var/workdir/source
             set +e
             python3 scripts/aggregate_fanout_result.py "$@" --fail-on-non-success --output "$(results.TEST_OUTPUT.path)"
             GATE_EXIT=$?
@@ -740,6 +775,8 @@ spec:
           - "--eval-outcomes"
           - "$(params.eval-outcomes[*])"
       params:
+      - name: SOURCE_ARTIFACT
+        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: all-skills
         value: $(tasks.discover-all-skills.results.all-skills[*])
       - name: eval-outcomes
@@ -844,6 +881,20 @@ spec:
         - name: clone-and-detect
           image: registry.access.redhat.com/ubi9/python-311:latest
           workingDir: $(workspaces.source.path)
+          env:
+          # This clone needs FULL history (to diff against an arbitrarily
+          # old registered SHA), unlike the shallow trusted Source Artifact
+          # clone-repository produces -- so it can't reuse that artifact
+          # and must do its own real `git clone`, which needs real
+          # credentials (a bare unauthenticated HTTPS clone fails closed
+          # with "could not read Username ... No such device or address",
+          # confirmed live). Same token used for the GitLab API lookup in
+          # check-pr-label and the `git push` in update-registered-shas.
+          - name: GIT_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: agentic-plugins-gitlab-sa
+                key: password
           script: |
             #!/usr/bin/env bash
             set -euo pipefail
@@ -853,7 +904,7 @@ spec:
             export GIT_SSL_NO_VERIFY=true
 
             REPO_DIR="$(workspaces.source.path)/repo"
-            git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${REPO_DIR}"
+            git clone --quiet "https://oauth2:${GIT_TOKEN}@gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git" "${REPO_DIR}"
             cd "${REPO_DIR}"
             git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
             git checkout --quiet "$(params.current-sha)"
@@ -914,6 +965,8 @@ spec:
       params:
       - name: submission-revision
         value: $(params.revision)
+      - name: source-artifact
+        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: llm-api-key
         value: $(params.LLM_API_KEY)
       - name: llm-api-base

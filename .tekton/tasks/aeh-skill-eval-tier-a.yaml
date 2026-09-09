@@ -64,6 +64,13 @@ spec:
     - name: submission-revision
       type: string
       description: Commit SHA of the submissions repo to evaluate
+    - name: source-artifact
+      type: string
+      description: >-
+        The pipeline's own trusted Source Artifact (clone-repository's
+        SOURCE_ARTIFACT result) for submission-revision -- consumed
+        instead of a fresh `git clone` since this Task's pod has no
+        GitLab credentials of its own. See the clone-repo step below.
     - name: aeh-mode
       type: string
       default: "single"
@@ -87,32 +94,64 @@ spec:
   results:
     - name: TEST_OUTPUT
       description: Standardized Konflux test output
+  volumes:
+    - name: workdir
+      emptyDir: {}
   steps:
     # ================================================================
-    # Direct port of aeh-skill-eval-baked.yaml's "clone-repo" step --
-    # unchanged (no LLM involvement here).
+    # Unpacks the pipeline's own trusted Source Artifact (see the
+    # source-artifact param above) into /var/workdir/source -- a
+    # Task-local emptyDir, NOT the shared `source` workspace, so
+    # concurrent matrix legs never contend for it (each Matrix leg is its
+    # own pod). onError: continue here too: a failure is picked up and
+    # converted into a normal cascading-skip by clone-repo below (which
+    # checks this step's exit code exactly like every later step already
+    # checks clone-repo's), so this Task's existing failure-propagation
+    # chain needs no other changes.
+    # ================================================================
+    - name: use-trusted-artifact
+      image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+      onError: continue
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      args:
+        - use
+        - $(params.source-artifact)=/var/workdir/source
+
+    # ================================================================
+    # Adapted from aeh-skill-eval-baked.yaml's "clone-repo" step: copies
+    # (not clones) from the already-unpacked trusted artifact above into
+    # this leg's private LEG_DIR under the shared matrix workspace -- the
+    # same target layout every later step already expects, unchanged. A
+    # plain unauthenticated `git clone` over HTTPS (the original approach
+    # here) fails closed with "could not read Username ... No such device
+    # or address" (confirmed live) -- this Task's pod has no GitLab
+    # credentials of its own, and every matrix leg needs exactly the same
+    # single commit the whole pipeline is already building, so reusing
+    # the trusted artifact is strictly better than adding credentials
+    # just to re-fetch content that's already sitting in an OCI artifact.
     # ================================================================
     - name: clone-repo
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       onError: continue
-      env:
-        - name: GIT_SSL_NO_VERIFY
-          value: "true"
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        echo "=== PREPARE: Clone Repository ==="
+        echo "=== PREPARE: Copy from trusted source artifact ==="
+        if [ "$(cat $(steps.step-use-trusted-artifact.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "ERROR: use-trusted-artifact failed earlier"
+          exit 1
+        fi
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        REVISION="$(params.submission-revision)"
         mkdir -p "${LEG_DIR}"
-        git config --global --add safe.directory "${LEG_DIR}"
         rm -rf "${LEG_DIR:?}"/{,.[!.],..?}* 2>/dev/null || true
-        echo "Cloning https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git @ ${REVISION}"
-        git clone --quiet https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git "${LEG_DIR}"
-        cd "${LEG_DIR}"
-        git checkout --quiet "${REVISION}"
-        echo "Cloned at $(git rev-parse HEAD)"
+        cp -a /var/workdir/source/. "${LEG_DIR}/"
+        echo "Copied trusted source artifact into ${LEG_DIR} (revision $(params.submission-revision))"
         mkdir -p "${LEG_DIR}/.baked-vars"
 
     # ================================================================
