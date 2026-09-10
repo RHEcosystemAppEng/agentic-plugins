@@ -10,20 +10,29 @@
 #
 # SKILL EVALUATION (folded in below, replacing the former standalone
 # aeh-fanout-orchestrator IntegrationTestScenario + aeh-fanout-pipelinerun.yaml):
-#   - Tier A (tasks discover-all-skills/evaluate-skill-tier-a/
-#     gate-tier-a-results): non-LLM checks (aeh-skill-eval-tier-a.yaml), fan
-#     out over the FULL Compass catalog, unconditionally, on every push to
-#     main -- same tasks as .tekton/skills-evaluation-pull-request.yaml's
-#     PR-time run. A genuine failure here hard-fails this pipeline
-#     (gate-tier-a-results calls scripts/aggregate_fanout_result.py
-#     --fail-on-non-success).
-#   - Tier B (tasks check-pr-label/discover-changed-skills/
-#     evaluate-skill-tier-b/update-registered-shas/emit-eval-result):
-#     LLM-based checks (aeh-skill-eval-tier-b.yaml), gated by the merged
-#     MR's "evaluate" label, only for skills that changed since their
-#     registered SHA. Purely informational -- emit-eval-result never fails
-#     this pipeline, exactly like the removed orchestrator's emit-result
-#     never failed its own ITS.
+# ONE `evaluate-skill` Matrix task (.tekton/tasks/aeh-skill-eval.yaml),
+# fanned out via discover-all-skills over the FULL Compass catalog,
+# unconditionally, on every push to main -- same discover-all-skills task
+# as .tekton/skills-evaluation-pull-request.yaml's PR-time run. Every leg
+# always runs its Tier A, non-LLM checks (clone-repo/security-scan/
+# skillmd-scan); the Tier B (LLM) chain (validate/quality-review/
+# run-eval/analyze-and-scorecard/store) only actually executes for a
+# skill that is BOTH changed (per discover-changed-skills) AND opted in
+# this run (per check-pr-label's "evaluate" MR label) -- see
+# aeh-skill-eval.yaml's own header for the full flag-gating design. This
+# replaces the former two independent Tier A/Tier B Matrix fanouts, which
+# ran security-scan/skillmd-scan TWICE for any skill that was both
+# changed and opted in.
+#   - gate-tier-a-results aggregates every leg's TEST_OUTPUT_TIER_A
+#     (clone-repo/security-scan/skillmd-scan only) and hard-fails this
+#     pipeline (scripts/aggregate_fanout_result.py --fail-on-non-success)
+#     if any skill's result isn't SUCCESS -- unconditional, every build.
+#   - check-pr-label/discover-changed-skills feed should-evaluate/
+#     changed-skills into evaluate-skill; update-registered-shas/
+#     emit-eval-result then consume every leg's TEST_OUTPUT_TIER_B.
+#     Purely informational -- emit-eval-result never fails this pipeline,
+#     exactly like the removed orchestrator's emit-result never failed
+#     its own ITS.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -149,9 +158,10 @@ spec:
       name: omit-history
       type: string
 
-    # === Skill evaluation params (Tier B only -- Tier A
-    # never needs LLM infrastructure, see aeh-skill-eval-tier-a.yaml).
-    # Ported from the removed .tekton/aeh-fanout-pipelinerun.yaml. ===
+    # === Skill evaluation params for the Tier B (LLM) chain (only
+    # exercised for legs where should-evaluate/is-changed are both true --
+    # see aeh-skill-eval.yaml's header). Ported from the removed
+    # .tekton/aeh-fanout-pipelinerun.yaml. ===
     - name: LLM_API_KEY
       type: string
       default: "sk-dummy"
@@ -194,15 +204,15 @@ spec:
     - name: HARNESS_EVAL_VERSION
       type: string
       default: "7.9.0"
-      description: Pinned harness-eval version, shared by both tiers' skillmd-scan step
+      description: Pinned harness-eval version for the skillmd-scan step
     - name: ENABLE_AEH_EVAL_CHECK
       type: string
       default: "false"
-      description: Advisory AEH harness-inventory scan (Tier B only); off by default (matches upstream)
+      description: Advisory AEH harness-inventory scan (Tier B chain only); off by default (matches upstream)
     - name: OTEL_EXPORTER_ENDPOINT
       type: string
       default: ""
-      description: Optional OTLP gRPC endpoint for tracing (Tier B only); inert when empty
+      description: Optional OTLP gRPC endpoint for tracing (Tier B chain only); inert when empty
 
     results:
     - description: ""
@@ -217,10 +227,10 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for Tier A (non-LLM checks over the full catalog)
+    - description: Standardized Konflux test output for the Tier A checks (clone-repo/security-scan/skillmd-scan over the full catalog) -- hard gate
       name: TEST_OUTPUT_TIER_A
       value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
-    - description: Standardized Konflux test output for Tier B (LLM checks over changed skills; informational only)
+    - description: Standardized Konflux test output for the Tier B (LLM) chain (changed + opted-in skills only); informational only
       name: TEST_OUTPUT_TIER_B
       value: $(tasks.emit-eval-result.results.TEST_OUTPUT)
     tasks:
@@ -623,11 +633,11 @@ spec:
         - "false"
 
     # ================================================================
-    # TIER A (non-LLM, hard-failing): full-catalog sweep, on every
-    # push to main. Branches off clone-repository so it runs in parallel
-    # with the image build above -- see this file's header for the full
-    # two-tier design rationale. Identical to
-    # .tekton/skills-evaluation-pull-request.yaml's own Tier A tasks.
+    # SKILL EVALUATION: full-catalog sweep via one evaluate-skill Matrix,
+    # on every push to main. Branches off clone-repository so it runs in
+    # parallel with the image build above -- see this file's header for
+    # the full flag-gating design rationale. discover-all-skills is
+    # identical to .tekton/skills-evaluation-pull-request.yaml's own copy.
     # ================================================================
     # Consumes the pipeline's own trusted Source Artifact (produced once by
     # clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
@@ -666,92 +676,10 @@ spec:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
 
-    - name: evaluate-skill-tier-a
-      runAfter:
-      - discover-all-skills
-      matrix:
-        params:
-        - name: submission-dir
-          value: $(tasks.discover-all-skills.results.all-skills[*])
-      taskRef:
-        resolver: git
-        params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/aeh-skill-eval-tier-a.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
-        - name: kind
-          value: task
-      params:
-      - name: submission-revision
-        value: $(params.revision)
-      - name: source-artifact
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: harness-eval-version
-        value: $(params.HARNESS_EVAL_VERSION)
-      workspaces:
-      - name: source
-        workspace: tier-a-shared-workspace
-
-    - name: gate-tier-a-results
-      runAfter:
-      - evaluate-skill-tier-a
-      taskRef:
-        resolver: git
-        params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/gate-tier-a-results.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
-        - name: kind
-          value: task
-      params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: all-skills
-        value: $(tasks.discover-all-skills.results.all-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill-tier-a.results.TEST_OUTPUT[*])
-
-    # ================================================================
-    # TIER B (LLM, informational-only): push-to-main only,
-    # gated by the merged MR's "evaluate" label, only for skills that
-    # changed since their registered SHA. Ported from the removed
-    # .tekton/aeh-fanout-pipelinerun.yaml -- logic unchanged, only the
-    # source of `current-sha`/`submission-revision` changed (this
-    # pipeline's own `$(params.revision)` instead of a Konflux Snapshot's
-    # parsed git-revision, since this IS the build pipeline now, not a
-    # separately-triggered IntegrationTestScenario pipeline).
-    # ================================================================
-
-    # Stage 1: Gate on the merged MR's "evaluate" label. See
-    # .tekton/tasks/aeh-skill-eval-tier-b.yaml and this file's header for
-    # the full rationale. Fails closed: no merged MR at all (e.g. a direct
-    # push) also skips Tier B.
+    # Gate on the merged MR's "evaluate" label. See
+    # .tekton/tasks/aeh-skill-eval.yaml and this file's header for the
+    # full rationale. Fails closed: no merged MR at all (e.g. a direct
+    # push) also skips the Tier B (LLM) chain for every leg.
     - name: check-pr-label
       runAfter:
       - clone-repository
@@ -780,7 +708,7 @@ spec:
       - name: current-sha
         value: $(params.revision)
 
-    # Stage 2: Discover which skills changed since their registered SHA.
+    # Discover which skills changed since their registered SHA.
     - name: discover-changed-skills
       runAfter: [check-pr-label]
       taskRef:
@@ -813,15 +741,22 @@ spec:
       - name: source
         workspace: orchestrator-workspace
 
-    # Stage 3: Fan out aeh-skill-eval-tier-b, once per changed skill (Matrix
-    # over an array Result -- see aeh-skill-eval-tier-b.yaml's own header
-    # for why this is a Task, not a nested Pipeline).
-    - name: evaluate-skill-tier-b
-      runAfter: [discover-changed-skills]
+    # Fan out aeh-skill-eval.yaml, once per skill in the FULL catalog
+    # (Matrix over discover-all-skills' array Result) -- see
+    # aeh-skill-eval.yaml's own header for why this is a single Task, not
+    # a nested Pipeline, and for the should-evaluate/changed-skills flag
+    # design. should-evaluate is the same value for every leg;
+    # changed-skills is the full array (also identical for every leg --
+    # NOT a matrix dimension); each leg derives its own is-changed flag
+    # internally via a membership check against its own submission-dir.
+    - name: evaluate-skill
+      runAfter:
+      - discover-all-skills
+      - discover-changed-skills
       matrix:
         params:
         - name: submission-dir
-          value: $(tasks.discover-changed-skills.results.changed-skills[*])
+          value: $(tasks.discover-all-skills.results.all-skills[*])
       taskRef:
         resolver: git
         params:
@@ -836,7 +771,7 @@ spec:
         - name: revision
           value: main
         - name: pathInRepo
-          value: .tekton/tasks/aeh-skill-eval-tier-b.yaml
+          value: .tekton/tasks/aeh-skill-eval.yaml
         - name: token
           value: agentic-plugins-gitlab-sa
         - name: tokenKey
@@ -848,6 +783,12 @@ spec:
         value: $(params.revision)
       - name: source-artifact
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: should-evaluate
+        value: $(tasks.check-pr-label.results.should-evaluate)
+      - name: changed-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: harness-eval-version
+        value: $(params.HARNESS_EVAL_VERSION)
       - name: llm-api-key
         value: $(params.LLM_API_KEY)
       - name: llm-api-base
@@ -874,21 +815,63 @@ spec:
         value: $(params.WORKLOAD_NAMESPACE)
       - name: workload-credentials-secret
         value: $(params.WORKLOAD_CREDENTIALS_SECRET)
-      - name: harness-eval-version
-        value: $(params.HARNESS_EVAL_VERSION)
       - name: enable-aeh-eval-check
         value: $(params.ENABLE_AEH_EVAL_CHECK)
       - name: otel-exporter-endpoint
         value: $(params.OTEL_EXPORTER_ENDPOINT)
       workspaces:
       - name: source
-        workspace: tier-b-shared-workspace
+        workspace: shared-workspace
 
-    # Stage 4: Register results -- bump every discovered skill's SHA except
-    # ones that failed this run, single batched commit + push. This is the
-    # commit the `[skip-fanout]` guard at the top of this file exists for.
+    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
+    # security-scan/skillmd-scan only) over the FULL catalog, unconditional,
+    # every build.
+    - name: gate-tier-a-results
+      runAfter:
+      - evaluate-skill
+      taskRef:
+        resolver: git
+        params:
+        - name: org
+          value: ai5-marketplace
+        - name: repo
+          value: agentic-plugins
+        - name: serverURL
+          value: https://gitlab.cee.redhat.com
+        - name: scmType
+          value: gitlab
+        - name: revision
+          value: main
+        - name: pathInRepo
+          value: .tekton/tasks/gate-tier-a-results.yaml
+        - name: token
+          value: agentic-plugins-gitlab-sa
+        - name: tokenKey
+          value: password
+        - name: kind
+          value: task
+      params:
+      - name: SOURCE_ARTIFACT
+        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: all-skills
+        value: $(tasks.discover-all-skills.results.all-skills[*])
+      - name: eval-outcomes
+        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
+
+    # Register results -- bump every discovered skill's SHA except ones
+    # that hit a runtime ERROR in their Tier B chain this run, single
+    # batched commit + push. This is the commit the `[skip-fanout]` guard
+    # at the top of this file exists for. Sourced from the FULL catalog
+    # (discover-all-skills) paired with the FULL evaluate-skill Matrix's
+    # TEST_OUTPUT_TIER_B (both same length/order, from the same Matrix)
+    # -- NOT discover-changed-skills' subset, since that would no longer
+    # be the same length as the now full-catalog-wide Matrix result.
+    # register_evaluation_results.py's runtime-error detection only
+    # matches a literal "ERROR" result, so the new per-leg "SKIPPED" (not
+    # applicable this run) sentinel is correctly never excluded from the
+    # bump -- see aeh-skill-eval.yaml's header.
     - name: update-registered-shas
-      runAfter: [evaluate-skill-tier-b]
+      runAfter: [evaluate-skill]
       taskRef:
         resolver: git
         params:
@@ -916,15 +899,19 @@ spec:
       - name: should-evaluate
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+        value: $(tasks.discover-all-skills.results.all-skills[*])
       - name: eval-outcomes
-        value: $(tasks.evaluate-skill-tier-b.results.TEST_OUTPUT[*])
+        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
       workspaces:
       - name: source
         workspace: orchestrator-workspace
 
-    # Stage 5: Emit the aggregated Konflux TEST_OUTPUT. Never passes
-    # --fail-on-non-success -- Tier B stays purely informational.
+    # Emit the aggregated Konflux TEST_OUTPUT. Never passes
+    # --fail-on-non-success -- stays purely informational. Same
+    # full-catalog sourcing as update-registered-shas above;
+    # aggregate_fanout_result.py filters out the "SKIPPED" sentinel before
+    # computing pass/fail counts, so this correctly reports only on
+    # skills whose Tier B chain actually ran this run.
     - name: emit-eval-result
       runAfter: [update-registered-shas]
       taskRef:
@@ -952,9 +939,9 @@ spec:
       - name: should-evaluate
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+        value: $(tasks.discover-all-skills.results.all-skills[*])
       - name: eval-outcomes
-        value: $(tasks.evaluate-skill-tier-b.results.TEST_OUTPUT[*])
+        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
       workspaces:
       - name: source
         workspace: orchestrator-workspace
@@ -964,26 +951,21 @@ spec:
       optional: true
     - name: netrc
       optional: true
-    - name: tier-a-shared-workspace
-      description: Tier A matrix legs' shared PVC. Also used by .tekton/skills-evaluation-pull-request.yaml.
-    - name: tier-b-shared-workspace
-      description: Tier B matrix legs' shared PVC. Named distinctly from tier-a-shared-workspace so concurrent Tier A/Tier B matrix legs for the same skill can never collide on the same LEG_DIR.
+    - name: shared-workspace
+      description: >-
+        evaluate-skill matrix legs' shared PVC (one leg per skill now, so
+        no more Tier A/Tier B race on the same LEG_DIR -- see
+        aeh-skill-eval.yaml's header). Also used by
+        .tekton/skills-evaluation-pull-request.yaml.
     - name: orchestrator-workspace
-      description: Tier B bookkeeping clone (discover-changed-skills/update-registered-shas/emit-eval-result). Kept separate from the matrix legs' workspaces to avoid any collision with their internal LEG_DIR usage.
+      description: Bookkeeping clone (discover-changed-skills/update-registered-shas/emit-eval-result). Kept separate from the matrix legs' workspace to avoid any collision with their internal LEG_DIR usage.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
   - name: git-auth
     secret:
       secretName: '{{ git_auth_secret }}'
-  - name: tier-a-shared-workspace
-    volumeClaimTemplate:
-      spec:
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests:
-            storage: 1Gi
-  - name: tier-b-shared-workspace
+  - name: shared-workspace
     volumeClaimTemplate:
       spec:
         accessModes: [ReadWriteOnce]

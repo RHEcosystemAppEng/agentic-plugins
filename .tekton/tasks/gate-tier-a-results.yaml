@@ -1,13 +1,17 @@
-# Tier A aggregator/hard-gate: combines every evaluate-skill-tier-a matrix
-# leg's TEST_OUTPUT and, unlike Tier B's emit-eval-result, actually fails
-# the pipeline (via --fail-on-non-success) if any skill's result isn't
-# SUCCESS. Used by BOTH .tekton/skills-evaluation-push.yaml and
-# .tekton/skills-evaluation-pull-request.yaml.
+# Tier A aggregator/hard-gate: combines every evaluate-skill matrix leg's
+# TEST_OUTPUT_TIER_A (clone-repo/security-scan/skillmd-scan only -- never
+# the Tier B/LLM chain) and, unlike the informational emit-eval-result,
+# actually fails the pipeline (via --fail-on-non-success) if any skill's
+# result isn't SUCCESS. Used by BOTH .tekton/skills-evaluation-push.yaml
+# and .tekton/skills-evaluation-pull-request.yaml.
 #
-# EXTERNALIZED (was an inline taskSpec duplicated byte-for-byte in both
-# pipeline files) so both can reference the same Task instead of copying
-# it. Same git-resolver-pinned-to-main trade-off as discover-all-skills.yaml
-# applies here -- see that file's header.
+# Consumes .tekton/tasks/aeh-skill-eval.yaml's `evaluate-skill` Matrix
+# (Tier A and Tier B merged into one Task, one Matrix, over the full
+# catalog, instead of two independent Tier A/Tier B fanouts) --
+# semantics here are otherwise unchanged from before that merge: still
+# aggregates over the FULL Compass catalog, unconditionally, every build.
+# Same git-resolver-pinned-to-main trade-off as discover-all-skills.yaml --
+# see that file's header.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -22,7 +26,7 @@ spec:
       type: array
   results:
     - name: TEST_OUTPUT
-      description: Standardized Konflux test output, aggregated across the full-catalog Tier A fanout
+      description: Standardized Konflux test output, aggregated across the full-catalog evaluate-skill fanout's TEST_OUTPUT_TIER_A results
   volumes:
     - name: workdir
       emptyDir: {}

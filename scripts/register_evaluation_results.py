@@ -6,13 +6,25 @@ current commit -- except skills that hit a RUNTIME error this run (as
 opposed to skills that were legitimately evaluated and simply scored a
 WARNING/FAILURE verdict; those still get bumped, see below).
 
-Used exclusively by the `update-registered-shas` task (Tier B only) of
-.tekton/skills-evaluation-push.yaml (formerly a standalone
+Used exclusively by the `update-registered-shas` task (push pipeline only)
+of .tekton/skills-evaluation-push.yaml (formerly a standalone
 .tekton/aeh-fanout-pipelinerun.yaml, now folded directly into the push
 build pipeline -- see that file's header), which runs exactly once after
-the entire Matrix fanout finishes (never per fanned-out leg), so this
-script always produces at most one batch of changes for a single
-downstream `git commit` + `git push`.
+the entire `evaluate-skill` Matrix (`.tekton/tasks/aeh-skill-eval.yaml`)
+finishes (never per fanned-out leg), so this script always produces at
+most one batch of changes for a single downstream `git commit` + `git push`.
+
+`--changed-skills`/`--eval-outcomes` are now passed the FULL catalog
+(`discover-all-skills.results.all-skills[*]`) paired with every leg's
+`TEST_OUTPUT_TIER_B` -- not just the changed-since-last-registered-SHA
+subset as before the Tier A/Tier B merge -- since the Matrix now fans out
+over the full catalog rather than just changed skills (both arrays are
+still the same length/order, since both are now derived from that same
+full-catalog Matrix). This needs no code change here: a leg whose
+Tier B chain was flag-skipped this run (not applicable) emits a
+`SKIPPED` result, which `_had_runtime_error` below correctly does NOT
+treat as a runtime failure (see that function), so such a skill is still
+included in the SHA bump exactly as before.
 
 RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
   - SUCCESS / WARNING / FAILURE all mean the skill's evaluation genuinely
@@ -21,17 +33,21 @@ RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
     because re-running the same content again won't produce a different
     verdict without an actual code change; leaving it stale would just
     cause it to be pointlessly re-evaluated forever.
-  - ERROR means the baked task (aeh-skill-eval-tier-b.yaml) hit a RUNTIME
-    failure (a step crashed) rather than completing evaluation -- these
-    are the ONLY outcomes excluded from the bump, so they keep getting
-    re-flagged as changed and retried on every subsequent run until the
-    underlying infra/transient issue is fixed. The baked task guarantees
-    every matrix leg always reaches its final `emit` step and always
-    produces exactly one well-formed TEST_OUTPUT (SUCCESS/WARNING/FAILURE/
-    ERROR) via `onError: continue` on every earlier step -- so a runtime
-    crash in one leg is converted into a controlled ERROR signal instead
-    of leaving that leg's TaskRun (and the Matrix PipelineTask as a whole)
-    failed, which would otherwise risk skipping this very task.
+  - ERROR means the merged task (.tekton/tasks/aeh-skill-eval.yaml) hit a
+    RUNTIME failure (a step crashed) rather than completing evaluation --
+    these are the ONLY outcomes excluded from the bump, so they keep
+    getting re-flagged as changed and retried on every subsequent run
+    until the underlying infra/transient issue is fixed. Note this is
+    distinct from a `SKIPPED` result (that leg's Tier B chain simply
+    wasn't opted in this run -- should-evaluate/is-changed weren't both
+    true) -- SKIPPED is never a runtime failure and is always included in
+    the bump. The merged task guarantees every matrix leg always reaches
+    its final `emit-tier-b` step and always produces exactly one
+    well-formed TEST_OUTPUT_TIER_B (SUCCESS/WARNING/FAILURE/ERROR/
+    SKIPPED) via `onError: continue` on every earlier step -- so a
+    runtime crash in one leg is converted into a controlled ERROR signal
+    instead of leaving that leg's TaskRun (and the Matrix PipelineTask as
+    a whole) failed, which would otherwise risk skipping this very task.
 
 Loop-prevention properties this script is responsible for (see
 "Preventing an infinite evaluation loop" in the design plan):

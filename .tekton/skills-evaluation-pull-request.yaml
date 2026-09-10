@@ -1,12 +1,15 @@
-# SKILL EVALUATION (Tier A only -- see .tekton/skills-evaluation-push.yaml
-# for the full two-tier design and its header comment): non-LLM checks
-# (aeh-skill-eval-tier-a.yaml), fan out over the FULL Compass catalog,
-# unconditionally, on every PR build -- same tasks as the push pipeline's
-# own Tier A run, so a failure is caught and fixed BEFORE merge. A genuine
-# failure hard-fails this pipeline (gate-tier-a-results calls
-# scripts/aggregate_fanout_result.py --fail-on-non-success). Tier B
-# (LLM, elective) never runs here -- only on push to main, see
-# the other file.
+# SKILL EVALUATION (see .tekton/skills-evaluation-push.yaml for the full
+# design and its header comment): one evaluate-skill Matrix
+# (.tekton/tasks/aeh-skill-eval.yaml), fanned out over the FULL Compass
+# catalog, unconditionally, on every PR build -- same discover-all-skills
+# task as the push pipeline's own run, so a failure is caught and fixed
+# BEFORE merge. Only the Tier A (non-LLM) checks (clone-repo/security-scan/
+# skillmd-scan) actually run here: `should-evaluate` and `changed-skills`
+# are both statically empty/false for every leg, since the Tier B (LLM)
+# chain must never run on PR builds (an explicit requirement -- see
+# aeh-skill-eval.yaml's header). A genuine Tier A-check failure hard-fails
+# this pipeline (gate-tier-a-results calls
+# scripts/aggregate_fanout_result.py --fail-on-non-success).
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -135,10 +138,10 @@ spec:
       name: omit-history
       type: string
 
-    # === Skill evaluation params (Tier A only -- this
-    # pipeline never runs Tier B, so no LLM/AEH-runner/workload params are
-    # needed here at all; Tier A itself has no AEH-mode/eval-contract
-    # params either, see aeh-skill-eval-tier-a.yaml's header). ===
+    # === Skill evaluation params (this pipeline never exercises the
+    # Tier B (LLM) chain -- should-evaluate/changed-skills are passed
+    # statically below -- so no LLM/AEH-runner/workload params are needed
+    # here at all; the merged Task's own defaults cover them). ===
     - name: HARNESS_EVAL_VERSION
       type: string
       default: "7.9.0"
@@ -157,7 +160,7 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for Tier A (non-LLM checks over the full catalog)
+    - description: Standardized Konflux test output for the Tier A checks (clone-repo/security-scan/skillmd-scan over the full catalog) -- hard gate
       name: TEST_OUTPUT_TIER_A
       value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
     tasks:
@@ -560,11 +563,15 @@ spec:
         - "false"
 
     # ================================================================
-    # TIER A (non-LLM, hard-failing): full-catalog sweep, on every
-    # PR build -- identical to .tekton/skills-evaluation-push.yaml's own
-    # Tier A tasks (see that file's header for the full two-tier design
-    # rationale). Branches off clone-repository so it runs in parallel
-    # with the image build above.
+    # SKILL EVALUATION: full-catalog sweep via one evaluate-skill Matrix,
+    # on every PR build -- identical discover-all-skills task to
+    # .tekton/skills-evaluation-push.yaml's own copy (see that file's
+    # header for the full flag-gating design rationale). Branches off
+    # clone-repository so it runs in parallel with the image build above.
+    # should-evaluate/changed-skills are passed statically below (never
+    # sourced from check-pr-label/discover-changed-skills, which don't
+    # exist in this pipeline at all) so the Tier B (LLM) chain never
+    # actually runs here.
     # ================================================================
     # Consumes the pipeline's own trusted Source Artifact (produced once by
     # clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
@@ -603,7 +610,13 @@ spec:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
 
-    - name: evaluate-skill-tier-a
+    # Fan out aeh-skill-eval.yaml, once per skill in the FULL catalog
+    # (Matrix over discover-all-skills' array Result). should-evaluate and
+    # changed-skills are both hardcoded here (no check-pr-label/
+    # discover-changed-skills in this pipeline at all) so every leg's
+    # is-changed flag resolves to "false" and the Tier B (LLM) chain
+    # never actually runs -- see aeh-skill-eval.yaml's header.
+    - name: evaluate-skill
       runAfter:
       - discover-all-skills
       matrix:
@@ -624,7 +637,7 @@ spec:
         - name: revision
           value: main
         - name: pathInRepo
-          value: .tekton/tasks/aeh-skill-eval-tier-a.yaml
+          value: .tekton/tasks/aeh-skill-eval.yaml
         - name: token
           value: agentic-plugins-gitlab-sa
         - name: tokenKey
@@ -636,15 +649,22 @@ spec:
         value: $(params.revision)
       - name: source-artifact
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: should-evaluate
+        value: "false"
+      - name: changed-skills
+        value: []
       - name: harness-eval-version
         value: $(params.HARNESS_EVAL_VERSION)
       workspaces:
       - name: source
-        workspace: tier-a-shared-workspace
+        workspace: shared-workspace
 
+    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
+    # security-scan/skillmd-scan only) over the FULL catalog, unconditional,
+    # every PR build.
     - name: gate-tier-a-results
       runAfter:
-      - evaluate-skill-tier-a
+      - evaluate-skill
       taskRef:
         resolver: git
         params:
@@ -672,22 +692,24 @@ spec:
       - name: all-skills
         value: $(tasks.discover-all-skills.results.all-skills[*])
       - name: eval-outcomes
-        value: $(tasks.evaluate-skill-tier-a.results.TEST_OUTPUT[*])
+        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
 
     workspaces:
     - name: git-auth
       optional: true
     - name: netrc
       optional: true
-    - name: tier-a-shared-workspace
-      description: Tier A matrix legs' shared PVC. Also used by .tekton/skills-evaluation-push.yaml.
+    - name: shared-workspace
+      description: >-
+        evaluate-skill matrix legs' shared PVC. Also used by
+        .tekton/skills-evaluation-push.yaml.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
   - name: git-auth
     secret:
       secretName: '{{ git_auth_secret }}'
-  - name: tier-a-shared-workspace
+  - name: shared-workspace
     volumeClaimTemplate:
       spec:
         accessModes: [ReadWriteOnce]

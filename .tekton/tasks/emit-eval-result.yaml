@@ -1,7 +1,12 @@
-# Tier B result aggregator (push pipeline only): combines every
-# evaluate-skill-tier-b matrix leg's TEST_OUTPUT into this pipeline's
-# TEST_OUTPUT_TIER_B result. Never passes --fail-on-non-success -- Tier B
-# stays purely informational, unlike Tier A's gate-tier-a-results.
+# Tier B (LLM) result aggregator (push pipeline only): combines every
+# `evaluate-skill` Matrix leg's TEST_OUTPUT_TIER_B
+# (.tekton/tasks/aeh-skill-eval.yaml) into this pipeline's
+# TEST_OUTPUT_TIER_B result. Never passes --fail-on-non-success -- stays
+# purely informational, unlike Tier A's gate-tier-a-results.
+# Most legs' TEST_OUTPUT_TIER_B will be a "SKIPPED" (not applicable
+# this run) sentinel now that the Matrix spans the full catalog rather
+# than just changed skills -- scripts/aggregate_fanout_result.py filters
+# those out before computing pass/fail counts.
 #
 # EXTERNALIZED for consistency -- see check-pr-label.yaml's header for the
 # same "not deduplicating anything today" caveat and the git-resolver
