@@ -1,139 +1,153 @@
-# "Baked" single-Task AEH skill evaluation, merged from the 7 chained Tasks
-# in aeh-skill-eval-pipeline.yaml (which themselves mirror
-# agentic_eval_flow's pipeline/tasks/konflux/{prepare,test,evaluate,
-# analyze-scorecard,store,emit-result}.yaml -- parse-snapshot is dropped,
-# see below).
+# Merged skill-eval Task: replaces the former aeh-skill-eval-tier-a.yaml
+# (Tier A: cheap, deterministic, non-LLM checks) and
+# aeh-skill-eval-tier-b.yaml (Tier B: the full AEH evaluation chain,
+# LLM-touching) with ONE Task, fanned out ONCE
+# via Matrix over the FULL Compass catalog on every build. Each leg is
+# handed two extra params -- `should-evaluate` (pipeline-wide, same value
+# for every leg) and `changed-skills` (the full changed-skills array,
+# static/non-matrix, identical for every leg) -- and internally derives a
+# per-leg `is-changed` flag from them (see COMPUTE-FLAGS below).
 #
-# WHY THIS EXISTS: Matrix fanout over a Task is native/stable on this
-# cluster; Matrix fanout over a Pipeline ("Pipelines in Pipelines") is not
-# (enable-api-fields is pinned at "beta"). The 7-stage AEH logic has real
-# per-skill data dependencies between stages (e.g. `test` needs `prepare`'s
-# submission-name) that Tekton's Matrix cannot correlate correctly across
-# independently-matrixed chained PipelineTasks (a documented limitation --
-# only whole-array aggregation is supported, not "my lane's" result). The
-# fix: merge all stages into ONE Task's sequential steps. Steps in a single
-# Task share one pod/workspace, so cross-stage values are passed via plain
-# files under `${LEG_DIR}/.baked-vars/` instead of Tekton's
-# `$(tasks.X.results.Y)` (a Pipeline-only construct) -- this is a mechanical
-# rewiring of *how* values move between stages, not a reimplementation of
-# what each stage does. Every step below uses the exact same
-# `agent-eval-harness:v1.1.5` image and script logic as the upstream
-# agentic_eval_flow Tasks it was ported from (see the comment above each
-# step), with the following intentional trims -- all dead code for THIS
-# pipeline's fixed configuration, not functionality loss:
-#   - parse-snapshot: dropped entirely. The commit SHA is resolved once at
-#     the pipeline level (.tekton/skills-evaluation-push.yaml's own
-#     `$(params.revision)`, formerly a Konflux Snapshot's parsed
-#     git-revision when this lived in a standalone
-#     aeh-fanout-pipelinerun.yaml) and passed in via `submission-revision`;
-#     re-deriving it per fanned-out skill was redundant.
-#   - prepare's generate-tests step: dropped (enable-generation is always
-#     "false" for AEH skill submissions).
-#   - test/store's eval-engine=="mcpchecker" early-exits: dropped (this
-#     pipeline always uses eval-engine=aeh).
-#   - evaluate's remote-mode block and a2a/mcpchecker/ase/harbor branches:
-#     dropped (this pipeline always uses eval-mode=local, eval-engine=aeh).
-#   - analyze-scorecard's check-degradation step: dropped (this pipeline
-#     always sets enable-degradation-check=false; it's a monitoring-only
-#     concern -- Slack alerts on historical regression -- with no
-#     equivalent in the old per-skill ITS setup either).
-#   - red-team.yaml (Konflux task never wired into any pipeline we ported
-#     from -- confirmed by audit -- and pyrit/promptfoo endpoints aren't
-#     configured for AEH skills; genuinely not applicable here).
+# WHY THIS MERGE: previously, for any skill that was both changed AND the
+# MR was labeled "evaluate", `security-scan`/`skillmd-scan` ran TWICE --
+# once in Tier A's leg (ephemeral, not persisted), once in Tier B's leg
+# (persisted to Compass/DB via the later steps). This Task instead runs
+# those two checks exactly once per skill, always, and gates the
+# Tier B (LLM) steps (validate, quality-review, aeh-eval-check,
+# write-metrics-checkpoint, run-eval, analyze-and-scorecard, store) behind
+# an explicit flag check so they only actually execute for a skill that is
+# BOTH changed AND opted in (should-evaluate=true) this run.
 #
-# GAP-CLOSURE AUDIT (see PR history): a full audit against
-# agentic_eval_flow's phases/*.yaml (the more actively-maintained,
-# non-Konflux variant) found 4 things present there but missing from the
-# konflux/*.yaml tasks this file was originally ported from -- all now
-# ported in below:
-#   - skillmd-scan step (harness-eval skill-submission-scan): produces
-#     skillmd-security-scan.json / skillmd-quality-scan.json, which feed
-#     the registered-but-previously-dormant SkillMdScannerGate /
-#     SkillMdQualityGate gates (they were silently passing trivially with
-#     "no artifact found" until this step existed).
-#   - aeh-eval-check step: advisory AEH harness-inventory scan; off by
-#     default (enable-aeh-eval-check=false, matching upstream's default)
-#     since no gate consumes its output.
-#   - write-metrics-checkpoint step: token-usage telemetry from quality
-#     review; purely observability, no gate consumes it.
-#   - OTEL tracing env vars on analyze-and-scorecard: inert unless
-#     otel-exporter-endpoint is explicitly set (empty by default).
+# TWO SEPARATE TEST_OUTPUT RESULTS -- the hard-gate/informational
+# distinction from the old two-tier design is preserved exactly, just on
+# one Task instead of two:
+#   - TEST_OUTPUT_TIER_A: derived ONLY from clone-repo/security-scan/
+#     skillmd-scan exit codes (see emit-tier-a below). This is what the
+#     pipeline-level `gate-tier-a-results` aggregator hard-fails on, for
+#     every skill in the catalog, every build.
+#   - TEST_OUTPUT_TIER_B: derived from validate/quality-review/run-eval/
+#     analyze-and-scorecard/store exit codes WHEN THEY ACTUALLY RAN this
+#     leg (see emit-tier-b below). When the Tier B path was
+#     flag-skipped, this result is `{"result": "SKIPPED", ...}` (a
+#     genuine "not applicable this run" sentinel, distinct from both a
+#     real verdict and a RUNTIME ERROR) -- never a failure. The
+#     pipeline-level `emit-eval-result`/`update-registered-shas`
+#     consumers filter this sentinel out before computing pass/fail counts
+#     or excluding a skill from its SHA bump (see
+#     scripts/aggregate_fanout_result.py / scripts/register_evaluation_results.py).
 #
-# IMAGE: bumped to agent-eval-harness:v1.1.3 (from v1.1.1), same AEH_SHA
-# throughout -- purely added-dependency bumps, not upstream AEH version
-# changes (see agentic_eval_flow's containers/agent-eval-harness/Containerfile
-# for the full history):
-#   - v1.1.2 baked in cisco-ai-skill-scanner==2.0.11 and harness-eval==7.9.0,
-#     removing the redundant per-leg `pip install`/venv-build every one of
-#     Matrix's parallel legs previously ran for the same two packages.
-#     `security-scan` and `skillmd-scan` below check `command -v` first and
-#     use the baked-in binary directly when present, falling back to
-#     installing fresh (matching their pre-v1.1.2 behavior) if ever run
-#     against an older image tag.
-#   - v1.1.3 additionally baked in psycopg[binary] + minio, closing a
-#     pre-existing (not introduced by this pipeline) gap where `store`'s
-#     store_results.py/publish.py would have crashed with
-#     ModuleNotFoundError the moment DATABASE_URL/MinIO secrets were ever
-#     configured -- confirmed via `pip freeze` against the live v1.1.1
-#     image that neither was ever present. Currently a no-op either way
-#     since those secrets don't exist in this cluster; this just makes the
-#     `store` step correct if that ever changes, with no live-behavior
-#     change today.
-#   - v1.1.4 adds no new pip deps -- it exists purely to carry two new
-#     utility scripts (resolve_skill_dir.py, print_compass_facts_debug.py)
-#     that used to be inline Python heredocs in this file's `security-scan`
-#     and `analyze-and-scorecard` steps. Both are pure business/utility
-#     logic (not pipeline-specific orchestration), so they were promoted to
-#     real scripts under agentic_eval_flow's scripts/ and baked in like
-#     every other *.py this Task calls -- resolve_skill_dir.py also
-#     deduplicates an identical heredoc that lived in upstream's own
-#     konflux/test.yaml.
+# COMPUTE-FLAGS / is-changed: Tekton Matrix has no native way to compute,
+# per-leg, "is $(params.submission-dir) a member of the changed-skills
+# array". The `compute-flags` step below does this membership check itself
+# (using this repo's existing `command`/`args` `$0`/`$@` positional-array
+# convention -- see update-registered-shas.yaml for the same pattern) and
+# writes the boolean result to `${LEG_DIR}/.baked-vars/is-changed`, exactly
+# like every other cross-step value in this Task (submission-name,
+# report-prefix, etc.) is passed via `.baked-vars/` instead of a Pipeline-
+# only `$(tasks.X.results.Y)` construct (see the "WHY THIS EXISTS" note
+# below). Every flag-gated step then just reads that file back.
 #
-# CONCURRENCY: Matrix fans out multiple TaskRuns of this Task in PARALLEL,
-# all sharing the SAME `shared-workspace` PVC (bound once at the Pipeline
-# level, not per-leg). Every step below therefore first computes
+# REPORT_DIR ALIGNMENT (a real bug fixed by this merge, not just a port):
+# the former aeh-skill-eval-tier-a.yaml's security-scan/skillmd-scan wrote
+# their reports to `reports/$(params.submission-dir)/`, but the scorecard
+# gates consumed by analyze-and-scorecard/store (CiscoGate,
+# SkillMdScannerGate in agentic_eval_flow's abevalflow/gates/security/*.py)
+# read from `reports/$SUBMISSION_NAME/` (SUBMISSION_NAME being
+# metadata.yaml's own `name:` field, written by `validate` -- NOT
+# necessarily identical to submission-dir's last path segment). Naively
+# reusing Tier A's steps unmodified as the single shared security-scan/
+# skillmd-scan would have silently broken those gates (exactly the
+# "silently passing trivially" failure mode the original skillmd-scan
+# step's introduction fixed -- see below) every time the Tier B path
+# ran. Fixed here by: (1) running `validate` (flag-gated, so it's a fast
+# no-op unless opted in) BEFORE the shared security-scan/skillmd-scan, and
+# (2) having those two steps resolve their own REPORT_DIR as
+# `$(cat "$VARS_DIR/submission-name" 2>/dev/null || echo "$(params.submission-dir)")`
+# -- i.e. key by the real AEH submission-name when validate produced one
+# this run, else fall back to the original submission-dir keying (the
+# common case: every unlabeled push, every PR build, every skill with no
+# submissions/ directory at all). skillmd-quality-scan.json needs no such
+# fix -- it was already leg-root (`${LEG_DIR}/skillmd-quality-scan.json`),
+# not submission-name-keyed, in BOTH tiers.
+#
+# BEHAVIOR CHANGE WORTH KNOWING: because there is now only ONE security-
+# scan/skillmd-scan step and it must run unconditionally (Tier A, always),
+# it always uses the former Tier A's uniform `--fail-on-severity high`,
+# LLM-forced-off behavior -- even for legs that go on to the Tier B
+# path. Previously, Tier B read each skill's own metadata.yaml
+# `security_scan`/`security_scan_use_llm` (warn/block/disabled, optional
+# LLM semantic review) to configure its OWN security-scan/skillmd-scan.
+# That per-skill configurability of the SCAN ITSELF is gone; every skill
+# is scanned at the strict bar already applied to the full catalog today.
+# metadata.yaml's SEPARATE `gate_policy.security`/`gate_policy.quality`
+# (the mode used when the scorecard SCORES those findings) is untouched
+# and still fully respected -- only how the underlying scan is EXECUTED
+# changed, not how its findings are graded.
+#
+# WHY THIS EXISTS AS ONE TASK (not two Pipelines-in-Pipelines, not several
+# chained Tasks): Matrix fanout over a Task is native/stable on this
+# cluster; Matrix fanout over a Pipeline is not (enable-api-fields pinned
+# at "beta"), and Tekton's Matrix cannot correlate per-leg results across
+# independently-matrixed chained PipelineTasks (only whole-array
+# aggregation is supported). So every stage -- Tier A and Tier B alike --
+# lives as sequential steps in ONE Task, sharing one pod/workspace per
+# leg, with cross-stage values passed via `${LEG_DIR}/.baked-vars/` files
+# instead of `$(tasks.X.results.Y)`.
+#
+# CONCURRENCY / LEG ISOLATION: Matrix fans out multiple TaskRuns of this
+# Task in PARALLEL, all sharing the SAME `source` workspace PVC (bound
+# once at the Pipeline level as `shared-workspace` -- see the two
+# pipeline files). Every step computes its own
 # `LEG_DIR="$(workspaces.source.path)/legs/<slug of submission-dir>"` and
-# does ALL its work under that leg-private subdirectory -- never directly
-# at the workspace root -- so concurrent skills (e.g. `clone-repo`'s
-# clean-checkout `rm -rf`) can never collide with or clobber each other.
+# does ALL its work under that leg-private subdirectory. There is now only
+# ONE leg per skill (not two, racing on the same LEG_DIR, as when Tier A
+# and Tier B were independent concurrent Matrix fanouts over the same
+# workspace) -- that race no longer exists, hence the workspace merge.
 #
-# RUNTIME ERROR ISOLATION: every step except the final `emit` has
-# `onError: continue` and a cascading skip-guard (checks all earlier
-# steps' exit codes via `$(steps.step-<name>.exitCode.path)`; if any
-# failed, it skips its own work with `exit 0` instead of also failing).
-# `emit` always runs, re-checks every step's exit code, and if any
-# genuinely failed, emits `TEST_OUTPUT` with `result: "ERROR"` (a RUNTIME
-# failure) instead of the normal report-derived SUCCESS/WARNING/FAILURE
-# verdict -- then itself exits 0. Net effect: this leg's TaskRun is
-# NEVER marked Failed by Tekton, regardless of what crashed inside it, so
-# (a) sibling matrix legs are never affected by one skill's crash, and
-# (b) the orchestrator's downstream update-registered-shas/emit-result
-# tasks always run normally (no `finally:` needed). See
-# scripts/register_evaluation_results.py for how ERROR vs a real verdict
-# is then used to decide whether to bump that skill's registered SHA.
-# One known imprecision: security-scan's own `mode: block` hard-exit
-# (`exit 1` on a blocking finding) is indistinguishable from a genuine
-# crash here and is currently also classified as ERROR rather than a
-# "real" FAILURE verdict -- not a concern for any skill's metadata.yaml
-# today (none use `mode: block`), revisit if that changes.
+# RUNTIME ERROR ISOLATION: every step except the final `emit-tier-a`/
+# `emit-tier-b` has `onError: continue` and a cascading skip-guard
+# (checks earlier steps' exit codes via `$(steps.step-<name>.exitCode.path)`;
+# if any failed, it skips its own work with `exit 0` instead of also
+# failing). This leg's TaskRun is NEVER marked Failed by Tekton, regardless
+# of what crashed inside it, so sibling matrix legs and downstream
+# orchestrator tasks are never disrupted by one skill's runtime failure.
+# See scripts/register_evaluation_results.py for how a RUNTIME ERROR
+# result is distinguished from a real SUCCESS/WARNING/FAILURE verdict, and
+# now also from the new SKIPPED "not applicable" sentinel.
+#
+# TRUSTED SOURCE ARTIFACT: consumes the pipeline's own trusted Source
+# Artifact (clone-repository's SOURCE_ARTIFACT result) via
+# `use-trusted-artifact` + `clone-repo` below -- NOT a fresh `git clone`,
+# since this Task's pod has no GitLab credentials of its own. A plain
+# unauthenticated `git clone` over HTTPS fails closed with "could not read
+# Username ... No such device or address" (confirmed live, previously
+# fixed -- do not revert to a raw git clone here).
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: aeh-skill-eval-tier-b
+  name: aeh-skill-eval
 spec:
   description: >-
-    Runs a single skill's full AEH evaluation (clone, validate, security
-    scan, quality review, evaluate, analyze/scorecard, store, emit) as one
-    Task, so Matrix can fan out over it natively -- one TaskRun per changed
-    skill, no child-PipelineRun spawning required. Safe for concurrent
-    matrix legs sharing one workspace (see CONCURRENCY note above).
+    Runs a single skill's full evaluation as one Task, so Matrix can fan
+    out over it natively -- one TaskRun per skill in the full catalog,
+    every build. clone-repo/security-scan/skillmd-scan always run; the
+    Tier B (LLM) chain (validate/quality-review/aeh-eval-check/
+    write-metrics-checkpoint/run-eval/analyze-and-scorecard/store) only
+    runs when should-evaluate AND this leg's own is-changed flag are both
+    true. Emits two independent TEST_OUTPUT results -- TEST_OUTPUT_TIER_A
+    (hard-gated) and TEST_OUTPUT_TIER_B (informational, "SKIPPED" when
+    not applicable this run). Safe for concurrent matrix legs sharing one
+    workspace (see CONCURRENCY note above).
   params:
     - name: submission-dir
       type: string
-      description: Submission directory name under submissions/ (AEH convention, e.g. rh-sre/cve-impact)
+      description: >-
+        Skill identifier in submission_dir form (e.g. rh-sre/cve-impact,
+        from scripts/catalog_tree.py). The real pack directory (skill-dir)
+        is mechanically derived from this below.
     - name: submission-revision
       type: string
-      description: Commit SHA of the submissions repo to evaluate
+      description: Commit SHA of the repo to evaluate
     - name: source-artifact
       type: string
       description: >-
@@ -141,6 +155,28 @@ spec:
         SOURCE_ARTIFACT result) for submission-revision -- consumed
         instead of a fresh `git clone` since this Task's pod has no
         GitLab credentials of its own. See the clone-repo step below.
+    - name: should-evaluate
+      type: string
+      default: "false"
+      description: >-
+        Pipeline-wide (same value for every leg): "true" only when the
+        push pipeline's check-pr-label found a merged MR labeled
+        "evaluate" for this commit. Always "false" on PR builds (Tier B's
+        LLM chain must never run there).
+    - name: changed-skills
+      type: array
+      default: []
+      description: >-
+        Full changed-skills array (same value for every leg, NOT a matrix
+        param) -- this leg's own is-changed flag is derived by the
+        compute-flags step below via a membership check of
+        submission-dir against this array. Empty on PR builds.
+    - name: harness-eval-version
+      type: string
+      default: "7.9.0"
+      description: >-
+        Pinned harness-eval version for deterministic SKILL.md scanning.
+        Bump this when a new harness-eval release is tested and ready.
     - name: llm-api-key
       type: string
       default: "sk-dummy"
@@ -180,12 +216,6 @@ spec:
     - name: workload-credentials-secret
       type: string
       default: "workload-cluster-credentials"
-    - name: harness-eval-version
-      type: string
-      default: "7.9.0"
-      description: >-
-        Pinned harness-eval version for deterministic SKILL.md scanning.
-        Bump this when a new harness-eval release is tested and ready.
     - name: enable-aeh-eval-check
       type: string
       default: "false"
@@ -202,11 +232,20 @@ spec:
   workspaces:
     - name: source
       description: >-
-        Shared across ALL concurrent matrix legs. Each step computes its own
-        LEG_DIR subdirectory first -- see the CONCURRENCY note above.
+        Shared across ALL concurrent matrix legs (one leg per skill, no
+        more Tier A/Tier B race on the same LEG_DIR). Each step computes
+        its own LEG_DIR subdirectory first -- see the CONCURRENCY note
+        above.
   results:
-    - name: TEST_OUTPUT
-      description: Standardized Konflux test output
+    - name: TEST_OUTPUT_TIER_A
+      description: >-
+        Standardized Konflux test output derived only from clone-repo/
+        security-scan/skillmd-scan -- the pipeline's hard gate.
+    - name: TEST_OUTPUT_TIER_B
+      description: >-
+        Standardized Konflux test output derived from the Tier B (LLM)
+        chain when it actually ran this leg; {"result": "SKIPPED", ...}
+        when should-evaluate/is-changed weren't both true this run.
   volumes:
     - name: aeh-kubeconfig
       secret:
@@ -221,11 +260,7 @@ spec:
     # Task-local emptyDir, NOT the shared `source` workspace, so
     # concurrent matrix legs never contend for it (each Matrix leg is its
     # own pod). onError: continue here too: a failure is picked up and
-    # converted into a normal cascading-skip by clone-repo below (which
-    # checks this step's exit code exactly like every later step already
-    # checks clone-repo's), so this Task's existing failure-propagation
-    # chain (see RUNTIME ERROR vs EVALUATION OUTCOME in the module
-    # header) needs no other changes.
+    # converted into a normal cascading-skip by clone-repo below.
     # ================================================================
     - name: use-trusted-artifact
       image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
@@ -238,32 +273,20 @@ spec:
         - $(params.source-artifact)=/var/workdir/source
 
     # ================================================================
-    # Ported from agentic_eval_flow pipeline/tasks/konflux/prepare.yaml,
-    # step "clone-repo" (repo-url/revision hardcoded to this repo; the
-    # branch-first shallow-clone fallback is dropped since our revision
-    # is always a commit SHA, never a branch/tag) -- ADAPTED: copies (not
-    # clones) from the already-unpacked trusted artifact above instead of
-    # a fresh `git clone`. A plain unauthenticated `git clone` over HTTPS
-    # (the original approach here) fails closed with "could not read
-    # Username ... No such device or address" (confirmed live) -- this
-    # Task's pod has no GitLab credentials of its own, and every matrix
-    # leg needs exactly the same single commit the whole pipeline is
-    # already building, so reusing the trusted artifact is strictly
-    # better than adding credentials just to re-fetch content that's
-    # already sitting in an OCI artifact.
+    # Copies (not clones) from the already-unpacked trusted artifact above
+    # into this leg's private LEG_DIR under the shared matrix workspace.
+    # A plain unauthenticated `git clone` over HTTPS fails closed with
+    # "could not read Username ... No such device or address" (confirmed
+    # live) -- this Task's pod has no GitLab credentials of its own, and
+    # every matrix leg needs exactly the same single commit the whole
+    # pipeline is already building, so reusing the trusted artifact is
+    # strictly better than adding credentials just to re-fetch content
+    # that's already sitting in an OCI artifact. Also creates
+    # `.baked-vars/` up front so every later step can rely on it existing
+    # (mirrors the former aeh-skill-eval-tier-b.yaml's clone-repo).
     # ================================================================
     - name: clone-repo
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
-      # onError: continue (here and on every step below except the final
-      # `emit`) means a runtime crash in this step never fails the whole
-      # TaskRun -- `emit` always runs, checks every step's exit code (see
-      # RUNTIME ERROR vs EVALUATION OUTCOME in the module header), and
-      # converts any crash into a well-formed TEST_OUTPUT with
-      # result="ERROR" instead. This keeps this leg's TaskRun itself
-      # "Succeeded" from Tekton's perspective even when the underlying
-      # evaluation crashed, so sibling matrix legs and the downstream
-      # update-registered-shas/emit-result orchestrator tasks are never
-      # disrupted by one skill's runtime failure.
       onError: continue
       volumeMounts:
         - name: workdir
@@ -285,13 +308,52 @@ spec:
         mkdir -p "${LEG_DIR}/.baked-vars"
 
     # ================================================================
-    # Ported from prepare.yaml, step "validate" (generate-tests step
-    # dropped -- enable-generation is always false here).
-    # Cross-step values (submission-name, report-prefix, security-scan
-    # mode, security-scan-use-llm, skip-quality-review) are written to
-    # .baked-vars/ instead of $(results.*.path), since later STEPS in
-    # this same Task read them back directly (no Pipeline-level
-    # $(tasks.X.results.Y) addressing needed within one Task).
+    # Computes this leg's own `is-changed` flag: "true" iff
+    # submission-dir is a member of the full changed-skills array
+    # (passed identically to every leg -- see the changed-skills param
+    # above). Writes it to .baked-vars/is-changed for every later gated
+    # step to read. Array params can only be consumed by a step via
+    # positional args (Tekton substitutes each array element as its own
+    # arg) -- this repo's existing $0/$@ convention, see
+    # update-registered-shas.yaml for the same pattern. Not gated on
+    # clone-repo's success: this doesn't touch cloned content, only
+    # writes a flag file, so it's independent and always attempted.
+    # ================================================================
+    - name: compute-flags
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
+      onError: continue
+      command: ["bash", "-c"]
+      args:
+        - |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          SUBMISSION_DIR="$1"; shift
+          IS_CHANGED="false"
+          for s in "$@"; do
+            if [ "$s" = "$SUBMISSION_DIR" ]; then
+              IS_CHANGED="true"
+              break
+            fi
+          done
+          LEG_SLUG=$(printf '%s' "$SUBMISSION_DIR" | tr '/ ' '__')
+          LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+          VARS_DIR="${LEG_DIR}/.baked-vars"
+          mkdir -p "$VARS_DIR"
+          echo -n "$IS_CHANGED" > "$VARS_DIR/is-changed"
+          echo "is-changed for $SUBMISSION_DIR: $IS_CHANGED"
+        - "bash"
+        - "$(params.submission-dir)"
+        - "$(params.changed-skills[*])"
+
+    # ================================================================
+    # AEH-submission-contract check (unchanged from the former
+    # aeh-skill-eval-tier-b.yaml), PLUS an explicit flag-skip check at the
+    # top: this is the first of the seven Tier B (LLM)-chain steps, only
+    # actually opted in when should-evaluate AND this leg's own
+    # is-changed are both "true" (see header, COMPUTE-FLAGS). The
+    # flag-skip check is IN ADDITION TO (not instead of) the existing
+    # cascading prior-step-failure check -- the latter only detects a
+    # genuine runtime failure, not an intentional flag-based skip.
     # ================================================================
     - name: validate
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -299,19 +361,24 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         # Cascading skip: if an earlier step already had a runtime error,
         # there's nothing useful for this step to do -- skip cleanly
-        # (exit 0, not a NEW failure) so `emit` sees only the ORIGINAL
-        # failure when it checks every step's exit code.
+        # (exit 0, not a NEW failure) so emit-tier-b sees only the
+        # ORIGINAL failure when it checks every step's exit code.
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: clone-repo failed earlier"
           exit 0
         fi
         echo "=== PREPARE: Validate Submission ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         PIPELINE_DIR="/opt/agent-eval-harness"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
         cd "$PIPELINE_DIR"
         export PYTHONPATH="$PIPELINE_DIR"
@@ -356,143 +423,98 @@ spec:
         echo "Report prefix: $(cat "$VARS_DIR/report-prefix")"
 
     # ================================================================
-    # Ported from test.yaml, steps "setup" + "security-scan" merged
-    # (mcpchecker early-exit dropped -- always eval-engine=aeh here).
+    # Tier A, always-runs security scan -- ported from the former
+    # aeh-skill-eval-tier-a.yaml UNCHANGED except for the REPORT_DIR fix
+    # (see header, REPORT_DIR ALIGNMENT): scans the skill's REAL pack
+    # directory directly (skill-dir, mechanically derived from
+    # submission-dir -- no submissions/ dir, no eval.yaml,  no
+    # resolve_skill_dir.py indirection), LLM always off, always
+    # --fail-on-severity high (see header, BEHAVIOR CHANGE). Only gated
+    # on clone-repo -- runs regardless of should-evaluate/is-changed.
     # ================================================================
     - name: security-scan
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
-      env:
-        - name: LLM_API_KEY
-          value: "$(params.llm-api-key)"
-        # See sitecustomize.py in the AEH image: Python's openai/anthropic
-        # clients don't honor NODE_TLS_REJECT_UNAUTHORIZED/PYTHONHTTPSVERIFY
-        # for the internal LiteLLM route's self-signed cert.
-        - name: AEH_INSECURE_SSL
-          value: "1"
       onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
-          echo "Skipping: an earlier step failed"
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: clone-repo failed earlier"
           exit 0
         fi
-        echo "=== TEST: Security Scan ==="
+        echo "=== TEST: Security Scan (Tier A, always runs, LLM forced off) ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         VARS_DIR="${LEG_DIR}/.baked-vars"
-        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
-        SCAN_MODE=$(cat "$VARS_DIR/submission-security-scan")
-        USE_LLM=$(cat "$VARS_DIR/security-scan-use-llm")
-        if [ "$SCAN_MODE" = "disabled" ]; then
-          echo "Security scanning disabled"
-          exit 0
-        fi
-        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
-        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
+        # skill-dir is submission-dir with "skills" inserted before the
+        # last path segment -- confirmed live as a 100% mechanical
+        # transform across the whole Compass catalog.
+        PACK="$(params.submission-dir)"; PACK="${PACK%/*}"
+        SKILL_NAME="$(params.submission-dir)"; SKILL_NAME="${SKILL_NAME##*/}"
+        SKILL_PATH="${LEG_DIR}/${PACK}/skills/${SKILL_NAME}"
+        # REPORT_KEY: use the AEH submission-name (validate's output) when
+        # the Tier B path ran and produced one this leg, so this scan's
+        # report lands exactly where analyze-and-scorecard/store's
+        # security/quality gates expect it (see header, REPORT_DIR
+        # ALIGNMENT). Falls back to the raw submission-dir otherwise (the
+        # common case: unlabeled pushes, PR builds, no submissions/ dir).
+        REPORT_KEY=$(cat "${VARS_DIR}/submission-name" 2>/dev/null || printf '%s' "$(params.submission-dir)")
+        REPORT_DIR="${LEG_DIR}/reports/${REPORT_KEY}"
         JSON_PATH="$REPORT_DIR/security-scan.json"
         SARIF_PATH="$REPORT_DIR/security-scan.sarif"
         mkdir -p "$REPORT_DIR"
-        if [ -d "$SUBMISSION_PATH/skills" ] && [ -f "$SUBMISSION_PATH/skills/SKILL.md" ]; then
-          SUBMISSION_PATH="$SUBMISSION_PATH/skills"
+        if [ ! -f "$SKILL_PATH/SKILL.md" ]; then
+          echo "ERROR: no SKILL.md found at $SKILL_PATH" >&2
+          exit 1
         fi
-        # resolve_skill_dir.py is a real script baked into the image (see
-        # agentic_eval_flow's scripts/resolve_skill_dir.py) rather than an
-        # inline heredoc -- it's pure utility logic (AEH plugin_dirs
-        # indirection resolution), not pipeline-specific orchestration, so
-        # it belongs in the image like the other business-logic scripts.
-        # Also deduplicates the identical heredoc that used to live here
-        # AND in upstream's own konflux/test.yaml.
-        if [ -f "$SUBMISSION_PATH/eval.yaml" ]; then
-          RESOLVED_SKILL_DIR=$(python3 /opt/agent-eval-harness/scripts/resolve_skill_dir.py "$SUBMISSION_PATH" 2>/dev/null || true)
-          if [ -n "$RESOLVED_SKILL_DIR" ]; then
-            echo "Resolved AEH skill directory for scanning: $RESOLVED_SKILL_DIR"
-            SUBMISSION_PATH="$RESOLVED_SKILL_DIR"
-          fi
-        fi
-        # agent-eval-harness:v1.1.3+ bakes cisco-ai-skill-scanner into the
-        # base image (see containers/agent-eval-harness/Containerfile in
-        # agentic_eval_flow) -- use it directly with no venv/install when
-        # present -- containers are immutable, so if it's ever missing that's
-        # a build problem to fix (rebuild with the current Containerfile),
-        # not something to silently patch with a per-leg runtime install.
         if ! command -v skill-scanner >/dev/null 2>&1; then
           echo "ERROR: skill-scanner not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
           exit 1
         fi
-        SCANNER_CMD=(skill-scanner scan "$SUBMISSION_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" --lenient --verbose)
-        if [ "$SCAN_MODE" = "block" ]; then
-          SCANNER_CMD+=(--fail-on-severity high)
-        fi
-        if [ "$USE_LLM" = "true" ]; then
-          SCANNER_CMD+=(--use-llm)
-          export SKILL_SCANNER_LLM_PROVIDER="openai"
-          export SKILL_SCANNER_LLM_MODEL="openai/$(params.llm-model)"
-          export SKILL_SCANNER_LLM_API_KEY="${LLM_API_KEY:-}"
-          export SKILL_SCANNER_LLM_BASE_URL="$(params.llm-api-base)"
-        fi
+        # --use-llm is intentionally never passed here -- LLM is always
+        # off for this shared scan, regardless of any skill's own
+        # metadata.yaml.
         set +e
-        "${SCANNER_CMD[@]}" 2>&1 | tee /tmp/scan-output.txt
+        skill-scanner scan "$SKILL_PATH" --format json --output-json "$JSON_PATH" --output-sarif "$SARIF_PATH" \
+          --lenient --verbose --fail-on-severity high 2>&1 | tee /tmp/scan-output.txt
         SCAN_EXIT=$?
         set -e
-        if [ "$SCAN_MODE" = "block" ] && [ "$SCAN_EXIT" -ne 0 ]; then
-          echo "ERROR: security scan blocked (mode=block, exit=$SCAN_EXIT)"
+        if [ "$SCAN_EXIT" -ne 0 ]; then
+          echo "ERROR: security scan found high-severity findings (exit=$SCAN_EXIT)"
           exit 1
         fi
         echo "Security scan complete"
 
     # ================================================================
-    # Ported from phases/test.yaml, step "skillmd-scan" -- this step was
-    # NEVER present in konflux/test.yaml (the file the rest of this Task
-    # was originally ported from), which is why SkillMdScannerGate /
-    # SkillMdQualityGate were silently passing trivially ("no artifact
-    # found") until now. Runs harness-eval's deterministic scanner against
-    # SKILL.md, with an optional LLM semantic security pass appended.
-    # Fails closed (exit 1) if the CLI crashes and produces no output --
-    # this is a genuine test-phase failure, so (unlike aeh-eval-check /
-    # write-metrics-checkpoint below) it IS included in every downstream
-    # step's cascading skip-guard and in `emit`'s failure enumeration.
+    # Tier A, always-runs SKILL.md scan -- ported from the former
+    # aeh-skill-eval-tier-a.yaml UNCHANGED except for the same REPORT_DIR
+    # fix as security-scan above (skillmd-quality-scan.json needed no fix
+    # -- it was already leg-root in both former tiers). Only gated on
+    # clone-repo.
     # ================================================================
     - name: skillmd-scan
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
-      env:
-        - name: LLM_API_KEY
-          value: "$(params.llm-api-key)"
-        - name: AEH_INSECURE_SSL
-          value: "1"
       onError: continue
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
-          echo "Skipping: an earlier step failed"
+        if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+          echo "Skipping: clone-repo failed earlier"
           exit 0
         fi
-        echo "=== TEST: SKILL.md Scan (harness-eval) ==="
+        echo "=== TEST: SKILL.md Scan (harness-eval, Tier A, always runs) ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         VARS_DIR="${LEG_DIR}/.baked-vars"
-        SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
-        SCAN_MODE=$(cat "$VARS_DIR/submission-security-scan")
-        USE_LLM=$(cat "$VARS_DIR/security-scan-use-llm")
-        SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
-        REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
-        # SkillMdScannerGate reads reports/<submission>/skillmd-security-scan.json;
-        # SkillMdQualityGate reads <workspace-root>/skillmd-quality-scan.json,
-        # where "workspace root" for aggregate_scorecard.py's --workspace-root
-        # is LEG_DIR (see analyze-and-scorecard step below) -- NOT the shared
-        # top-level workspace, to keep concurrent matrix legs isolated.
+        PACK="$(params.submission-dir)"; PACK="${PACK%/*}"
+        SKILL_NAME="$(params.submission-dir)"; SKILL_NAME="${SKILL_NAME##*/}"
+        SKILL_PATH="${LEG_DIR}/${PACK}/skills/${SKILL_NAME}"
+        REPORT_KEY=$(cat "${VARS_DIR}/submission-name" 2>/dev/null || printf '%s' "$(params.submission-dir)")
+        REPORT_DIR="${LEG_DIR}/reports/${REPORT_KEY}"
         SECURITY_JSON="$REPORT_DIR/skillmd-security-scan.json"
         QUALITY_JSON="${LEG_DIR}/skillmd-quality-scan.json"
         mkdir -p "$REPORT_DIR"
 
-        # agent-eval-harness:v1.1.3+ bakes harness-eval into the base image
-        # (see containers/agent-eval-harness/Containerfile in
-        # agentic_eval_flow). Containers are immutable -- if it's ever
-        # missing, that's a build problem to fix, not something to
-        # silently patch with a per-leg runtime install.
         HARNESS_VERSION="$(params.harness-eval-version)"
         if ! command -v harness-eval >/dev/null 2>&1; then
           echo "ERROR: harness-eval not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
@@ -500,50 +522,89 @@ spec:
         fi
         echo "Using baked-in harness-eval ($(harness-eval --version 2>/dev/null || echo present))"
 
-        SCAN_CMD=(harness-eval skill-submission-scan "$SUBMISSION_PATH" --output-quality "$QUALITY_JSON")
-        if [ "$SCAN_MODE" != "disabled" ]; then
-          SCAN_CMD+=(--output-security "$SECURITY_JSON")
-        else
-          echo "Security scanning disabled; running quality-only scan"
-        fi
+        echo "Scanning: $SKILL_PATH (harness-eval==$HARNESS_VERSION)"
+        harness-eval skill-submission-scan "$SKILL_PATH" \
+          --output-quality "$QUALITY_JSON" --output-security "$SECURITY_JSON" 2>&1 || true
 
-        echo "Scanning: $SUBMISSION_PATH (mode=$SCAN_MODE, harness-eval==$HARNESS_VERSION)"
-        "${SCAN_CMD[@]}" 2>&1 || true
-
-        # Fail-closed: don't silently pass on a CLI crash.
-        if [ ! -f "$QUALITY_JSON" ]; then
-          echo "ERROR: quality scan output not produced ($QUALITY_JSON)"
-          echo "The harness-eval CLI may have failed to install or crashed."
-          exit 1
-        fi
-        if [ "$SCAN_MODE" != "disabled" ] && [ ! -f "$SECURITY_JSON" ]; then
-          echo "ERROR: security scan output not produced ($SECURITY_JSON)"
-          echo "The harness-eval CLI may have failed to install or crashed."
+        if [ ! -f "$QUALITY_JSON" ] || [ ! -f "$SECURITY_JSON" ]; then
+          echo "ERROR: scan output not produced -- the harness-eval CLI may have failed to install or crashed."
           exit 1
         fi
 
         for JSON_FILE in "$SECURITY_JSON" "$QUALITY_JSON"; do
-          if [ -f "$JSON_FILE" ]; then
-            BASENAME=$(basename "$JSON_FILE")
-            COUNT=$(python3 -c "import json; print(len(json.load(open('$JSON_FILE')).get('findings', [])))" 2>/dev/null || echo "0")
-            echo "$BASENAME: $COUNT findings"
-          fi
+          BASENAME=$(basename "$JSON_FILE")
+          COUNT=$(python3 -c "import json; print(len(json.load(open('$JSON_FILE')).get('findings', [])))" 2>/dev/null || echo "0")
+          echo "$BASENAME: $COUNT findings"
         done
-
-        # Optional: LLM semantic security review (appends into security JSON)
-        if [ "$USE_LLM" = "true" ] && [ "$SCAN_MODE" != "disabled" ]; then
-          echo "Running LLM semantic security review..."
-          export PYTHONPATH="/opt/agent-eval-harness"
-          export LLM_BASE_URL="$(params.llm-api-base)"
-          export LLM_MODEL="$(params.llm-model)"
-          python3 /opt/agent-eval-harness/scripts/llm_security_review.py \
-            "$SUBMISSION_PATH" --scan-json "$SECURITY_JSON" 2>&1 || true
-        fi
-
         echo "SKILL.md scan complete"
 
     # ================================================================
-    # Ported from test.yaml, step "quality-review".
+    # Emits TEST_OUTPUT_TIER_A -- derived ONLY from clone-repo/
+    # security-scan/skillmd-scan (never validate or anything in the
+    # Tier B chain). Always exits 0 itself; this is the pipeline's
+    # hard gate, applied by gate-tier-a-results, not this step.
+    # ================================================================
+    - name: emit-tier-a
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        echo "=== EMIT KONFLUX TEST_OUTPUT_TIER_A ==="
+
+        FAILED_STEP=""
+        FAILED_EXIT=""
+        for pair in \
+          "clone-repo:$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" \
+          "security-scan:$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" \
+          "skillmd-scan:$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)"
+        do
+          name="${pair%%:*}"
+          code="${pair##*:}"
+          if [ "$code" != "0" ] && [ -z "$FAILED_STEP" ]; then
+            FAILED_STEP="$name"
+            FAILED_EXIT="$code"
+          fi
+        done
+        if [ -n "$FAILED_STEP" ]; then
+          echo "Failure detected: step '$FAILED_STEP' exited $FAILED_EXIT"
+        fi
+
+        FAILED_STEP="$FAILED_STEP" FAILED_EXIT="$FAILED_EXIT" SUBMISSION_DIR="$(params.submission-dir)" python3 -c "
+        import json, datetime, os
+        from pathlib import Path
+
+        failed_step = os.environ.get('FAILED_STEP', '')
+        failed_exit = os.environ.get('FAILED_EXIT', '')
+        submission_dir = os.environ.get('SUBMISSION_DIR', '')
+
+        if failed_step:
+            result = 'FAILURE'
+            note = f\"{submission_dir}: step '{failed_step}' exited {failed_exit}\"
+        else:
+            result = 'SUCCESS'
+            note = f'{submission_dir}: clone-repo/security-scan/skillmd-scan all passed'
+
+        counts = {'SUCCESS': (1, 0, 0), 'FAILURE': (0, 1, 0)}
+        successes, failures, warnings = counts.get(result, (0, 1, 0))
+
+        payload = {
+            'result': result,
+            'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            'note': note,
+            'successes': successes,
+            'failures': failures,
+            'warnings': warnings,
+        }
+        print(json.dumps(payload))
+        Path('$(results.TEST_OUTPUT_TIER_A.path)').write_text(json.dumps(payload))
+        "
+        echo "=== TEST_OUTPUT_TIER_A emitted ==="
+
+    # ================================================================
+    # Tier B (LLM) chain step 2 of 7 -- ported from the former
+    # aeh-skill-eval-tier-b.yaml UNCHANGED except for the added flag-skip
+    # check (see the validate step's comment above for the full
+    # rationale; identical pattern in every step below).
     # ================================================================
     - name: quality-review
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -556,6 +617,14 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
@@ -564,18 +633,14 @@ spec:
           exit 0
         fi
         echo "=== TEST: Quality Review ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_SKIP=$(cat "$VARS_DIR/skip-quality-review")
         if [ "$SUBMISSION_SKIP" = "true" ]; then
           echo "Quality review disabled (skip_quality_review=true)"
           exit 0
         fi
-        # openai must be baked into the image (see Containerfile v1.1.5 in
-        # agentic_eval_flow) -- abevalflow.llm_client.get_client() imports
-        # it directly. Fail loudly instead of a runtime pip install;
-        # containers are immutable.
+        # openai must be baked into the image -- abevalflow.llm_client.get_client()
+        # imports it directly. Fail loudly instead of a runtime pip
+        # install; containers are immutable.
         if ! python3 -c "import openai" >/dev/null 2>&1; then
           echo "ERROR: openai not found in image -- rebuild agent-eval-harness with the current Containerfile" >&2
           exit 1
@@ -594,12 +659,10 @@ spec:
         echo "Quality review: passed=$PASSED"
 
     # ================================================================
-    # Ported from test.yaml, step "aeh-eval-check" -- advisory AEH harness
-    # inventory. Off by default (enable-aeh-eval-check=false, matching
-    # upstream's default) since no registered gate reads its output; this
-    # step always exits 0 regardless of what happens inside it (matching
-    # upstream's own non-blocking `|| echo Warning` behavior), so it is
-    # deliberately NOT part of any downstream cascading skip-guard.
+    # Tier B-chain advisory step -- ported unchanged from
+    # aeh-skill-eval-tier-b.yaml (off by default via enable-aeh-eval-check),
+    # plus the added flag-skip check. Always best-effort/non-blocking;
+    # excluded from emit-tier-b's failure enumeration.
     # ================================================================
     - name: aeh-eval-check
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -607,6 +670,14 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(params.enable-aeh-eval-check)" != "true" ]; then
           echo "Skipping AEH eval-check (enable-aeh-eval-check=$(params.enable-aeh-eval-check))"
           exit 0
@@ -617,9 +688,6 @@ spec:
           exit 0
         fi
         echo "=== TEST: AEH eval-check (advisory inventory) ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
         OUT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
@@ -631,11 +699,9 @@ spec:
           2>&1 || echo "Warning: AEH eval-check failed to run (non-blocking)"
 
     # ================================================================
-    # Ported from test.yaml, step "finalize"'s metrics-checkpoint call
-    # (the pass/fail aggregation half of "finalize" is superseded by this
-    # Task's own `emit` step below). Records token-usage telemetry from
-    # quality-review's _ai_review.json; purely observability, no gate
-    # consumes it, always best-effort/non-blocking like upstream.
+    # Tier B-chain observability step -- ported unchanged from
+    # aeh-skill-eval-tier-b.yaml, plus the added flag-skip check. Purely
+    # best-effort; excluded from emit-tier-b's failure enumeration.
     # ================================================================
     - name: write-metrics-checkpoint
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -643,15 +709,20 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
         fi
         echo "=== TEST: Write Metrics Checkpoint ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
         REPORT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
         REVIEW_FILE="${LEG_DIR}/_ai_review.json"
@@ -665,9 +736,8 @@ spec:
           2>&1 || echo "Warning: metrics checkpoint failed (non-blocking)"
 
     # ================================================================
-    # Ported from evaluate.yaml, AEH-local branch only (remote mode and
-    # the a2a/mcpchecker/ase/harbor engine branches are dropped -- this
-    # pipeline always uses eval-mode=local, eval-engine=aeh).
+    # Tier B-chain core evaluation step -- ported unchanged from
+    # aeh-skill-eval-tier-b.yaml, plus the added flag-skip check.
     # ================================================================
     - name: run-eval
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -682,6 +752,14 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
@@ -691,9 +769,6 @@ spec:
           exit 0
         fi
         echo "=== EVALUATE (AEH, local mode) ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
         REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
@@ -855,37 +930,22 @@ spec:
         echo "=== Evaluate phase complete ==="
 
     # ================================================================
-    # Ported from analyze-scorecard.yaml, steps "analyze" +
-    # "aggregate-scorecard" (check-degradation step dropped --
-    # enable-degradation-check is always false here).
+    # Tier B-chain scorecard step -- ported unchanged from
+    # aeh-skill-eval-tier-b.yaml, plus the added flag-skip check.
+    # --reports-dir/--workspace-root keying now correctly aligns with
+    # security-scan/skillmd-scan's own REPORT_KEY fix above.
     # ================================================================
     - name: analyze-and-scorecard
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       env:
-        # Enables aggregate_scorecard.py's Compass Facts push for any
-        # submission whose metadata.yaml configures gate_policy.push_facts
-        # with bearer_token: ${COMPASS_API_TOKEN}. Optional: skills without
-        # push_facts configured are unaffected either way.
         - name: COMPASS_API_TOKEN
           valueFrom:
             secretKeyRef:
               name: compass-facts-api
               key: token
               optional: true
-        # compass.stage.redhat.com's cert chains to Red Hat's internal root
-        # CA (same as gitlab.cee.redhat.com), which this container doesn't
-        # trust by default (confirmed live: "CERTIFICATE_VERIFY_FAILED:
-        # unable to get local issuer certificate" on every Compass Facts
-        # push). compass_facts.py posts via plain urllib.request, which
-        # (unlike httpx/requests/aiohttp) DOES honor the module-level
-        # ssl._create_default_https_context override -- and the AEH image's
-        # sitecustomize.py (auto-imported by every Python process in this
-        # image) already applies exactly that override whenever
-        # AEH_INSECURE_SSL=1 is set, so no code change is needed here.
         - name: AEH_INSECURE_SSL
           value: "1"
-        # Inert unless otel-exporter-endpoint is explicitly set (empty by
-        # default). See "GAP-CLOSURE AUDIT" in the module header.
         - name: OTEL_EXPORTER_OTLP_ENDPOINT
           value: "$(params.otel-exporter-endpoint)"
         - name: OTEL_SERVICE_NAME
@@ -894,6 +954,14 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
@@ -908,9 +976,6 @@ spec:
           echo "OTEL tracing enabled -> $(params.otel-exporter-endpoint)"
           pip install --quiet --no-cache-dir opentelemetry-api opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc 2>&1 | tail -3
         fi
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
         PIPELINE_DIR="/opt/agent-eval-harness"
         cd "$PIPELINE_DIR"
@@ -947,9 +1012,7 @@ spec:
         # aggregate_scorecard.py can actually find metadata.yaml -- NOT
         # $SUBMISSION_NAME (just "cve-impact", metadata.yaml's own `name:`
         # field), which points at a directory that doesn't exist and
-        # silently falls back to defaults (confirmed live: this caused
-        # "push_facts not configured" even when it genuinely was, because
-        # metadata.yaml was never found at all).
+        # silently falls back to defaults.
         python scripts/aggregate_scorecard.py \
           --submission-dir "${LEG_DIR}/submissions/$(params.submission-dir)" \
           --results-dir "$RESULTS_DIR" \
@@ -964,22 +1027,12 @@ spec:
           echo "WARNING: scorecard.json not created"
         fi
 
-        # print_compass_facts_debug.py is a real script baked into the
-        # image (see agentic_eval_flow's scripts/print_compass_facts_debug.py)
-        # rather than an inline heredoc -- it's a self-contained diagnostic
-        # utility, not pipeline-specific orchestration, so it belongs in
-        # the image alongside the other business-logic scripts. Purely
-        # observability: never affects pass/fail, and the script itself
-        # catches and logs any internal error rather than raising, so a
-        # bug in it can't trigger a false "runtime error" classification
-        # in the emit step below.
         python3 /opt/agent-eval-harness/scripts/print_compass_facts_debug.py --report-dir "$REPORT_DIR" || true
         echo "=== Analysis complete ==="
 
     # ================================================================
-    # Ported from store.yaml, steps "store-to-db" + "upload-artifacts"
-    # (mcpchecker early-exit dropped; both steps already gracefully
-    # no-op when their respective secrets are absent).
+    # Tier B-chain store step (Postgres/MinIO) -- ported unchanged
+    # from aeh-skill-eval-tier-b.yaml, plus the added flag-skip check.
     # ================================================================
     - name: store
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
@@ -990,14 +1043,6 @@ spec:
               name: ab-eval-db-credentials
               key: database-url
               optional: true
-        # Set only when Postgres lives on a remote cluster with no direct
-        # network path from Konflux (data-plane traffic is firewalled off;
-        # only the K8s API is reachable). When present, the script below
-        # opens a local TLS tunnel to this Route host:443 (passthrough,
-        # terminated by a tls-proxy sidecar next to the DB) and DATABASE_URL
-        # must point at 127.0.0.1:5432 with sslmode=disable. Leave both
-        # unset (or DATABASE_URL pointing directly at an in-cluster host)
-        # when Postgres is reachable directly -- this var is a no-op then.
         - name: DB_TLS_ROUTE_HOST
           valueFrom:
             secretKeyRef:
@@ -1026,6 +1071,14 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
+        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
+        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
+        VARS_DIR="${LEG_DIR}/.baked-vars"
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
+          exit 0
+        fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
@@ -1037,9 +1090,6 @@ spec:
           exit 0
         fi
         echo "=== STORE ==="
-        LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
-        LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
-        VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name")
         REPORT_PREFIX=$(cat "$VARS_DIR/report-prefix")
         RECOMMENDATION=$(cat "$VARS_DIR/recommendation" 2>/dev/null || echo "fail")
@@ -1048,8 +1098,6 @@ spec:
         export PYTHONPATH="$PIPELINE_DIR"
         REPORT_DIR="${LEG_DIR}/reports/$SUBMISSION_NAME"
 
-        # See DB_TLS_ROUTE_HOST comment above: only activates when the DB
-        # is on a remote cluster reachable only via its passthrough Route.
         if [ -n "${DB_TLS_ROUTE_HOST:-}" ]; then
           echo "=== Starting local TLS tunnel to remote Postgres (${DB_TLS_ROUTE_HOST}) ==="
           python3 - "$DB_TLS_ROUTE_HOST" <<'PY' &
@@ -1137,39 +1185,64 @@ spec:
         echo "=== Store complete ==="
 
     # ================================================================
-    # Ported from emit-result.yaml (rewritten to use python3 instead of
-    # jq/microdnf, since jq isn't guaranteed present on this image and
-    # python3 already is), PLUS a new runtime-error check: this step
-    # ALWAYS runs (no onError/skip-guard -- it's the final aggregator),
-    # and first checks every earlier step's exit code. If any failed, it
-    # emits result="ERROR" directly (a RUNTIME failure, distinct from a
-    # legitimate SUCCESS/WARNING/FAILURE evaluation verdict -- see the
-    # module header and scripts/register_evaluation_results.py, which
-    # treats ERROR as "don't bump the SHA, retry next run" and treats
-    # every other result as "a real verdict was produced, bump it"). This
-    # step itself always exits 0 regardless, so this leg's TaskRun is
-    # never marked Failed by Tekton even when the underlying evaluation
-    # crashed -- keeping sibling matrix legs and downstream orchestrator
-    # tasks (update-registered-shas, emit-result) unaffected.
+    # Emits TEST_OUTPUT_TIER_B. ALWAYS runs (no onError/skip-guard --
+    # it's the final aggregator for this chain). First checks the
+    # should-evaluate/is-changed flags directly: if the Tier B chain
+    # was flag-skipped this leg, every gated step above trivially exited
+    # 0, which would otherwise be misread as a genuine SUCCESS -- so this
+    # emits a "SKIPPED" (not applicable this run) sentinel instead,
+    # BEFORE looking at any step's exit code. Otherwise (opted in this
+    # run), behaves exactly like the former aeh-skill-eval-tier-b.yaml's
+    # own `emit`: checks every step's exit code, emits result="ERROR" on
+    # a genuine runtime failure, else a report/scorecard-derived
+    # SUCCESS/WARNING/FAILURE verdict. Always exits 0 itself.
     # ================================================================
-    - name: emit
+    - name: emit-tier-b
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        echo "=== EMIT KONFLUX TEST_OUTPUT ==="
+        echo "=== EMIT KONFLUX TEST_OUTPUT_TIER_B ==="
         LEG_SLUG=$(printf '%s' "$(params.submission-dir)" | tr '/ ' '__')
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         VARS_DIR="${LEG_DIR}/.baked-vars"
         SUBMISSION_NAME=$(cat "$VARS_DIR/submission-name" 2>/dev/null || basename "$(params.submission-dir)")
         REPORT_DIR="${LEG_DIR}/reports/${SUBMISSION_NAME}"
 
+        IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED) -- emitting SKIPPED"
+          SUBMISSION_DIR="$(params.submission-dir)" SHOULD_EVALUATE="$(params.should-evaluate)" IS_CHANGED="$IS_CHANGED" python3 -c "
+        import json, datetime, os
+        from pathlib import Path
+
+        submission_dir = os.environ.get('SUBMISSION_DIR', '')
+        should_evaluate = os.environ.get('SHOULD_EVALUATE', '')
+        is_changed = os.environ.get('IS_CHANGED', '')
+
+        payload = {
+            'result': 'SKIPPED',
+            'timestamp': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            'note': (
+                f'{submission_dir}: Tier B (LLM) evaluation not applicable this run '
+                f'(should-evaluate={should_evaluate}, is-changed={is_changed})'
+            ),
+            'successes': 0,
+            'failures': 0,
+            'warnings': 0,
+        }
+        print(json.dumps(payload))
+        Path('$(results.TEST_OUTPUT_TIER_B.path)').write_text(json.dumps(payload))
+        "
+          echo "=== TEST_OUTPUT_TIER_B emitted (SKIPPED) ==="
+          exit 0
+        fi
+
         FAILED_STEP=""
         FAILED_EXIT=""
         # aeh-eval-check and write-metrics-checkpoint are deliberately
         # excluded here: both are best-effort/advisory (see their own step
-        # comments above) and always exit 0 by design, matching upstream's
-        # non-blocking treatment of the same two steps.
+        # comments above) and always exit 0 by design.
         for pair in \
           "clone-repo:$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" \
           "validate:$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" \
@@ -1236,6 +1309,6 @@ spec:
             'warnings': warnings,
         }
         print(json.dumps(payload))
-        Path('$(results.TEST_OUTPUT.path)').write_text(json.dumps(payload))
+        Path('$(results.TEST_OUTPUT_TIER_B.path)').write_text(json.dumps(payload))
         "
-        echo "=== TEST_OUTPUT emitted ==="
+        echo "=== TEST_OUTPUT_TIER_B emitted ==="

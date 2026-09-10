@@ -1,13 +1,15 @@
-# Tier A discovery: walks the full Compass catalog (scripts/catalog_tree.py),
-# unconditionally, no diffing, no label gate -- the Matrix source for
-# evaluate-skill-tier-a in BOTH .tekton/skills-evaluation-push.yaml and
+# Full-catalog discovery: walks the full Compass catalog
+# (scripts/catalog_tree.py), unconditionally, no diffing, no label gate --
+# the Matrix source for the single `evaluate-skill` Matrix task
+# (.tekton/tasks/aeh-skill-eval.yaml) in BOTH
+# .tekton/skills-evaluation-push.yaml and
 # .tekton/skills-evaluation-pull-request.yaml.
 #
 # EXTERNALIZED (was an inline taskSpec duplicated byte-for-byte in both
 # pipeline files) so both can reference the same Task instead of copying
 # it. Trade-off worth knowing: this Task is now resolved via the `git`
 # resolver pinned to `revision: main` (a hard Tekton constraint -- see
-# evaluate-skill-tier-a's own taskRef in either pipeline file for why it
+# evaluate-skill's own taskRef in either pipeline file for why it
 # can't be parameterized per-PR). That means a PR that edits THIS file
 # can't validate its own change -- the pipeline always resolves the
 # `main` copy until the PR merges. Accepted trade-off for eliminating the
