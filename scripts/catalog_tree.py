@@ -169,12 +169,16 @@ def _main() -> int:
     `--format json` instead prints a single-line JSON array of
     `submission_dir` values (AEH convention, e.g. `rh-sre/cve-impact`) --
     the full catalog, unconditionally, with no diffing and no label gate.
-    This is the Tier A Matrix source used by both
+    Mirrors scripts/detect_changed_skills.py's own `--format json` output
+    shape (suitable for writing directly to a Tekton array result path).
+    Not used by either pipeline's Matrix source any more (both
     .tekton/skills-evaluation-push.yaml and
-    .tekton/skills-evaluation-pull-request.yaml's `discover-all-skills`
-    task, mirroring scripts/detect_changed_skills.py's own `--format json`
-    output shape (suitable for writing directly to a Tekton array result
-    path).
+    .tekton/skills-evaluation-pull-request.yaml now fan out over
+    discover-changed-skills' changed-only subset instead of the former
+    discover-all-skills full-catalog sweep) -- kept for manual/CLI
+    inspection and as the shared `discover_skills()` implementation
+    underlying update_skill_shas.py/detect_changed_skills.py/
+    register_evaluation_results.py.
     """
     parser = argparse.ArgumentParser(description=_main.__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(

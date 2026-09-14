@@ -1,15 +1,26 @@
 # SKILL EVALUATION (see .tekton/skills-evaluation-push.yaml for the full
 # design and its header comment): one evaluate-skill Matrix
-# (.tekton/tasks/aeh-skill-eval.yaml), fanned out over the FULL Compass
-# catalog, unconditionally, on every PR build -- same discover-all-skills
-# task as the push pipeline's own run, so a failure is caught and fixed
-# BEFORE merge. Only the Tier A (non-LLM) checks (clone-repo/security-scan/
-# skillmd-scan) actually run here: `should-evaluate` and `changed-skills`
-# are both statically empty/false for every leg, since the Tier B (LLM)
-# chain must never run on PR builds (an explicit requirement -- see
-# aeh-skill-eval.yaml's header). A genuine Tier A-check failure hard-fails
-# this pipeline (gate-tier-a-results calls
-# scripts/aggregate_fanout_result.py --fail-on-non-success).
+# (.tekton/tasks/aeh-skill-eval.yaml), fanned out over ONLY the skills that
+# changed since their registered SHA (same discover-changed-skills task as
+# the push pipeline's own run -- replacing the former full-catalog
+# discover-all-skills Matrix source here too), on every PR build, so a
+# failure is caught and fixed BEFORE merge. Only the Tier A (non-LLM)
+# checks (clone-repo/security-scan/skillmd-scan) actually run here:
+# `should-evaluate` is statically "false" for every leg (changed-skills is
+# now the real, dynamic discover-changed-skills result -- it feeds the
+# Matrix itself -- but every leg's Tier B chain still never runs, gated on
+# should-evaluate alone), since the Tier B (LLM) chain must never run on
+# PR builds (an explicit requirement -- see aeh-skill-eval.yaml's header).
+# `enable-persistence` is deliberately NOT passed here at all (unlike the
+# push pipeline, which explicitly overrides it to "true") -- its Task-level
+# default is "false" precisely so this pipeline doesn't have to pass it,
+# which keeps this call valid across the git-resolver-pinned-to-main
+# transition window too (see aeh-skill-eval.yaml's own param description).
+# Net effect is identical either way: analyze-and-scorecard/store never
+# write to production Compass/Postgres/MinIO from an unmerged/exploratory
+# PR build. A genuine Tier A-check failure hard-fails this pipeline
+# (gate-tier-a-results calls scripts/aggregate_fanout_result.py
+# --fail-on-non-success).
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -563,26 +574,31 @@ spec:
         - "false"
 
     # ================================================================
-    # SKILL EVALUATION: full-catalog sweep via one evaluate-skill Matrix,
-    # on every PR build -- identical discover-all-skills task to
-    # .tekton/skills-evaluation-push.yaml's own copy (see that file's
-    # header for the full flag-gating design rationale). Branches off
-    # clone-repository so it runs in parallel with the image build above.
-    # should-evaluate/changed-skills are passed statically below (never
-    # sourced from check-pr-label/discover-changed-skills, which don't
-    # exist in this pipeline at all) so the Tier B (LLM) chain never
-    # actually runs here.
+    # SKILL EVALUATION: evaluate-skill Matrix scoped to CHANGED skills
+    # only, on every PR build -- identical discover-changed-skills task
+    # to .tekton/skills-evaluation-push.yaml's own copy (see that file's
+    # header for the full flag-gating design rationale), replacing the
+    # former full-catalog discover-all-skills Matrix source here too.
+    # Branches off clone-repository so it runs in parallel with the image
+    # build above. should-evaluate is hardcoded "false" below (no
+    # check-pr-label in this pipeline at all -- there's no merged MR yet
+    # to check the label of) so the Tier B (LLM) chain never actually
+    # runs here, even though changed-skills is now real/dynamic.
     # ================================================================
-    # Consumes the pipeline's own trusted Source Artifact (produced once by
-    # clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
-    # this Task's pod has no GitLab credentials of its own, and a plain
-    # unauthenticated `git clone` over HTTPS fails closed with "could not
-    # read Username ... No such device or address" (confirmed live). Same
-    # pattern prefetch-dependencies-oci-ta uses to consume clone-repository's
-    # SOURCE_ARTIFACT: a `use-trusted-artifact` step unpacks it into
-    # /var/workdir (a Task-local emptyDir, shared across this Task's own
-    # steps only) before the real logic runs.
-    - name: discover-all-skills
+    # This clone needs FULL history (to diff against an arbitrarily old
+    # registered SHA) -- see discover-changed-skills.yaml's own header
+    # for why it does its own authenticated `git clone` into
+    # orchestrator-workspace instead of reusing clone-repository's
+    # shallow trusted Source Artifact. Passes should-evaluate="true"
+    # statically -- not because this Task's own logic needs it any more
+    # (see discover-changed-skills.yaml's header), but purely as the
+    # git-resolver-pinned-to-main back-compat param: as long as `main`
+    # might still be resolving the OLD version of that Task (which
+    # required this param with no default, and would short-circuit its
+    # diff to `[]` on anything other than "true"), this pipeline must
+    # keep supplying "true" or PipelineRun admission fails closed with
+    # "missing values for these params which have no default values".
+    - name: discover-changed-skills
       runAfter:
       - clone-repository
       taskRef:
@@ -599,7 +615,7 @@ spec:
         - name: revision
           value: main
         - name: pathInRepo
-          value: .tekton/tasks/discover-all-skills.yaml
+          value: .tekton/tasks/discover-changed-skills.yaml
         - name: token
           value: agentic-plugins-gitlab-sa
         - name: tokenKey
@@ -607,22 +623,26 @@ spec:
         - name: kind
           value: task
       params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: current-sha
+        value: $(params.revision)
+      - name: should-evaluate
+        value: "true"
+      workspaces:
+      - name: source
+        workspace: orchestrator-workspace
 
-    # Fan out aeh-skill-eval.yaml, once per skill in the FULL catalog
-    # (Matrix over discover-all-skills' array Result). should-evaluate and
-    # changed-skills are both hardcoded here (no check-pr-label/
-    # discover-changed-skills in this pipeline at all) so every leg's
-    # is-changed flag resolves to "false" and the Tier B (LLM) chain
-    # never actually runs -- see aeh-skill-eval.yaml's header.
+    # Fan out aeh-skill-eval.yaml, once per CHANGED skill (Matrix over
+    # discover-changed-skills' array Result). should-evaluate is
+    # hardcoded "false" here (no check-pr-label in this pipeline at all)
+    # so every leg's Tier B (LLM) chain never actually runs -- see
+    # aeh-skill-eval.yaml's header.
     - name: evaluate-skill
       runAfter:
-      - discover-all-skills
+      - discover-changed-skills
       matrix:
         params:
         - name: submission-dir
-          value: $(tasks.discover-all-skills.results.all-skills[*])
+          value: $(tasks.discover-changed-skills.results.changed-skills[*])
       taskRef:
         resolver: git
         params:
@@ -652,7 +672,7 @@ spec:
       - name: should-evaluate
         value: "false"
       - name: changed-skills
-        value: []
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: harness-eval-version
         value: $(params.HARNESS_EVAL_VERSION)
       workspaces:
@@ -660,8 +680,9 @@ spec:
         workspace: shared-workspace
 
     # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
-    # security-scan/skillmd-scan only) over the FULL catalog, unconditional,
-    # every PR build.
+    # security-scan/skillmd-scan only) over the CHANGED-skills Matrix,
+    # unconditional, every PR build (trivially SUCCESS with zero legs
+    # when nothing changed).
     - name: gate-tier-a-results
       runAfter:
       - evaluate-skill
@@ -690,7 +711,7 @@ spec:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: all-skills
-        value: $(tasks.discover-all-skills.results.all-skills[*])
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
 
@@ -703,6 +724,8 @@ spec:
       description: >-
         evaluate-skill matrix legs' shared PVC. Also used by
         .tekton/skills-evaluation-push.yaml.
+    - name: orchestrator-workspace
+      description: Bookkeeping clone (discover-changed-skills only, on PR builds -- no update-registered-shas/emit-eval-result here). Kept separate from the matrix legs' workspace to avoid any collision with their internal LEG_DIR usage.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
@@ -716,4 +739,11 @@ spec:
         resources:
           requests:
             storage: 1Gi
+  - name: orchestrator-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 256Mi
 status: {}
