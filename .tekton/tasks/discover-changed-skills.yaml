@@ -1,14 +1,42 @@
-# Tier B SHA diff (push pipeline only): walks the Compass catalog and, for
-# each discovered skill, git-diffs its registered SHA (recorded in its
+# Discover CHANGED skills: walks the Compass catalog and, for each
+# discovered skill, git-diffs its registered SHA (recorded in its
 # catalog-info.yaml `backstage.io/source-location` annotation) against the
-# current SHA to determine whether it actually changed. Short-circuits to
-# an empty list whenever check-pr-label said should-evaluate=false. See
-# .tekton/skills-evaluation-push.yaml's header for the full two-tier
-# design rationale.
+# current SHA to determine whether it actually changed. This is now the
+# single Matrix source for the merged `evaluate-skill` task
+# (.tekton/tasks/aeh-skill-eval.yaml) in BOTH
+# .tekton/skills-evaluation-push.yaml and
+# .tekton/skills-evaluation-pull-request.yaml -- replacing the former
+# full-catalog `discover-all-skills` -- so Tier A (clone-repo/
+# security-scan/skillmd-scan) and Tier B (the LLM chain) both only ever
+# fan out over skills that actually changed since their registered SHA.
+# ALWAYS runs the diff, regardless of any label/opt-in gate: `should-evaluate`
+# (the push pipeline's `check-pr-label` "evaluate" MR-label gate) is passed
+# to `evaluate-skill` separately and only gates the Tier B (LLM) chain
+# there, on top of a skill already being in this task's changed-skills
+# output -- it must never influence which skills get discovered as
+# changed in the first place, since Tier A always needs to run for every
+# changed skill, opted in or not.
 #
 # EXTERNALIZED for consistency -- see check-pr-label.yaml's header for the
 # same "not deduplicating anything today" caveat and the git-resolver
 # trade-off.
+#
+# `should-evaluate` BACK-COMPAT PARAM: every taskRef in both pipeline
+# files resolves this Task via the `git` resolver pinned to
+# `revision: main` (a hard Tekton constraint -- see discover-all-skills.yaml's
+# former header, or any other taskRef block, for the pattern), which means
+# a PR/commit that changes THIS file can never validate its own new usage
+# until it merges: the pipeline definition comes from the PR branch, but
+# this Task always resolves from whatever is on `main` right now. Keeping
+# `should-evaluate` declared here (now with a default, and no longer read
+# by the script below -- see the ALWAYS-runs-the-diff note above) means
+# BOTH the old main-resolved Task (which still requires it, no default)
+# and the new one (once merged) accept a pipeline caller that still
+# passes it, or one that omits it entirely -- no validation break in
+# either direction across the merge boundary. Do not remove this param
+# outright; if it's ever fully retired, do so in a follow-up change once
+# every caller has stopped passing it AND this file itself is the version
+# resolved from `main`.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -19,6 +47,12 @@ spec:
       type: string
     - name: should-evaluate
       type: string
+      default: "true"
+      description: >-
+        Unused by this Task's own logic (the diff always runs
+        unconditionally) -- accepted only for cross-version compatibility
+        with callers/resolutions that still pass it. See the header note
+        above.
   workspaces:
     - name: source
   results:
@@ -56,12 +90,6 @@ spec:
         cd "${REPO_DIR}"
         git fetch --quiet origin "$(params.current-sha)" 2>/dev/null || true
         git checkout --quiet "$(params.current-sha)"
-
-        if [ "$(params.should-evaluate)" != "true" ]; then
-          echo "Skipping change detection: check-pr-label said should-evaluate=$(params.should-evaluate)"
-          echo -n "[]" > "$(results.changed-skills.path)"
-          exit 0
-        fi
 
         python3 scripts/detect_changed_skills.py \
           --current-sha "$(params.current-sha)" \

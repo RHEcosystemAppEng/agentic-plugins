@@ -11,28 +11,44 @@
 # SKILL EVALUATION (folded in below, replacing the former standalone
 # aeh-fanout-orchestrator IntegrationTestScenario + aeh-fanout-pipelinerun.yaml):
 # ONE `evaluate-skill` Matrix task (.tekton/tasks/aeh-skill-eval.yaml),
-# fanned out via discover-all-skills over the FULL Compass catalog,
-# unconditionally, on every push to main -- same discover-all-skills task
-# as .tekton/skills-evaluation-pull-request.yaml's PR-time run. Every leg
-# always runs its Tier A, non-LLM checks (clone-repo/security-scan/
-# skillmd-scan); the Tier B (LLM) chain (validate/quality-review/
-# run-eval/analyze-and-scorecard/store) only actually executes for a
-# skill that is BOTH changed (per discover-changed-skills) AND opted in
-# this run (per check-pr-label's "evaluate" MR label) -- see
-# aeh-skill-eval.yaml's own header for the full flag-gating design. This
-# replaces the former two independent Tier A/Tier B Matrix fanouts, which
-# ran security-scan/skillmd-scan TWICE for any skill that was both
-# changed and opted in.
+# fanned out via discover-changed-skills over ONLY the skills that changed
+# since their last registered SHA, on every push to main -- same
+# discover-changed-skills task as
+# .tekton/skills-evaluation-pull-request.yaml's PR-time run (this replaces
+# the former full-catalog `discover-all-skills` Matrix source in BOTH
+# pipelines: Tier A no longer scans every skill on every build, only the
+# skills that actually changed). Every leg always runs its Tier A,
+# non-LLM checks (clone-repo/security-scan/skillmd-scan); the genuinely
+# expensive/LLM-cost Tier B steps (validate/quality-review/run-eval) only
+# actually execute when this run is ALSO opted in (per check-pr-label's
+# "evaluate" MR label) -- see aeh-skill-eval.yaml's own header for the
+# full flag-gating design (is-changed is now trivially true for every
+# leg, since the Matrix itself is already scoped to changed-skills, but
+# should-evaluate remains a genuine second, independent gate on top of
+# that). This replaces the former two independent Tier A/Tier B Matrix
+# fanouts, which ran security-scan/skillmd-scan TWICE for any skill that
+# was both changed and opted in.
+#   - analyze-and-scorecard/store, by contrast, run for EVERY changed
+#     skill on EVERY push (enable-persistence="true" below, independent of
+#     should-evaluate) -- leveraging their Compass Facts push and
+#     Postgres/MinIO persistence for changed skills' Tier A security/
+#     quality gate results continuously, not just skills that also
+#     happened to get a full LLM evaluation this run. See
+#     aeh-skill-eval.yaml's ENABLE-PERSISTENCE header note.
 #   - gate-tier-a-results aggregates every leg's TEST_OUTPUT_TIER_A
 #     (clone-repo/security-scan/skillmd-scan only) and hard-fails this
 #     pipeline (scripts/aggregate_fanout_result.py --fail-on-non-success)
-#     if any skill's result isn't SUCCESS -- unconditional, every build.
-#   - check-pr-label/discover-changed-skills feed should-evaluate/
-#     changed-skills into evaluate-skill; update-registered-shas/
-#     emit-eval-result then consume every leg's TEST_OUTPUT_TIER_B.
-#     Purely informational -- emit-eval-result never fails this pipeline,
-#     exactly like the removed orchestrator's emit-result never failed
-#     its own ITS.
+#     if any skill's result isn't SUCCESS -- unconditional, every build
+#     (trivially SUCCESS with zero legs when nothing changed).
+#   - check-pr-label feeds should-evaluate into evaluate-skill;
+#     discover-changed-skills' own changed-skills result is now BOTH the
+#     Matrix source and the array fed to evaluate-skill/
+#     update-registered-shas/emit-eval-result (no longer the full catalog
+#     paired down separately -- both are the same array now, by
+#     construction). update-registered-shas/emit-eval-result then consume
+#     every leg's TEST_OUTPUT_TIER_B. Purely informational --
+#     emit-eval-result never fails this pipeline, exactly like the removed
+#     orchestrator's emit-result never failed its own ITS.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -176,7 +192,7 @@ spec:
       default: "single"
     - name: AEH_IMAGE
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.5"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6"
     - name: AEH_MODEL_OVERRIDE
       type: string
       default: ""
@@ -633,49 +649,13 @@ spec:
         - "false"
 
     # ================================================================
-    # SKILL EVALUATION: full-catalog sweep via one evaluate-skill Matrix,
-    # on every push to main. Branches off clone-repository so it runs in
-    # parallel with the image build above -- see this file's header for
-    # the full flag-gating design rationale. discover-all-skills is
-    # identical to .tekton/skills-evaluation-pull-request.yaml's own copy.
+    # SKILL EVALUATION: evaluate-skill Matrix scoped to CHANGED skills
+    # only, on every push to main. Branches off clone-repository so it
+    # runs in parallel with the image build above -- see this file's
+    # header for the full flag-gating design rationale.
+    # discover-changed-skills below is identical to
+    # .tekton/skills-evaluation-pull-request.yaml's own copy.
     # ================================================================
-    # Consumes the pipeline's own trusted Source Artifact (produced once by
-    # clone-repository/git-clone-oci-ta) instead of a fresh `git clone` --
-    # this Task's pod has no GitLab credentials of its own, and a plain
-    # unauthenticated `git clone` over HTTPS fails closed with "could not
-    # read Username ... No such device or address" (confirmed live). Same
-    # pattern prefetch-dependencies-oci-ta uses to consume clone-repository's
-    # SOURCE_ARTIFACT: a `use-trusted-artifact` step unpacks it into
-    # /var/workdir (a Task-local emptyDir, shared across this Task's own
-    # steps only) before the real logic runs.
-    - name: discover-all-skills
-      runAfter:
-      - clone-repository
-      taskRef:
-        resolver: git
-        params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/discover-all-skills.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
-        - name: kind
-          value: task
-      params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-
     # Gate on the merged MR's "evaluate" label. See
     # .tekton/tasks/aeh-skill-eval.yaml and this file's header for the
     # full rationale. Fails closed: no merged MR at all (e.g. a direct
@@ -708,9 +688,23 @@ spec:
       - name: current-sha
         value: $(params.revision)
 
-    # Discover which skills changed since their registered SHA.
+    # Discover which skills changed since their registered SHA -- now the
+    # SOLE Matrix source for evaluate-skill below (replacing the former
+    # full-catalog discover-all-skills). Always runs the diff
+    # unconditionally (no should-evaluate short-circuit any more -- see
+    # discover-changed-skills.yaml's header): Tier A must still run for
+    # every changed skill regardless of the "evaluate" label opt-in.
+    # Still runAfter check-pr-label / still passes its should-evaluate
+    # result through -- not because this Task's own logic needs it any
+    # more, but purely as the git-resolver-pinned-to-main back-compat
+    # param (see discover-changed-skills.yaml's header): as long as
+    # `main` might still be resolving the OLD version of that Task (which
+    # required this param with no default), this pipeline must keep
+    # supplying a value or PipelineRun admission fails closed with
+    # "missing values for these params which have no default values".
     - name: discover-changed-skills
-      runAfter: [check-pr-label]
+      runAfter:
+      - check-pr-label
       taskRef:
         resolver: git
         params:
@@ -741,22 +735,22 @@ spec:
       - name: source
         workspace: orchestrator-workspace
 
-    # Fan out aeh-skill-eval.yaml, once per skill in the FULL catalog
-    # (Matrix over discover-all-skills' array Result) -- see
-    # aeh-skill-eval.yaml's own header for why this is a single Task, not
-    # a nested Pipeline, and for the should-evaluate/changed-skills flag
-    # design. should-evaluate is the same value for every leg;
-    # changed-skills is the full array (also identical for every leg --
-    # NOT a matrix dimension); each leg derives its own is-changed flag
-    # internally via a membership check against its own submission-dir.
+    # Fan out aeh-skill-eval.yaml, once per CHANGED skill (Matrix over
+    # discover-changed-skills' array Result) -- see aeh-skill-eval.yaml's
+    # own header for why this is a single Task, not a nested Pipeline,
+    # and for the should-evaluate/changed-skills flag design.
+    # should-evaluate is the same value for every leg (the ADDITIONAL
+    # Tier B opt-in gate, on top of a skill already being in this Matrix);
+    # changed-skills is now identical to the Matrix source itself (every
+    # leg's own is-changed flag therefore always resolves to "true" --
+    # harmless, just no longer a meaningful filter on its own).
     - name: evaluate-skill
       runAfter:
-      - discover-all-skills
       - discover-changed-skills
       matrix:
         params:
         - name: submission-dir
-          value: $(tasks.discover-all-skills.results.all-skills[*])
+          value: $(tasks.discover-changed-skills.results.changed-skills[*])
       taskRef:
         resolver: git
         params:
@@ -787,6 +781,8 @@ spec:
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
         value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: enable-persistence
+        value: "true"
       - name: harness-eval-version
         value: $(params.HARNESS_EVAL_VERSION)
       - name: llm-api-key
@@ -824,8 +820,9 @@ spec:
         workspace: shared-workspace
 
     # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
-    # security-scan/skillmd-scan only) over the FULL catalog, unconditional,
-    # every build.
+    # security-scan/skillmd-scan only) over the CHANGED-skills Matrix,
+    # unconditional, every build (trivially SUCCESS with zero legs when
+    # nothing changed).
     - name: gate-tier-a-results
       runAfter:
       - evaluate-skill
@@ -854,22 +851,23 @@ spec:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: all-skills
-        value: $(tasks.discover-all-skills.results.all-skills[*])
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
 
-    # Register results -- bump every discovered skill's SHA except ones
-    # that hit a runtime ERROR in their Tier B chain this run, single
-    # batched commit + push. This is the commit the `[skip-fanout]` guard
-    # at the top of this file exists for. Sourced from the FULL catalog
-    # (discover-all-skills) paired with the FULL evaluate-skill Matrix's
-    # TEST_OUTPUT_TIER_B (both same length/order, from the same Matrix)
-    # -- NOT discover-changed-skills' subset, since that would no longer
-    # be the same length as the now full-catalog-wide Matrix result.
-    # register_evaluation_results.py's runtime-error detection only
-    # matches a literal "ERROR" result, so the new per-leg "SKIPPED" (not
-    # applicable this run) sentinel is correctly never excluded from the
-    # bump -- see aeh-skill-eval.yaml's header.
+    # Register results -- bump every CHANGED skill's SHA except ones that
+    # hit a runtime ERROR in their Tier B chain this run, single batched
+    # commit + push. This is the commit the `[skip-fanout]` guard at the
+    # top of this file exists for. Sourced from discover-changed-skills'
+    # own changed-skills result, paired with the evaluate-skill Matrix's
+    # TEST_OUTPUT_TIER_B (both same length/order now, since the Matrix
+    # itself is built directly from this same changed-skills array --
+    # unlike before the discover-all-skills removal, when this had to be
+    # the full catalog to stay the same length as the then full-catalog
+    # Matrix). register_evaluation_results.py's runtime-error detection
+    # only matches a literal "ERROR" result, so the per-leg "SKIPPED"
+    # (not applicable this run) sentinel is correctly never excluded from
+    # the bump -- see aeh-skill-eval.yaml's header.
     - name: update-registered-shas
       runAfter: [evaluate-skill]
       taskRef:
@@ -899,7 +897,7 @@ spec:
       - name: should-evaluate
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
-        value: $(tasks.discover-all-skills.results.all-skills[*])
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
       workspaces:
@@ -908,7 +906,7 @@ spec:
 
     # Emit the aggregated Konflux TEST_OUTPUT. Never passes
     # --fail-on-non-success -- stays purely informational. Same
-    # full-catalog sourcing as update-registered-shas above;
+    # changed-skills sourcing as update-registered-shas above;
     # aggregate_fanout_result.py filters out the "SKIPPED" sentinel before
     # computing pass/fail counts, so this correctly reports only on
     # skills whose Tier B chain actually ran this run.
@@ -939,7 +937,7 @@ spec:
       - name: should-evaluate
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
-        value: $(tasks.discover-all-skills.results.all-skills[*])
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
       workspaces:

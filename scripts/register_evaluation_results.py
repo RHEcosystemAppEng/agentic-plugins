@@ -14,17 +14,23 @@ the entire `evaluate-skill` Matrix (`.tekton/tasks/aeh-skill-eval.yaml`)
 finishes (never per fanned-out leg), so this script always produces at
 most one batch of changes for a single downstream `git commit` + `git push`.
 
-`--changed-skills`/`--eval-outcomes` are now passed the FULL catalog
-(`discover-all-skills.results.all-skills[*]`) paired with every leg's
-`TEST_OUTPUT_TIER_B` -- not just the changed-since-last-registered-SHA
-subset as before the Tier A/Tier B merge -- since the Matrix now fans out
-over the full catalog rather than just changed skills (both arrays are
-still the same length/order, since both are now derived from that same
-full-catalog Matrix). This needs no code change here: a leg whose
-Tier B chain was flag-skipped this run (not applicable) emits a
-`SKIPPED` result, which `_had_runtime_error` below correctly does NOT
-treat as a runtime failure (see that function), so such a skill is still
-included in the SHA bump exactly as before.
+`--changed-skills`/`--eval-outcomes` are `discover-changed-skills.results.
+changed-skills[*]` paired with every leg's `TEST_OUTPUT_TIER_B` from that
+same changed-skills-scoped `evaluate-skill` Matrix (both arrays are the
+same length/order, since both are derived from that same Matrix). Note
+`update_skill_shas()` below is still called with `skills=None`, i.e. it
+still considers bumping EVERY discovered skill in the full catalog to
+`--current-sha` (not just the changed-skills subset that was actually
+evaluated this run) -- `--changed-skills`/`--eval-outcomes` are used ONLY
+to compute the `exclude` set of skills that hit a runtime error, never to
+narrow which skills get bumped. This is deliberate: it keeps the whole
+catalog uniformly stamped on every run where evaluation wasn't itself
+skipped (see loop-prevention property 2 below), even though only the
+changed subset was actually fanned out over this time. A leg whose Tier B
+chain was flag-skipped this run (not applicable) emits a `SKIPPED`
+result, which `_had_runtime_error` below correctly does NOT treat as a
+runtime failure (see that function), so such a skill is still included
+in the SHA bump exactly as before.
 
 RUNTIME ERROR vs EVALUATION OUTCOME (important distinction):
   - SUCCESS / WARNING / FAILURE all mean the skill's evaluation genuinely
