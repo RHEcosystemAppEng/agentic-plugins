@@ -1,0 +1,198 @@
+# Deploys mock MCP servers (generic-mock-mcp-server:
+# https://github.com/r2dedios/generic-mock-mcp-server) onto the workload
+# cluster BEFORE the evaluate-skill Matrix runs, so skills evaluated by
+# the Tier B (LLM) chain (.tekton/tasks/aeh-skill-eval.yaml's run-eval
+# step) can talk to a mocked lightspeed-mcp / openshift-mcp-server
+# instead of the real, credentialed services -- isolating skill
+# evaluation from live backends and removing the need for real
+# LIGHTSPEED_CLIENT_ID/SECRET, KUBECONFIG, etc. in CI.
+#
+# ALWAYS "runs" (never Tekton `when:`-skipped) -- mirrors this repo's
+# established flag-gating idiom (see aeh-skill-eval.yaml's header): the
+# single step below checks should-evaluate/changed-skills itself and
+# no-ops (empty results, exit 0) when the Tier B chain won't actually run
+# this build. This avoids the cascading-skip trap of gating a Task other
+# Tasks unconditionally depend on via Tekton `when:`.
+#
+# Idempotent + isolated per PipelineRun: every object is labeled with
+# `pipelinerun=$(params.pipeline-run-id)` (the caller passes
+# $(context.pipelineRun.name)), so concurrent PipelineRuns never collide
+# and cleanup-mock-mcp-servers.yaml can delete exactly this run's objects
+# via that label, nothing else.
+#
+# Requires the mock-mcp-server image to already be built and pushed --
+# see containers/mock-mcp-server/ for the Containerfile and build
+# instructions. That image bakes in every configs/<mcp-name>/ pair from
+# the upstream repo at /opt/mock-mcp/configs/<mcp-name>/{schema,fixtures}.json;
+# which one a given container instance serves is selected purely via
+# MOCK_SCHEMA_PATH/MOCK_FIXTURES_PATH env vars, no rebuild needed to add
+# more mocked servers -- just point a new Deployment at a different
+# baked-in config path.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: deploy-mock-mcp-servers
+spec:
+  description: >-
+    Deploys mock MCP servers (lightspeed-mcp, openshift-mcp-server) onto
+    the workload cluster when this run will actually evaluate at least
+    one changed, opted-in skill; a cheap no-op otherwise. Emits their
+    in-cluster Service URLs for aeh-skill-eval.yaml to wire into each
+    leg's mcps.json, and a label selector for
+    cleanup-mock-mcp-servers.yaml to tear them down afterwards.
+  params:
+    - name: should-evaluate
+      type: string
+      default: "false"
+      description: Same pipeline-wide flag aeh-skill-eval.yaml's Tier B chain is gated on (check-pr-label's "evaluate" MR label).
+    - name: changed-skills
+      type: array
+      default: []
+      description: discover-changed-skills' changed-skills array -- deployment is skipped when this is empty.
+    - name: workload-namespace
+      type: string
+      default: "agentic-plugins-evaluation"
+    - name: aeh-kubeconfig-secret
+      type: string
+      default: "integration-test-kubeconfig"
+      description: Same Secret aeh-skill-eval.yaml's run-eval step mounts for workload-cluster access.
+    - name: mock-mcp-image
+      type: string
+      default: "quay.io/nnaamneh/mock-mcp-server:v0.1.0"
+      description: Image built from containers/mock-mcp-server/Containerfile (generic-mock-mcp-server, configs baked in).
+    - name: pipeline-run-id
+      type: string
+      description: Unique id for this PipelineRun's mock objects (pass $(context.pipelineRun.name)); used for labeling and cleanup targeting.
+  results:
+    - name: mocks-deployed
+      description: "'true' if mocks were actually deployed this run, 'false' for the (common) no-op case."
+    - name: lightspeed-mcp-url
+      description: In-cluster URL of the mocked lightspeed-mcp server (streamable-http /mcp endpoint), empty when not deployed.
+    - name: openshift-mcp-url
+      description: In-cluster URL of the mocked openshift-mcp-server (streamable-http /mcp endpoint), empty when not deployed.
+    - name: mock-label-selector
+      description: Label selector identifying every object this leg deployed, for cleanup-mock-mcp-servers.yaml. Empty when not deployed.
+  volumes:
+    - name: aeh-kubeconfig
+      secret:
+        secretName: $(params.aeh-kubeconfig-secret)
+        optional: true
+  steps:
+    - name: deploy
+      image: registry.redhat.io/openshift4/ose-cli:latest
+      volumeMounts:
+        - name: aeh-kubeconfig
+          mountPath: /tmp/aeh-kubeconfig
+          readOnly: true
+      command: ["bash", "-c"]
+      # $0/$@ positional-array convention for the changed-skills array
+      # param -- see update-registered-shas.yaml for the same pattern.
+      args:
+        - |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          SHOULD_EVALUATE="$1"; shift
+          CHANGED_COUNT="$#"
+
+          # Default: no-op results (written first so every exit path below is safe).
+          printf '%s' "false" > "$(results.mocks-deployed.path)"
+          printf '%s' ""      > "$(results.lightspeed-mcp-url.path)"
+          printf '%s' ""      > "$(results.openshift-mcp-url.path)"
+          printf '%s' ""      > "$(results.mock-label-selector.path)"
+
+          if [ "$SHOULD_EVALUATE" != "true" ] || [ "$CHANGED_COUNT" -eq 0 ]; then
+            echo "Skipping mock MCP deployment: should-evaluate=$SHOULD_EVALUATE, changed-skills-count=$CHANGED_COUNT"
+            exit 0
+          fi
+
+          if [ -f /tmp/aeh-kubeconfig/kubeconfig ]; then
+            export KUBECONFIG=/tmp/aeh-kubeconfig/kubeconfig
+          fi
+          NS="$(params.workload-namespace)"
+          IMAGE="$(params.mock-mcp-image)"
+          RUN_ID="$(params.pipeline-run-id)"
+          LABEL_KEY="pipelinerun"
+          LABEL_VAL="${RUN_ID}"
+          SELECTOR="app.kubernetes.io/managed-by=skills-eval-mock-mcp,${LABEL_KEY}=${LABEL_VAL}"
+
+          echo "Deploying mock MCP servers into namespace ${NS} (image=${IMAGE}, selector=${SELECTOR})"
+
+          deploy_one() {
+            local name="$1" config_dir="$2"
+            oc apply -n "${NS}" -f - <<EOF
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: ${name}
+            namespace: ${NS}
+            labels:
+              app.kubernetes.io/managed-by: skills-eval-mock-mcp
+              ${LABEL_KEY}: "${LABEL_VAL}"
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: ${name}
+                ${LABEL_KEY}: "${LABEL_VAL}"
+            template:
+              metadata:
+                labels:
+                  app: ${name}
+                  app.kubernetes.io/managed-by: skills-eval-mock-mcp
+                  ${LABEL_KEY}: "${LABEL_VAL}"
+              spec:
+                containers:
+                  - name: mock-mcp
+                    image: ${IMAGE}
+                    env:
+                      - name: MOCK_SCHEMA_PATH
+                        value: /opt/mock-mcp/configs/${config_dir}/schema.json
+                      - name: MOCK_FIXTURES_PATH
+                        value: /opt/mock-mcp/configs/${config_dir}/fixtures.json
+                      - name: MOCK_STRATEGY
+                        value: fixtures
+                      - name: MOCK_TRANSPORT
+                        value: streamable-http
+                      - name: MOCK_PORT
+                        value: "8080"
+                    ports:
+                      - containerPort: 8080
+                    readinessProbe:
+                      tcpSocket:
+                        port: 8080
+                      initialDelaySeconds: 2
+                      periodSeconds: 3
+          ---
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: ${name}
+            namespace: ${NS}
+            labels:
+              app.kubernetes.io/managed-by: skills-eval-mock-mcp
+              ${LABEL_KEY}: "${LABEL_VAL}"
+          spec:
+            selector:
+              app: ${name}
+              ${LABEL_KEY}: "${LABEL_VAL}"
+            ports:
+              - port: 8080
+                targetPort: 8080
+          EOF
+            oc rollout status "deployment/${name}" -n "${NS}" --timeout=90s
+          }
+
+          deploy_one "mock-lightspeed-mcp" "lightspeed-mcp"
+          deploy_one "mock-openshift-mcp" "openshift-mcp-server"
+
+          printf '%s' "true" > "$(results.mocks-deployed.path)"
+          printf '%s' "http://mock-lightspeed-mcp.${NS}.svc.cluster.local:8080/mcp" > "$(results.lightspeed-mcp-url.path)"
+          printf '%s' "http://mock-openshift-mcp.${NS}.svc.cluster.local:8080/mcp" > "$(results.openshift-mcp-url.path)"
+          printf '%s' "${SELECTOR}" > "$(results.mock-label-selector.path)"
+
+          echo "Mock MCP servers ready:"
+          echo "  lightspeed-mcp -> $(cat "$(results.lightspeed-mcp-url.path)")"
+          echo "  openshift-mcp  -> $(cat "$(results.openshift-mcp-url.path)")"
+        - "bash"
+        - "$(params.should-evaluate)"
+        - "$(params.changed-skills[*])"
