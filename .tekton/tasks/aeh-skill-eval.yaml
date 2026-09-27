@@ -946,11 +946,16 @@ spec:
           echo "Skipping: not opted in for Tier B (LLM) evaluation this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
           exit 0
         fi
+        # NOTE: deliberately NOT gated on security-scan/skillmd-scan/
+        # quality-review's exit codes. Those are Tier A(-like) gates whose
+        # hard-fail verdict is applied independently by the pipeline-level
+        # `gate-tier-a-results` aggregator (see header, TWO SEPARATE
+        # TEST_OUTPUT RESULTS) -- a finding there should not prevent the
+        # real AEH evaluation from running and being scored/persisted.
+        # Only a genuine failure in clone-repo/validate (this leg has no
+        # usable submission at all) skips run-eval.
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
+           [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
         fi
@@ -1155,12 +1160,14 @@ spec:
         # intentionally flag-skipped (exit 0) rather than failed -- that's
         # fine, this step still proceeds using whatever Tier A artifacts
         # security-scan/skillmd-scan produced. Only a GENUINE failure
-        # (nonzero exit) in any of these skips this step.
+        # (nonzero exit) in clone-repo/validate/run-eval skips this step --
+        # a security-scan/skillmd-scan/quality-review failure does NOT,
+        # same rationale as run-eval above: this step still needs to
+        # score/persist whatever run-eval actually produced, and
+        # aggregate_scorecard.py reads security-scan/skillmd-scan's own
+        # findings from disk regardless of their exit code.
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
           exit 0
@@ -1292,11 +1299,14 @@ spec:
           echo "Skipping: persistence disabled this run (enable-persistence=$(params.enable-persistence), e.g. a PR build)"
           exit 0
         fi
+        # Same rationale as run-eval/analyze-and-scorecard above: a
+        # security-scan/skillmd-scan/quality-review failure does NOT skip
+        # store -- their findings are Tier A(-like) gates scored/hard-
+        # gated independently (see header, TWO SEPARATE TEST_OUTPUT
+        # RESULTS), not a reason to withhold persisting this leg's real
+        # eval/scorecard results.
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
-           [ "$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" != "0" ] || \
            [ "$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
           echo "Skipping: an earlier step failed"
@@ -1469,11 +1479,17 @@ spec:
         # aeh-eval-check and write-metrics-checkpoint are deliberately
         # excluded here: both are best-effort/advisory (see their own step
         # comments above) and always exit 0 by design.
+        # security-scan/skillmd-scan are ALSO deliberately excluded here
+        # (matching the header, TWO SEPARATE TEST_OUTPUT RESULTS): they're
+        # Tier A(-like) gates whose own hard-fail verdict is reported via
+        # TEST_OUTPUT_TIER_A/emit-tier-a, not here -- run-eval/analyze-and-
+        # scorecard/store no longer skip on their failure (see those
+        # steps' own comments above), so a security-scan/skillmd-scan
+        # failure must not masquerade as a Tier B runtime "ERROR" and hide
+        # the real eval/scorecard verdict those steps went on to produce.
         for pair in \
           "clone-repo:$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" \
           "validate:$(cat $(steps.step-validate.exitCode.path) 2>/dev/null || echo 0)" \
-          "security-scan:$(cat $(steps.step-security-scan.exitCode.path) 2>/dev/null || echo 0)" \
-          "skillmd-scan:$(cat $(steps.step-skillmd-scan.exitCode.path) 2>/dev/null || echo 0)" \
           "quality-review:$(cat $(steps.step-quality-review.exitCode.path) 2>/dev/null || echo 0)" \
           "run-eval:$(cat $(steps.step-run-eval.exitCode.path) 2>/dev/null || echo 0)" \
           "analyze-and-scorecard:$(cat $(steps.step-analyze-and-scorecard.exitCode.path) 2>/dev/null || echo 0)" \
