@@ -115,6 +115,18 @@ spec:
           LABEL_VAL="${RUN_ID}"
           SELECTOR="app.kubernetes.io/managed-by=skills-eval-mock-mcp,${LABEL_KEY}=${LABEL_VAL}"
 
+          # Write mock-label-selector NOW, before attempting any oc apply/rollout
+          # below -- deliberately decoupled from mocks-deployed/the URL results,
+          # which are only set on full success further down. `oc apply` creates
+          # objects immediately, but the subsequent `oc rollout status` can still
+          # fail/time out (bad image, crashing container, failing readiness probe)
+          # and -- under `set -e` -- abort this script before it reaches that
+          # final success block. Without this early write, such a partial
+          # failure leaves a real Deployment/Service in the cluster while this
+          # result stays at its empty default, making cleanup-mock-mcp-servers.yaml
+          # wrongly conclude "nothing to clean up" and leak the objects.
+          printf '%s' "${SELECTOR}" > "$(results.mock-label-selector.path)"
+
           echo "Deploying mock MCP servers into namespace ${NS} (image=${IMAGE}, selector=${SELECTOR})"
 
           deploy_one() {
@@ -188,7 +200,8 @@ spec:
           printf '%s' "true" > "$(results.mocks-deployed.path)"
           printf '%s' "http://mock-lightspeed-mcp.${NS}.svc.cluster.local:8080/mcp" > "$(results.lightspeed-mcp-url.path)"
           printf '%s' "http://mock-openshift-mcp.${NS}.svc.cluster.local:8080/mcp" > "$(results.openshift-mcp-url.path)"
-          printf '%s' "${SELECTOR}" > "$(results.mock-label-selector.path)"
+          # mock-label-selector was already written above, before the deploy
+          # attempts -- not repeated here.
 
           echo "Mock MCP servers ready:"
           echo "  lightspeed-mcp -> $(cat "$(results.lightspeed-mcp-url.path)")"
