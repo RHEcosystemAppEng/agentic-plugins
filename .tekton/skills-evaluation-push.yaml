@@ -231,7 +231,7 @@ spec:
       description: Optional OTLP gRPC endpoint for tracing (Tier B chain only); inert when empty
     - name: MOCK_MCP_IMAGE
       type: string
-      default: "quay.io/redhat-user-workloads/ai5-marketplace-tenant/mock-mcp-server:latest"
+      default: "quay.io/nnaamneh/mock-mcp-server:v0.1.0"
       description: >-
         Image built from containers/mock-mcp-server/Containerfile
         (generic-mock-mcp-server). Deployed by deploy-mock-mcp-servers
