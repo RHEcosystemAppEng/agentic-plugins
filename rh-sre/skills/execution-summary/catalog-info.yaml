@@ -11,7 +11,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/40a0219b3c52b780ae8f590142adac822eac0a60/rh-sre/skills/execution-summary/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/33f406e88f1874683e31195de709b8d282cf2ed2/rh-sre/skills/execution-summary/SKILL.md
   tags:
     - ai-skill
     - sre
