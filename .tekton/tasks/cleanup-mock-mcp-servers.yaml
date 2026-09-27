@@ -39,7 +39,7 @@ spec:
         optional: true
   steps:
     - name: cleanup
-      image: registry.redhat.io/openshift4/ose-cli:latest
+      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.18
       volumeMounts:
         - name: aeh-kubeconfig
           mountPath: /tmp/aeh-kubeconfig
