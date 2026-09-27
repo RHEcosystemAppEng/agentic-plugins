@@ -210,7 +210,7 @@ spec:
       default: "eval-treatment.yaml"
     - name: AEH_KUBECONFIG_SECRET
       type: string
-      default: "integration-test-kubeconfig"
+      default: "agentic-plugins-konflux-sa-kubeconfig"
     - name: WORKLOAD_NAMESPACE
       type: string
       default: "agentic-plugins-evaluation"
