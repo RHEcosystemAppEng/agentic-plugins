@@ -27,7 +27,7 @@ spec:
       default: "agentic-plugins-evaluation"
     - name: aeh-kubeconfig-secret
       type: string
-      default: "integration-test-kubeconfig"
+      default: "agentic-plugins-konflux-sa-kubeconfig"
     - name: mock-label-selector
       type: string
       default: ""

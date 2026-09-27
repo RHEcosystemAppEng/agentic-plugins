@@ -54,7 +54,7 @@ spec:
       default: "agentic-plugins-evaluation"
     - name: aeh-kubeconfig-secret
       type: string
-      default: "integration-test-kubeconfig"
+      default: "agentic-plugins-konflux-sa-kubeconfig"
       description: Same Secret aeh-skill-eval.yaml's run-eval step mounts for workload-cluster access.
     - name: mock-mcp-image
       type: string
