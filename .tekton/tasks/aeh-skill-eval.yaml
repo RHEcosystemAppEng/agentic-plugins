@@ -431,21 +431,38 @@ spec:
     # ================================================================
     # Mock-MCP swap: when use-mock-mcp=true (only ever set once
     # deploy-mock-mcp-servers.yaml has actually deployed mocks this run --
-    # see that Task's header), overwrite known MCP server entries in this
-    # leg's pack-level mcps.json (e.g. rh-sre/mcps.json, the file
-    # runner.plugin_dirs below copies wholesale into
-    # environment/skills/mcps.json via agentic_eval_flow's
-    # enrich_harbor_tasks -> _enrich_one_task) with HTTP entries pointing
-    # at the mock's in-cluster Service instead of the real,
-    # credentialed server (podman-run lightspeed-mcp,
-    # openshift-administration, etc.). Pure file-level rewrite of THIS
-    # leg's own ephemeral checkout, done BEFORE run-eval invokes
-    # run_aeh.py -- no agentic_eval_flow code change or image rebuild
-    # needed. Same flag-skip + cascading-skip guards as every other Tier B
-    # step (see validate's comment above for the full rationale).
-    # Extend MOCK_MAP below as more configs/<name>/ pairs become available
-    # in the mock server image -- unmapped/unmocked server names in
-    # mcps.json are left completely untouched.
+    # see that Task's header), overwrite known MCP server entries with
+    # HTTP entries pointing at the mock's in-cluster Service instead of
+    # the real, credentialed server (podman-run lightspeed-mcp,
+    # openshift-administration, etc.).
+    #
+    # mcps.json (e.g. rh-sre/mcps.json) is each pack's REAL, committed
+    # source of truth for MCP config -- consumed by Lola at real-install
+    # time (see rh-sre/README.md's Installation section; .claude-plugin/
+    # plugin.json is explicitly optional there, only for Claude Code
+    # marketplace publishing). It is NOT the eval-time contract though:
+    # Harbor's Claude Code runner only ever reaches a plugin's MCP
+    # servers via --plugin-dir staging (agent_eval's claude_code.py
+    # stage_plugin_dir()), which copies .claude-plugin/, manifest-
+    # declared (or conventional skills/) skill roots, and commands/
+    # agents/hooks/scripts -- never a bare mcps.json at the pack root.
+    #
+    # So below: if the pack already commits .claude-plugin/plugin.json
+    # (real Claude Code marketplace publishing), swap directly into it.
+    # Otherwise (rh-sre today), SYNTHESIZE a throwaway .claude-plugin/
+    # plugin.json in THIS leg's own ephemeral checkout only -- copying
+    # mcpServers from the pack's real mcps.json -- purely so Harbor's
+    # --plugin-dir staging has something to see. Never written back to
+    # the repo; the committed pack source (mcps.json) is untouched.
+    #
+    # Pure file-level rewrite/synthesis of THIS leg's own ephemeral
+    # checkout, done BEFORE run-eval invokes run_aeh.py -- no
+    # agentic_eval_flow code change or image rebuild needed. Same
+    # flag-skip + cascading-skip guards as every other Tier B step (see
+    # validate's comment above for the full rationale). Extend MOCK_MAP
+    # below as more configs/<name>/ pairs become available in the mock
+    # server image -- unmapped/unmocked server names are left completely
+    # untouched.
     # ================================================================
     - name: swap-mock-mcp
       image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
@@ -470,7 +487,7 @@ spec:
           echo "Skipping: clone-repo failed earlier"
           exit 0
         fi
-        echo "=== PREPARE: Swap mock MCP servers into pack mcps.json ==="
+        echo "=== PREPARE: Swap mock MCP servers into pack MCP config ==="
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
         LEG_DIR="$LEG_DIR" SUBMISSION_PATH="$SUBMISSION_PATH" python3 <<'PYEOF'
         import json
@@ -505,12 +522,37 @@ spec:
         # plugin_dirs entries are relative to the submission dir (e.g.
         # "../../../rh-sre" -> the pack root containing mcps.json).
         pack_root = (submission_path / plugin_dirs[0]).resolve()
+        manifest_dir = pack_root / ".claude-plugin"
+        manifest_path = manifest_dir / "plugin.json"
         mcps_path = pack_root / "mcps.json"
-        if not mcps_path.is_file():
-            print(f"No mcps.json at {mcps_path} -- nothing to swap")
+
+        if manifest_path.is_file():
+            # Pack already publishes a real Claude Code plugin manifest --
+            # swap directly into it.
+            data = json.loads(manifest_path.read_text())
+            original_text = manifest_path.read_text()
+            backup_note = manifest_path
+        elif mcps_path.is_file():
+            # No committed .claude-plugin/plugin.json (rh-sre today) --
+            # mcps.json is this pack's real, committed MCP source of
+            # truth (consumed by Lola at real-install time), but Harbor's
+            # --plugin-dir staging never reads a bare mcps.json. Synthesize
+            # a throwaway manifest in THIS leg's ephemeral checkout only,
+            # carrying mcps.json's mcpServers over verbatim, so staging has
+            # something to see. Never written back to the repo.
+            mcps_data = json.loads(mcps_path.read_text())
+            data = {
+                "name": pack_root.name,
+                "description": f"Eval-synthesized manifest for {pack_root.name} (see mcps.json)",
+                "version": "0.0.0-eval",
+                "mcpServers": mcps_data.get("mcpServers") or {},
+            }
+            original_text = json.dumps(data, indent=2)
+            backup_note = mcps_path
+        else:
+            print(f"No .claude-plugin/plugin.json or mcps.json under {pack_root} -- nothing to swap")
             raise SystemExit(0)
 
-        data = json.loads(mcps_path.read_text())
         servers = data.get("mcpServers") or {}
 
         swapped = []
@@ -520,14 +562,15 @@ spec:
                 swapped.append(name)
 
         if not swapped:
-            print(f"No matching server names in {mcps_path} for {list(mock_map)} -- nothing to swap")
+            print(f"No matching server names in {backup_note} for {list(mock_map)} -- nothing to swap")
             raise SystemExit(0)
 
-        # Keep the original around for debugging -- this whole checkout is
-        # a throwaway leg workspace, never committed back.
-        (pack_root / "mcps.real.json").write_text(mcps_path.read_text())
-        mcps_path.write_text(json.dumps(data, indent=2))
-        print(f"Swapped {swapped} in {mcps_path} -> mock MCP server(s)")
+        manifest_dir.mkdir(parents=True, exist_ok=True)
+        # Keep the pre-swap version around for debugging -- this whole
+        # checkout is a throwaway leg workspace, never committed back.
+        (manifest_dir / "plugin.real.json").write_text(original_text)
+        manifest_path.write_text(json.dumps(data, indent=2))
+        print(f"Swapped {swapped} (source: {backup_note}) -> {manifest_path} mock MCP server(s)")
         PYEOF
         echo "=== Mock MCP swap complete ==="
 
