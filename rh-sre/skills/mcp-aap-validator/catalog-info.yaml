@@ -11,7 +11,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/0230ce420463b2c8c1bb46d4de8fac04680305d5/rh-sre/skills/mcp-aap-validator/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/88ca375c1df3546ca2f08cf0561cfbd10e7d213f/rh-sre/skills/mcp-aap-validator/SKILL.md
   tags:
     - ai-skill
     - sre
