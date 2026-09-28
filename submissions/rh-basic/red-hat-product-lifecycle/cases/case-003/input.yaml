@@ -1,5 +1,0 @@
-prompt: |
-  One of our RHEL 9 servers has openssl-1.1.1k-7.el9 installed, and our
-  scanner flags it as "outdated" compared to the latest upstream OpenSSL
-  release. Are we still receiving security fixes, and how should I think
-  about this version number?

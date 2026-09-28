@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Describes connectivity validation"
-  - "Mentions Lightspeed or MCP"
-
-difficulty: easy
-category: setup-test

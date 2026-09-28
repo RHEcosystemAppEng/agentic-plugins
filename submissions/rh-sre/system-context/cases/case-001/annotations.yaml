@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Describes context gathering approach"
-  - "Mentions system or deployment details"
-
-difficulty: easy
-category: setup-test

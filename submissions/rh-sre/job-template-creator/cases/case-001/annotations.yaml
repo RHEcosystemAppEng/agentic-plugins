@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Outlines job template creation steps"
-  - "Mentions AAP or Ansible Automation Platform"
-
-difficulty: easy
-category: setup-test

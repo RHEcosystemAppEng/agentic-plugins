@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Describes multi-step remediation workflow"
-  - "Mentions impact analysis, playbook generation, or execution"
-
-difficulty: easy
-category: setup-test

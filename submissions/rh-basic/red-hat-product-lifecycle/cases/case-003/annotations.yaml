@@ -1,8 +1,0 @@
-expected_behavior:
-  - "Explains Red Hat's backporting model instead of comparing directly to the upstream version number"
-  - "Explains how to read the RHEL package version format (name-version-release.elX)"
-  - "Clarifies that the same base version with a higher release number indicates a backported fix"
-  - "Advises checking the product's current lifecycle phase to confirm whether Critical/Important CVE fixes are still being delivered"
-
-difficulty: medium
-category: setup-test

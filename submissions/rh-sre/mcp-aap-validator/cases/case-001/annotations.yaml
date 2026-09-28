@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Describes connectivity check approach"
-  - "Mentions AAP or MCP"
-
-difficulty: easy
-category: setup-test
