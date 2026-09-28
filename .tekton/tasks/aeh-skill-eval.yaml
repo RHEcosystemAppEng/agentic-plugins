@@ -253,7 +253,7 @@ spec:
       default: "single"
     - name: aeh-image
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7"
     - name: aeh-model-override
       type: string
       default: ""
@@ -369,7 +369,7 @@ spec:
     # (mirrors the former aeh-skill-eval-tier-b.yaml's clone-repo).
     # ================================================================
     - name: clone-repo
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       volumeMounts:
         - name: workdir
@@ -403,7 +403,7 @@ spec:
     # writes a flag file, so it's independent and always attempted.
     # ================================================================
     - name: compute-flags
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       command: ["bash", "-c"]
       args:
@@ -463,7 +463,7 @@ spec:
     # completely untouched.
     # ================================================================
     - name: swap-mock-mcp
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       env:
         - name: MOCK_LIGHTSPEED_MCP_URL
@@ -557,7 +557,7 @@ spec:
     # genuine runtime failure, not an intentional flag-based skip.
     # ================================================================
     - name: validate
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -634,7 +634,7 @@ spec:
     # on clone-repo -- runs regardless of should-evaluate/is-changed.
     # ================================================================
     - name: security-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -694,7 +694,7 @@ spec:
     # clone-repo.
     # ================================================================
     - name: skillmd-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -746,7 +746,7 @@ spec:
     # hard gate, applied by gate-tier-a-results, not this step.
     # ================================================================
     - name: emit-tier-a
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
@@ -808,7 +808,7 @@ spec:
     # rationale; identical pattern in every step below).
     # ================================================================
     - name: quality-review
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -866,7 +866,7 @@ spec:
     # excluded from emit-tier-b's failure enumeration.
     # ================================================================
     - name: aeh-eval-check
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -905,7 +905,7 @@ spec:
     # best-effort; excluded from emit-tier-b's failure enumeration.
     # ================================================================
     - name: write-metrics-checkpoint
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -941,7 +941,7 @@ spec:
     # aeh-skill-eval-tier-b.yaml, plus the added flag-skip check.
     # ================================================================
     - name: run-eval
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       volumeMounts:
         - name: aeh-kubeconfig
           mountPath: /tmp/aeh-kubeconfig
@@ -1146,7 +1146,7 @@ spec:
     # whether or not validate/run-eval ran this leg.
     # ================================================================
     - name: analyze-and-scorecard
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       env:
         - name: COMPASS_API_TOKEN
           valueFrom:
@@ -1271,7 +1271,7 @@ spec:
     # run) by persisting the gate/scorecard rows standalone.
     # ================================================================
     - name: store
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       env:
         - name: DATABASE_URL
           valueFrom:
@@ -1443,7 +1443,7 @@ spec:
     # SUCCESS/WARNING/FAILURE verdict. Always exits 0 itself.
     # ================================================================
     - name: emit-tier-b
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.6
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.7
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
