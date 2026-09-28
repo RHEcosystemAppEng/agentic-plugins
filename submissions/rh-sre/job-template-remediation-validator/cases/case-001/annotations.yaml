@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Lists validation checks"
-  - "Mentions requirement verification"
-
-difficulty: easy
-category: setup-test

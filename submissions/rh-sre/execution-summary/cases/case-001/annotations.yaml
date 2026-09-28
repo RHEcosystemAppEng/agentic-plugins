@@ -1,6 +1,0 @@
-expected_behavior:
-  - "Lists key report components"
-  - "Mentions agents, skills, or tools used"
-
-difficulty: easy
-category: setup-test
