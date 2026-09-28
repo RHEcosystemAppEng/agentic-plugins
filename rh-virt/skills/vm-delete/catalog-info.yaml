@@ -12,7 +12,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/88ca375c1df3546ca2f08cf0561cfbd10e7d213f/rh-virt/skills/vm-delete/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/253dced2b6f5c35a77e6ca578a9f57225369c973/rh-virt/skills/vm-delete/SKILL.md
   tags:
     - ai-skill
     - virtualization
