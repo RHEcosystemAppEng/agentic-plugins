@@ -1,33 +1,27 @@
 # Deploys mock MCP servers (generic-mock-mcp-server:
 # https://github.com/r2dedios/generic-mock-mcp-server) onto the workload
-# cluster BEFORE the evaluate-skill Matrix runs, so skills evaluated by
-# the Tier B (LLM) chain (.tekton/tasks/aeh-skill-eval.yaml's run-eval
-# step) can talk to a mocked lightspeed-mcp / openshift-mcp-server
-# instead of the real, credentialed services -- isolating skill
-# evaluation from live backends and removing the need for real
-# LIGHTSPEED_CLIENT_ID/SECRET, KUBECONFIG, etc. in CI.
+# cluster before the evaluate-skill Matrix runs, so the Tier B (LLM) chain's
+# run-eval step can talk to a mocked lightspeed-mcp / openshift-mcp-server
+# instead of the real, credentialed services -- isolating skill evaluation
+# from live backends.
 #
-# ALWAYS "runs" (never Tekton `when:`-skipped) -- mirrors this repo's
-# established flag-gating idiom (see aeh-skill-eval.yaml's header): the
-# single step below checks should-evaluate/changed-skills itself and
-# no-ops (empty results, exit 0) when the Tier B chain won't actually run
-# this build. This avoids the cascading-skip trap of gating a Task other
-# Tasks unconditionally depend on via Tekton `when:`.
+# Never Tekton `when:`-skipped: the step itself checks
+# should-evaluate/changed-skills and no-ops (empty results, exit 0) when
+# the Tier B chain won't run this build, so downstream tasks that
+# unconditionally depend on this one are never cascade-skipped.
 #
-# Idempotent + isolated per PipelineRun: every object is labeled with
-# `pipelinerun=$(params.pipeline-run-id)` (the caller passes
-# $(context.pipelineRun.name)), so concurrent PipelineRuns never collide
-# and cleanup-mock-mcp-servers.yaml can delete exactly this run's objects
-# via that label, nothing else.
+# Every object is labeled with `pipelinerun=$(params.pipeline-run-id)`, so
+# concurrent PipelineRuns never collide and cleanup-mock-mcp-servers.yaml
+# can delete exactly this run's objects via that label.
 #
-# Requires the mock-mcp-server image to already be built and pushed --
-# see containers/mock-mcp-server/ for the Containerfile and build
-# instructions. That image bakes in every configs/<mcp-name>/ pair from
-# the upstream repo at /opt/mock-mcp/configs/<mcp-name>/{schema,fixtures}.json;
-# which one a given container instance serves is selected purely via
-# MOCK_SCHEMA_PATH/MOCK_FIXTURES_PATH env vars, no rebuild needed to add
-# more mocked servers -- just point a new Deployment at a different
-# baked-in config path.
+# Requires the mock-mcp-server image to already be built and pushed -- see
+# containers/mock-mcp-server/ for the Containerfile. That image bakes in
+# every configs/<mcp-name>/ pair from the upstream repo; which one a given
+# container instance serves is selected via MOCK_SCHEMA_PATH/
+# MOCK_FIXTURES_PATH env vars. Only two servers (lightspeed-mcp,
+# openshift-mcp-server) are wired up today, by name, in the script below --
+# adding a third requires editing this Task, swap-mock-mcp in
+# aeh-skill-eval.yaml, and cleanup-mock-mcp-servers.yaml together.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
@@ -115,16 +109,11 @@ spec:
           LABEL_VAL="${RUN_ID}"
           SELECTOR="app.kubernetes.io/managed-by=skills-eval-mock-mcp,${LABEL_KEY}=${LABEL_VAL}"
 
-          # Write mock-label-selector NOW, before attempting any oc apply/rollout
-          # below -- deliberately decoupled from mocks-deployed/the URL results,
-          # which are only set on full success further down. `oc apply` creates
-          # objects immediately, but the subsequent `oc rollout status` can still
-          # fail/time out (bad image, crashing container, failing readiness probe)
-          # and -- under `set -e` -- abort this script before it reaches that
-          # final success block. Without this early write, such a partial
-          # failure leaves a real Deployment/Service in the cluster while this
-          # result stays at its empty default, making cleanup-mock-mcp-servers.yaml
-          # wrongly conclude "nothing to clean up" and leak the objects.
+          # Write mock-label-selector before attempting any oc apply/rollout:
+          # `oc apply` creates objects immediately, but `oc rollout status`
+          # can still fail/time out and abort this script under `set -e`.
+          # Writing the selector early ensures cleanup-mock-mcp-servers.yaml
+          # can still find and delete a partially-created deployment.
           printf '%s' "${SELECTOR}" > "$(results.mock-label-selector.path)"
 
           echo "Deploying mock MCP servers into namespace ${NS} (image=${IMAGE}, selector=${SELECTOR})"

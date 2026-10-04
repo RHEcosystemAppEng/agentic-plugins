@@ -1,18 +1,7 @@
-# Tier B (LLM) opt-in gate (push pipeline only): gates whether the
-# Tier B chain in the merged `evaluate-skill` Matrix task
-# (.tekton/tasks/aeh-skill-eval.yaml) may run at all this push, based on
-# whether the merge request that produced this push's commit is labeled
-# "evaluate". Fails closed: no merged MR at all (e.g. a direct push) also
-# skips it. See .tekton/skills-evaluation-push.yaml's header for the full
-# flag-gating design rationale.
-#
-# EXTERNALIZED for consistency with the rest of this pipeline's tasks --
-# unlike discover-all-skills.yaml/gate-tier-a-results.yaml, this Task
-# isn't duplicated anywhere today (it only exists in the push pipeline),
-# so externalizing it doesn't eliminate duplication, just keeps all the
-# skill-eval helper tasks organized the same way. Same
-# git-resolver-pinned-to-main trade-off as discover-all-skills.yaml
-# applies -- see that file's header.
+# Opt-in gate for the Tier B (LLM) chain in evaluate-skill
+# (.tekton/tasks/aeh-skill-eval.yaml): "true" only when the merged merge
+# request for the given commit carries the "evaluate" label. Fails closed --
+# no merged MR at all (e.g. a direct push) also returns "false".
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
