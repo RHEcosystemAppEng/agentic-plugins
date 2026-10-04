@@ -1,0 +1,92 @@
+# Aggregates an evaluate-skill Matrix's per-skill results
+# (.tekton/tasks/aeh-skill-eval.yaml) into one standardized Konflux
+# TEST_OUTPUT, via scripts/aggregate_fanout_result.py. Set
+# fail-on-non-success to "true" to use this as a hard gate (fails the
+# pipeline when the aggregated result isn't SUCCESS); leave it "false" (the
+# default) to stay purely informational. Used twice per push build -- once
+# per tier -- and once (gating only) on PR builds.
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: aggregate-fanout-result
+spec:
+  description: >-
+    Aggregates an array of per-skill evaluation outcomes into one
+    standardized Konflux TEST_OUTPUT result, optionally hard-failing the
+    pipeline if the aggregated result isn't SUCCESS.
+  params:
+    - name: SOURCE_ARTIFACT
+      type: string
+      description: >-
+        Trusted Source Artifact (clone-repository's SOURCE_ARTIFACT result)
+        containing scripts/aggregate_fanout_result.py at the revision being
+        built.
+    - name: should-evaluate
+      type: string
+      default: "true"
+      description: >-
+        Only affects the note text in the trivial "nothing to evaluate"
+        case; passed straight through to aggregate_fanout_result.py.
+    - name: changed-skills
+      type: array
+      default: []
+      description: Skill identifiers, same order as eval-outcomes.
+    - name: eval-outcomes
+      type: array
+      default: []
+      description: Per-skill TEST_OUTPUT JSON strings, same order/length as changed-skills.
+    - name: fail-on-non-success
+      type: string
+      default: "false"
+      description: When "true", this Task exits non-zero if the aggregated result isn't SUCCESS.
+  results:
+    - name: TEST_OUTPUT
+      description: Standardized Konflux test output, aggregated across every skill's result.
+  volumes:
+    - name: workdir
+      emptyDir: {}
+  steps:
+    - name: use-trusted-artifact
+      image: quay.io/konflux-ci/build-trusted-artifacts:latest@sha256:a61ef5dfee9a8720f7bc2d1d52001057ca6a22d2ddbae0db175b11d9ab95105a
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      args:
+        - use
+        - $(params.SOURCE_ARTIFACT)=/var/workdir/source
+    - name: aggregate
+      image: registry.access.redhat.com/ubi9/python-311:latest
+      volumeMounts:
+        - name: workdir
+          mountPath: /var/workdir
+      command: ["bash", "-c"]
+      # $0/$@ positional-array convention for the changed-skills/eval-outcomes
+      # array params -- see update-registered-shas.yaml for the same pattern.
+      args:
+        - |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          FAIL_ON_NON_SUCCESS="$1"; shift
+          SHOULD_EVALUATE="$1"; shift
+          cd /var/workdir/source
+          FLAGS=()
+          if [ "$FAIL_ON_NON_SUCCESS" = "true" ]; then
+            FLAGS+=(--fail-on-non-success)
+          fi
+          set +e
+          python3 scripts/aggregate_fanout_result.py "$@" \
+            --should-evaluate "$SHOULD_EVALUATE" \
+            "${FLAGS[@]}" \
+            --output "$(results.TEST_OUTPUT.path)"
+          GATE_EXIT=$?
+          set -e
+          cat "$(results.TEST_OUTPUT.path)"
+          echo
+          exit "$GATE_EXIT"
+        - "bash"
+        - "$(params.fail-on-non-success)"
+        - "$(params.should-evaluate)"
+        - "--changed-skills"
+        - "$(params.changed-skills[*])"
+        - "--eval-outcomes"
+        - "$(params.eval-outcomes[*])"

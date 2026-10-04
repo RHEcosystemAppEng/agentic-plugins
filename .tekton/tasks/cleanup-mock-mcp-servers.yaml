@@ -1,17 +1,10 @@
 # Tears down whatever deploy-mock-mcp-servers.yaml deployed for this
-# PipelineRun. MUST run from the pipeline's `finally:` block (not a
-# regular `tasks:` entry) so it always executes -- regardless of whether
-# evaluate-skill's Matrix legs succeeded, failed, or were never reached
-# because an earlier Task failed -- exactly like a `defer`/try-finally.
-# Tekton `finally` Tasks may still reference regular Tasks' `results`
-# (only `$(tasks.<name>.results.x)`, not another `finally` Task), which is
-# how this reads deploy-mock-mcp-servers' mock-label-selector result.
-#
-# Always exits 0 (best-effort): a cleanup failure must never fail an
-# otherwise-successful pipeline run, and a leaked mock Deployment/Service
-# is cheap (bounded, next run's deploy step overwrites/re-labels its own
-# objects independently since every object is scoped to its own
-# pipelinerun label value).
+# PipelineRun. Intended to run from the pipeline's `finally:` block so it
+# always executes, regardless of whether later tasks succeeded, failed, or
+# never ran. Always exits 0 (best-effort): a cleanup failure must never
+# fail an otherwise-successful pipeline run; a leaked Deployment/Service is
+# bounded and gets overwritten/re-labeled by that pipelinerun's own next
+# deploy, never another run's.
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
