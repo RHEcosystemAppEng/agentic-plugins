@@ -201,14 +201,6 @@ spec:
       type: string
       default: ""
       description: Optional OTLP gRPC endpoint for tracing (Tier B chain only); inert when empty
-    - name: MOCK_MCP_IMAGE
-      type: string
-      default: "quay.io/nnaamneh/mock-mcp-server:v0.1.2"
-      description: >-
-        Image built from containers/mock-mcp-server/Containerfile
-        (generic-mock-mcp-server). Deployed by deploy-mock-mcp-servers
-        ahead of the Tier B chain, torn down by cleanup-mock-mcp-servers in
-        the finally: block below.
 
     results:
     - description: ""
@@ -699,58 +691,15 @@ spec:
       - name: source
         workspace: orchestrator-workspace
 
-    # Deploys mock lightspeed-mcp/openshift-mcp-server instances onto the
-    # workload cluster before evaluate-skill's Matrix runs, so Tier B's
-    # run-eval step can talk to them instead of the real, credentialed MCP
-    # servers. Never Tekton `when:`-skipped (to avoid cascade-skipping
-    # evaluate-skill's unconditional Tier A work below): the Task itself
-    # no-ops unless should-evaluate is "true" AND at least one skill
-    # changed this push.
-    - name: deploy-mock-mcp-servers
-      runAfter:
-      - check-pr-label
-      - discover-changed-skills
-      taskRef:
-        resolver: git
-        params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/deploy-mock-mcp-servers.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
-        - name: kind
-          value: task
-      params:
-      - name: should-evaluate
-        value: $(tasks.check-pr-label.results.should-evaluate)
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: workload-namespace
-        value: $(params.WORKLOAD_NAMESPACE)
-      - name: aeh-kubeconfig-secret
-        value: $(params.AEH_KUBECONFIG_SECRET)
-      - name: mock-mcp-image
-        value: $(params.MOCK_MCP_IMAGE)
-      - name: pipeline-run-id
-        value: $(context.pipelineRun.name)
-
     # Fans out aeh-skill-eval.yaml, once per changed skill (see that
     # file's header for the should-evaluate/changed-skills flag design).
+    # Per-case mock MCP servers (stdio, baked into the trial image) are
+    # fully self-contained inside aeh-skill-eval.yaml's swap-mock-mcp step
+    # + abevalflow.harbor_extensions.aeh_task_enrichment -- no separate
+    # deploy/cleanup Task or cluster Deployment/Service needed any more.
     - name: evaluate-skill
       runAfter:
       - discover-changed-skills
-      - deploy-mock-mcp-servers
       matrix:
         params:
         - name: submission-dir
@@ -819,12 +768,6 @@ spec:
         value: $(params.ENABLE_AEH_EVAL_CHECK)
       - name: otel-exporter-endpoint
         value: $(params.OTEL_EXPORTER_ENDPOINT)
-      - name: use-mock-mcp
-        value: $(tasks.deploy-mock-mcp-servers.results.mocks-deployed)
-      - name: mock-lightspeed-mcp-url
-        value: $(tasks.deploy-mock-mcp-servers.results.lightspeed-mcp-url)
-      - name: mock-openshift-mcp-url
-        value: $(tasks.deploy-mock-mcp-servers.results.openshift-mcp-url)
       workspaces:
       - name: source
         workspace: shared-workspace
@@ -944,41 +887,6 @@ spec:
         value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
-
-    # `finally:` (not a regular `tasks:` entry) so this always runs,
-    # regardless of whether any task above succeeded, failed, or never
-    # ran -- the only way to guarantee deploy-mock-mcp-servers' objects
-    # never leak.
-    finally:
-    - name: cleanup-mock-mcp-servers
-      taskRef:
-        resolver: git
-        params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/cleanup-mock-mcp-servers.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
-        - name: kind
-          value: task
-      params:
-      - name: workload-namespace
-        value: $(params.WORKLOAD_NAMESPACE)
-      - name: aeh-kubeconfig-secret
-        value: $(params.AEH_KUBECONFIG_SECRET)
-      - name: mock-label-selector
-        value: $(tasks.deploy-mock-mcp-servers.results.mock-label-selector)
 
     workspaces:
     - name: git-auth
