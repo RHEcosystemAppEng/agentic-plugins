@@ -153,7 +153,7 @@ spec:
       default: "single"
     - name: aeh-image
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0"
     - name: aeh-model-override
       type: string
       default: ""
@@ -191,27 +191,18 @@ spec:
       description: >-
         Optional OTLP gRPC endpoint for the OTEL collector (e.g.
         otel-collector:4317). Tracing is inert unless this is set.
-    - name: use-mock-mcp
+    - name: mock-mcp-binary
       type: string
-      default: "false"
+      default: /opt/mock-mcp/src/server.py
       description: >-
-        When "true" (only set by the caller once deploy-mock-mcp-servers.yaml
-        has actually deployed mocks this run), the swap-mock-mcp step below
-        overwrites known MCP server entries in this leg's pack-level
-        mcps.json (e.g. rh-sre/mcps.json) with mock-lightspeed-mcp-url /
-        mock-openshift-mcp-url before run-eval invokes run_aeh.py -- so the
-        Claude Code agent inside the Harbor trial pod talks to the mock
-        instead of spawning the real, credentialed MCP server. A pure
-        file-level swap in this leg's own checkout; no agentic_eval_flow
-        code change or image rebuild required.
-    - name: mock-lightspeed-mcp-url
-      type: string
-      default: ""
-      description: In-cluster URL (streamable-http /mcp endpoint) of the mocked lightspeed-mcp server, from deploy-mock-mcp-servers.yaml. Ignored unless use-mock-mcp is "true".
-    - name: mock-openshift-mcp-url
-      type: string
-      default: ""
-      description: In-cluster URL (streamable-http /mcp endpoint) of the mocked openshift-mcp-server, from deploy-mock-mcp-servers.yaml. Ignored unless use-mock-mcp is "true".
+        Path to the generic-mock-mcp-server entrypoint baked into this
+        Task's image by agentic_eval_flow/templates/Dockerfile.base. The
+        swap-mock-mcp step below rewrites any mcps.json server entry this
+        skill mocks (auto-detected from cases/*/mock-mcps/<server>/
+        fixture.json -- no separate deploy task or URL plumbing needed) to
+        launch this binary over stdio with --schema/--fixtures pointing at
+        workspace-relative paths aeh_task_enrichment.py populates per case.
+        See that module's docstring for the full per-case mechanism.
   workspaces:
     - name: source
       description: >-
@@ -259,7 +250,7 @@ spec:
     # re-fetching content that's already sitting in an OCI artifact. Also
     # creates `.baked-vars/` up front so every later step can rely on it.
     - name: clone-repo
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       volumeMounts:
         - name: workdir
@@ -287,7 +278,7 @@ spec:
     # update-registered-shas.yaml for the same pattern). Not gated on
     # clone-repo's success -- this only writes a flag file.
     - name: compute-flags
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       command: ["bash", "-c"]
       args:
@@ -312,26 +303,35 @@ spec:
         - "$(params.submission-dir)"
         - "$(params.changed-skills[*])"
 
-    # When use-mock-mcp=true (only set once deploy-mock-mcp-servers.yaml
-    # has deployed mocks this run), overwrites known MCP server entries in
-    # this leg's pack-level mcps.json (e.g. rh-sre/mcps.json) with HTTP
-    # entries pointing at the mock's in-cluster Service instead of the
-    # real, credentialed server. mcps.json is each pack's real, committed
-    # MCP config, already in the shape Harbor's --mcp-config option
-    # expects, so this step only needs to edit it in place -- a pure
-    # file-level rewrite of this leg's own ephemeral checkout, done before
-    # run-eval invokes run_aeh.py. Same flag-skip + cascading-skip guards
-    # as every other Tier B step. Extend MOCK_MAP below as more mock
-    # server configs become available; unmapped server names in mcps.json
-    # are left untouched.
+    # Auto-detects which mcps.json server entries this skill mocks (any
+    # server name with at least one cases/*/mock-mcps/<server>/fixture.json
+    # anywhere in this submission -- no separate deploy task, URL, or
+    # per-skill opt-in flag needed any more) and rewrites exactly those
+    # entries in this leg's pack-level mcps.json (e.g. rh-sre/mcps.json) to
+    # a stdio command launching the mock-mcp-binary baked into this image
+    # (see agentic_eval_flow/templates/Dockerfile.base). mcps.json is each
+    # pack's real, committed MCP config, already in the shape Harbor's
+    # --mcp-config option expects, so this step only needs to edit it in
+    # place -- a pure file-level rewrite of this leg's own ephemeral
+    # checkout, done before run-eval invokes run_aeh.py.
+    #
+    # The --schema/--fixtures paths below are workspace-relative
+    # (/workspace/...) and therefore IDENTICAL across every case this job
+    # runs -- the same rewritten mcps.json is loaded once for the whole
+    # job (Harbor's --mcp-config, forwarded by containers/agent-eval-
+    # harness/patch_mcp_config.py, has no per-task override). Per-case
+    # fixture variation instead comes from
+    # abevalflow.harbor_extensions.aeh_task_enrichment, which copies each
+    # case's own fixture.json (plus the plugin's shared schema.json) to
+    # those exact paths inside that case's own trial-pod workspace -- see
+    # that module's docstring for the full mechanism. Unmocked server
+    # names in mcps.json are left untouched (real server, unaffected).
     - name: swap-mock-mcp
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       env:
-        - name: MOCK_LIGHTSPEED_MCP_URL
-          value: "$(params.mock-lightspeed-mcp-url)"
-        - name: MOCK_OPENSHIFT_MCP_URL
-          value: "$(params.mock-openshift-mcp-url)"
+        - name: MOCK_MCP_BINARY
+          value: "$(params.mock-mcp-binary)"
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
@@ -339,8 +339,8 @@ spec:
         LEG_DIR="$(workspaces.source.path)/legs/${LEG_SLUG}"
         VARS_DIR="${LEG_DIR}/.baked-vars"
         IS_CHANGED=$(cat "${VARS_DIR}/is-changed" 2>/dev/null || echo "false")
-        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ] || [ "$(params.use-mock-mcp)" != "true" ]; then
-          echo "Skipping: mock MCP swap not applicable this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED, use-mock-mcp=$(params.use-mock-mcp))"
+        if [ "$(params.should-evaluate)" != "true" ] || [ "$IS_CHANGED" != "true" ]; then
+          echo "Skipping: mock MCP swap not applicable this run (should-evaluate=$(params.should-evaluate), is-changed=$IS_CHANGED)"
           exit 0
         fi
         if [ "$(cat $(steps.step-clone-repo.exitCode.path) 2>/dev/null || echo 0)" != "0" ]; then
@@ -349,24 +349,15 @@ spec:
         fi
         echo "=== PREPARE: Swap mock MCP servers into pack mcps.json ==="
         SUBMISSION_PATH="${LEG_DIR}/submissions/$(params.submission-dir)"
-        LEG_DIR="$LEG_DIR" SUBMISSION_PATH="$SUBMISSION_PATH" python3 <<'PYEOF'
+        SUBMISSION_PATH="$SUBMISSION_PATH" python3 <<'PYEOF'
         import json
         import os
         from pathlib import Path
 
         import yaml
 
-        leg_dir = Path(os.environ["LEG_DIR"])
         submission_path = Path(os.environ["SUBMISSION_PATH"])
-
-        mock_map = {
-            "lightspeed-mcp": os.environ.get("MOCK_LIGHTSPEED_MCP_URL", ""),
-            "openshift-administration": os.environ.get("MOCK_OPENSHIFT_MCP_URL", ""),
-        }
-        mock_map = {k: v for k, v in mock_map.items() if v}
-        if not mock_map:
-            print("No mock MCP URLs provided -- nothing to swap")
-            raise SystemExit(0)
+        mock_binary = os.environ["MOCK_MCP_BINARY"]
 
         eval_yaml = submission_path / "eval.yaml"
         if not eval_yaml.is_file():
@@ -377,6 +368,26 @@ spec:
         plugin_dirs = ((cfg.get("runner") or {}).get("plugin_dirs")) or []
         if not plugin_dirs:
             print("eval.yaml has no runner.plugin_dirs -- nothing to swap")
+            raise SystemExit(0)
+
+        # Union of cases/*/mock-mcps/<server>/ names across every case this
+        # skill submits -- mirrors
+        # abevalflow.harbor_extensions.aeh_task_enrichment._mock_mcp_server_names,
+        # which must agree with this step on which server names get mocked.
+        dataset_rel = ((cfg.get("dataset") or {}).get("path") or "cases").strip() or "cases"
+        cases_root = submission_path / dataset_rel
+        mock_server_names: set[str] = set()
+        if cases_root.is_dir():
+            for case_dir in cases_root.iterdir():
+                mock_mcps_dir = case_dir / "mock-mcps"
+                if not mock_mcps_dir.is_dir():
+                    continue
+                for server_dir in mock_mcps_dir.iterdir():
+                    if server_dir.is_dir() and (server_dir / "fixture.json").is_file():
+                        mock_server_names.add(server_dir.name)
+
+        if not mock_server_names:
+            print(f"No {cases_root}/*/mock-mcps/*/fixture.json found -- nothing to swap")
             raise SystemExit(0)
 
         # plugin_dirs entries are relative to the submission dir (e.g.
@@ -391,20 +402,30 @@ spec:
         servers = data.get("mcpServers") or {}
 
         swapped = []
-        for name, url in mock_map.items():
-            if name in servers:
-                servers[name] = {"type": "http", "url": url}
-                swapped.append(name)
+        for name in sorted(mock_server_names):
+            if name not in servers:
+                continue
+            servers[name] = {
+                "command": "python3",
+                "args": [
+                    mock_binary,
+                    "--schema", f"/workspace/mcp-servers/{name}/schema.json",
+                    "--fixtures", f"/workspace/mock-mcps/{name}/fixture.json",
+                    "--strategy", "fixtures",
+                    "--transport", "stdio",
+                ],
+            }
+            swapped.append(name)
 
         if not swapped:
-            print(f"No matching server names in {mcps_path} for {list(mock_map)} -- nothing to swap")
+            print(f"No matching server names in {mcps_path} for {sorted(mock_server_names)} -- nothing to swap")
             raise SystemExit(0)
 
         # Keep the original around for debugging -- this whole checkout is
         # a throwaway leg workspace, never committed back.
         (pack_root / "mcps.real.json").write_text(mcps_path.read_text())
         mcps_path.write_text(json.dumps(data, indent=2))
-        print(f"Swapped {swapped} in {mcps_path} -> mock MCP server(s)")
+        print(f"Swapped {swapped} in {mcps_path} -> stdio mock MCP server(s)")
         PYEOF
         echo "=== Mock MCP swap complete ==="
 
@@ -413,7 +434,7 @@ spec:
     # itself (in addition to the cascading prior-step-failure check) and
     # exits 0 immediately when not opted in this run.
     - name: validate
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -484,7 +505,7 @@ spec:
     # mechanically derived from submission-dir), LLM always off, always
     # --fail-on-severity high. Only gated on clone-repo's success.
     - name: security-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -535,7 +556,7 @@ spec:
     # clone-repo's success. skillmd-quality-scan.json is leg-root (not
     # REPORT_KEY-scoped); the security findings file is.
     - name: skillmd-scan
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -584,7 +605,7 @@ spec:
     # skillmd-scan. Always exits 0 itself -- the pipeline-level aggregator
     # task applies the actual hard gate.
     - name: emit-tier-a
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
@@ -641,7 +662,7 @@ spec:
 
     # Tier B chain, step 2: LLM-based quality review.
     - name: quality-review
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       env:
         - name: LLM_API_KEY
           value: "$(params.llm-api-key)"
@@ -696,7 +717,7 @@ spec:
     # (enable-aeh-eval-check); always best-effort, excluded from
     # emit-tier-b's failure enumeration.
     - name: aeh-eval-check
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -732,7 +753,7 @@ spec:
     # Tier B chain, observability step. Purely best-effort; excluded from
     # emit-tier-b's failure enumeration.
     - name: write-metrics-checkpoint
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       onError: continue
       script: |
         #!/usr/bin/env bash
@@ -765,7 +786,7 @@ spec:
 
     # Tier B chain, core evaluation step: runs the AEH evaluation itself.
     - name: run-eval
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       volumeMounts:
         - name: aeh-kubeconfig
           mountPath: /tmp/aeh-kubeconfig
@@ -962,7 +983,7 @@ spec:
     # REPORT_KEY fallback as security-scan/skillmd-scan, so this finds
     # whatever those two wrote whether or not validate/run-eval ran.
     - name: analyze-and-scorecard
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       env:
         - name: COMPASS_API_TOKEN
           valueFrom:
@@ -1071,7 +1092,7 @@ spec:
     # case where this leg has a scorecard.json but no report.json by
     # persisting the gate/scorecard rows standalone.
     - name: store
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       env:
         - name: DATABASE_URL
           valueFrom:
@@ -1233,7 +1254,7 @@ spec:
     # report/scorecard-derived SUCCESS/WARNING/FAILURE verdict. Always
     # exits 0 itself.
     - name: emit-tier-b
-      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.1.8
+      image: quay.io/ecosystem-appeng/agent-eval-harness:v1.2.0
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
