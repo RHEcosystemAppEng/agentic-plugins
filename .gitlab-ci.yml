@@ -8,7 +8,7 @@ stages:
 # See AIDocs/plans/compass-lifecycle-ceiling-validation.md (marketplace-dev repo) #2.c.
 validate-compass-lifecycle:
   stage: test
-  image: python:3.11-slim
+  image: python:3.14-slim
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
