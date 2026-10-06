@@ -570,29 +570,25 @@ spec:
       runAfter:
       - clone-repository
       taskRef:
-        resolver: git
+        resolver: bundles
         params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/discover-changed-skills.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
+        - name: name
+          value: discover-changed-skills
+        - name: bundle
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/discover-changed-skills:0.1.0@sha256:808fe417936820aedfab210a3bc3e0a0e01aaf45696b6a4d99aa7457fe92dcf0
         - name: kind
           value: task
       params:
       - name: current-sha
         value: $(params.revision)
+      - name: git-clone-url
+        value: https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins.git
+      - name: detect-script-path
+        value: scripts/detect_changed_skills.py
+      - name: git-token-secret-name
+        value: agentic-plugins-gitlab-sa
+      - name: git-token-secret-key
+        value: password
       workspaces:
       - name: source
         workspace: orchestrator-workspace
@@ -608,24 +604,12 @@ spec:
         - name: submission-dir
           value: $(tasks.discover-changed-skills.results.changed-skills[*])
       taskRef:
-        resolver: git
+        resolver: bundles
         params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/aeh-skill-eval.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
+        - name: name
+          value: aeh-skill-eval
+        - name: bundle
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.1.0@sha256:0415374785a418acca32bb45471a80709086f585d040186f2b0be87b5ff5d89c
         - name: kind
           value: task
       params:
@@ -650,29 +634,19 @@ spec:
       runAfter:
       - evaluate-skill
       taskRef:
-        resolver: git
+        resolver: bundles
         params:
-        - name: org
-          value: ai5-marketplace
-        - name: repo
-          value: agentic-plugins
-        - name: serverURL
-          value: https://gitlab.cee.redhat.com
-        - name: scmType
-          value: gitlab
-        - name: revision
-          value: main
-        - name: pathInRepo
-          value: .tekton/tasks/aggregate-fanout-result.yaml
-        - name: token
-          value: agentic-plugins-gitlab-sa
-        - name: tokenKey
-          value: password
+        - name: name
+          value: aggregate-fanout-result
+        - name: bundle
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:0.1.0@sha256:bc68d175c2a61dc5c90f5cd578bae824932376adace7349c782fab1dad883649
         - name: kind
           value: task
       params:
       - name: SOURCE_ARTIFACT
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: aggregate-script-path
+        value: scripts/aggregate_fanout_result.py
       - name: changed-skills
         value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
