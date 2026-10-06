@@ -21,7 +21,7 @@ validate-compass-lifecycle:
 # Publishes docs/ (e.g. the evaluation pipeline diagram) as a GitLab Pages site; unrelated to the Konflux/Tekton pipelines.
 pages:
   stage: deploy
-  image: alpine:3.20
+  image: alpine:3.24
   script:
     - mkdir -p public
     - cp -r docs/. public/
