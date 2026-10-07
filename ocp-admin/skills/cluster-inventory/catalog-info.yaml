@@ -12,7 +12,7 @@ metadata:
     distribution: external
   annotations:
     backstage.io/source-location: >-
-      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/eb4747b4b2670b2e5f94e88a20d48a33d35b0abd/ocp-admin/skills/cluster-inventory/SKILL.md
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/defb77fdee658a609ce0fb9817b5481ee1c62adf/ocp-admin/skills/cluster-inventory/SKILL.md
 
   tags:
     - ai-skill
