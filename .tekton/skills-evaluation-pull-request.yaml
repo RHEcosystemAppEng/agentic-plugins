@@ -609,7 +609,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.2.0@sha256:67dd9be7e223322b1101810fdcbc4020f469ffaf95ec4323507f3de76718d90b
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.3.0@sha256:f71a6ec774e9c3f1c0d9c0ad0590a66fea533018bda682565e00282a066d47f8
         - name: kind
           value: task
       params:
