@@ -164,7 +164,7 @@ spec:
       default: "single"
     - name: AEH_IMAGE
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.2.6"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v1.2.7"
     - name: AEH_MODEL_OVERRIDE
       type: string
       default: ""
@@ -704,7 +704,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.3.0@sha256:d66927ad7c75855a9047fa220cd40d8376fd4982c4c7b206f25f099a47cc07a2
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.3.0@sha256:399c732427df6762858f7493ed5dfbd129f640d0818ad246bdd4cf6ab06a4e37
         - name: kind
           value: task
       params:
