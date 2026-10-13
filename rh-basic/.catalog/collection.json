@@ -40,7 +40,7 @@
       {
         "description": "Red Hat Security MCP Server Configuration",
         "name": "red-hat-security-mcp-setup",
-        "summary_markdown": "Add the Red Hat Security MCP server to the current project's `.mcp.json` using HTTP transport and browser SSO authentication.\n**Use when:**\n- Set up the Red Hat Security MCP server in this project\n- Configure the Red Hat CVE and advisory MCP endpoint\n- Add red-hat-security to my project's MCP servers\n**What it does:**\n- Locates or creates `.mcp.json` in the project root\n- Merges the `red-hat-security` HTTP transport entry without removing existing servers\n- Explains the Red Hat Customer Portal SSO browser login flow\n- Advises the user to restart Claude Code for the new server to take effect\n"
+        "summary_markdown": "Add the Red Hat Security MCP server using stdio `npx mcp-remote` and browser SSO authentication.\n**Use when:**\n- Set up the Red Hat Security MCP server in this project\n- Configure the Red Hat CVE and advisory MCP endpoint\n- Add red-hat-security to my project's MCP servers\n**What it does:**\n- Locates or creates the tool's MCP config (`.mcp.json`, `.cursor/mcp.json`, or Codex `config.toml`)\n- Merges the `red-hat-security` stdio `npx mcp-remote` entry without removing existing servers\n- Explains the Red Hat Customer Portal SSO browser login flow\n- Advises the user to restart the agent for the new server to take effect\n"
       }
     ],
     "skills_decision_guide": [
