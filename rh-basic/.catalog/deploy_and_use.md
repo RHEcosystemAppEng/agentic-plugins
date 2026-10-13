@@ -6,7 +6,8 @@
 ### Prerequisites
 
 - Claude Code CLI or IDE extension (if using Claude Code)
-- Red Hat service account ([console.redhat.com](https://console.redhat.com/iam/service-accounts))
+- Node.js with `npx` on PATH (Security MCP uses `npx mcp-remote`)
+- A Red Hat account ([console.redhat.com](https://console.redhat.com)) for browser SSO
 
 Skills fall back to WebFetch on public Red Hat documentation if the MCP server is not configured.
 
@@ -38,8 +39,8 @@ lola install -f rh-basic -a cursor
 
 ### MCP configuration
 
-Server definitions live in **`mcps.json`** at the pack root and use HTTP transport:
+Server definitions live in **`mcps.json`** at the pack root and use stdio `npx mcp-remote`:
 
-- `red-hat-security` -> `https://security-mcp.api.redhat.com/mcp`
+- `red-hat-security` -> `npx -y mcp-remote https://security-mcp.api.redhat.com/mcp`
 
-After installation, run `/red-hat-security-mcp-setup` to add the server to your project's `.mcp.json` and complete browser SSO authentication.
+Tools that load plugin `mcp.json` (including Codex) mount this on install. If your tool does not, run `/red-hat-security-mcp-setup` to merge the same stdio entry into project or user config, then complete browser SSO on the first tool call.
