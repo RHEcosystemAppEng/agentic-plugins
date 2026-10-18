@@ -3,7 +3,7 @@
 # (.tekton/tasks/discover-changed-skills.yaml), on every PR build, so a
 # failure is caught before merge. should-evaluate is statically "false"
 # for every leg, so the Tier B (LLM) chain never runs on PR builds --
-# only the Tier A checks (clone-repo/security-scan/skillmd-scan)
+# only the Tier A checks (materialize-source/security-scan/skillmd-scan)
 # execute. enable-persistence is left at its Task default ("false") so
 # this pipeline never writes to production Compass/Postgres/MinIO. A
 # genuine Tier A-check failure hard-fails this pipeline (the
@@ -158,7 +158,7 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for the Tier A checks (clone-repo/security-scan/skillmd-scan over the full catalog) -- hard gate
+    - description: Standardized Konflux test output for the Tier A checks (materialize-source/security-scan/skillmd-scan over the full catalog) -- hard gate
       name: TEST_OUTPUT_TIER_A
       value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
     tasks:
@@ -609,7 +609,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.4.0@sha256:5ddb6d823bf86bd4fe9f4d2b8d03b6fa52d0f0d00289e1d1471c177c3683162c
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.5.0@sha256:d1b117ff07c85d601b44e2a59552f55d1b6d19d9cd95f06e38186c8beba38058
         - name: kind
           value: task
       params:
@@ -627,7 +627,7 @@ spec:
       - name: source
         workspace: shared-workspace
 
-    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
+    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (materialize-source/
     # security-scan/skillmd-scan only), unconditional, every PR build
     # (trivially SUCCESS with zero legs when nothing changed).
     - name: gate-tier-a-results
