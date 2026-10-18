@@ -7,7 +7,7 @@
 # (.tekton/tasks/aeh-skill-eval.yaml) via discover-changed-skills, over
 # only the skills that changed since their last registered SHA, on every
 # push to main. Every leg always runs its Tier A, non-LLM checks
-# (clone-repo/security-scan/skillmd-scan); the LLM-cost Tier B steps
+# (materialize-source/security-scan/skillmd-scan); the LLM-cost Tier B steps
 # (validate/quality-review/run-eval) only run when this push is also
 # opted in via check-pr-label's "evaluate" MR label -- see
 # aeh-skill-eval.yaml's own header for the full flag-gating design.
@@ -164,7 +164,7 @@ spec:
       default: "single"
     - name: AEH_IMAGE
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v2.1"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v2.2"
     - name: AEH_MODEL_OVERRIDE
       type: string
       default: ""
@@ -193,10 +193,6 @@ spec:
       type: string
       default: "7.9.0"
       description: Pinned harness-eval version for the skillmd-scan step
-    - name: ENABLE_AEH_EVAL_CHECK
-      type: string
-      default: "false"
-      description: Advisory AEH harness-inventory scan (Tier B chain only); off by default (matches upstream)
     - name: OTEL_EXPORTER_ENDPOINT
       type: string
       default: ""
@@ -215,7 +211,7 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for the Tier A checks (clone-repo/security-scan/skillmd-scan over the full catalog) -- hard gate
+    - description: Standardized Konflux test output for the Tier A checks (materialize-source/security-scan/skillmd-scan over the full catalog) -- hard gate
       name: TEST_OUTPUT_TIER_A
       value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
     - description: Standardized Konflux test output for the Tier B (LLM) chain (changed + opted-in skills only); informational only
@@ -704,7 +700,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.4.0@sha256:5ddb6d823bf86bd4fe9f4d2b8d03b6fa52d0f0d00289e1d1471c177c3683162c
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.5.0@sha256:d1b117ff07c85d601b44e2a59552f55d1b6d19d9cd95f06e38186c8beba38058
         - name: kind
           value: task
       params:
@@ -746,15 +742,13 @@ spec:
         value: $(params.WORKLOAD_NAMESPACE)
       - name: workload-credentials-secret
         value: $(params.WORKLOAD_CREDENTIALS_SECRET)
-      - name: enable-aeh-eval-check
-        value: $(params.ENABLE_AEH_EVAL_CHECK)
       - name: otel-exporter-endpoint
         value: $(params.OTEL_EXPORTER_ENDPOINT)
       workspaces:
       - name: source
         workspace: shared-workspace
 
-    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (clone-repo/
+    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (materialize-source/
     # security-scan/skillmd-scan only), unconditional, every build
     # (trivially SUCCESS with zero legs when nothing changed).
     - name: gate-tier-a-results
