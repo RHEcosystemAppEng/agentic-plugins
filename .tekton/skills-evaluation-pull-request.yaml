@@ -6,8 +6,9 @@
 # only the Tier A checks (materialize-source/security-scan/skillmd-scan)
 # execute. enable-persistence is left at its Task default ("false") so
 # this pipeline never writes to production Compass/Postgres/MinIO. A
-# genuine Tier A-check failure hard-fails this pipeline (the
-# aggregate-fanout-result task below runs with fail-on-non-success).
+# genuine Tier A-check failure hard-fails this pipeline through
+# gate-tier-a-results after all Matrix legs finish. Pipeline results
+# expose evaluate-skill's per-leg Tier A outputs directly.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -158,9 +159,11 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for the Tier A checks (materialize-source/security-scan/skillmd-scan over the full catalog) -- hard gate
+    - description: Per-skill Tier A outputs from evaluate-skill; gate-tier-a-results enforces SUCCESS for every changed skill
       name: TEST_OUTPUT_TIER_A
-      value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
+      type: array
+      value:
+      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
     tasks:
     - name: init
       params:
@@ -609,7 +612,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.6.3@sha256:72f2435026a3c692dbb9dfe724c6520ee064fd721e4d16f34e6956ab1de55a89
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.7.0@sha256:1cfbd5ba59ba9cd8857e730943a0578bc8bcc4938cbde301abf5d77ca0eaccda
         - name: kind
           value: task
       params:
@@ -627,32 +630,50 @@ spec:
       - name: source
         workspace: shared-workspace
 
-    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (materialize-source/
-    # security-scan/skillmd-scan only), unconditional, every PR build
-    # (trivially SUCCESS with zero legs when nothing changed).
+    # Check the per-skill results after all Matrix legs finish. This gate
+    # emits no results; evaluate-skill is the sole source of evaluation output.
     - name: gate-tier-a-results
       runAfter:
       - evaluate-skill
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:0.1.0@sha256:bc68d175c2a61dc5c90f5cd578bae824932376adace7349c782fab1dad883649
-        - name: kind
-          value: task
       params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: aggregate-script-path
-        value: scripts/aggregate_fanout_result.py
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: expected-count
+        value: $(tasks.evaluate-skill.matrix.length)
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
-      - name: fail-on-non-success
-        value: "true"
+      taskSpec:
+        params:
+        - name: expected-count
+          type: string
+        - name: eval-outcomes
+          type: array
+        steps:
+        - name: gate
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: [python3, -c]
+          args:
+          - |
+            import json
+            import sys
+
+            expected = int(sys.argv[1])
+            outcomes = sys.argv[2:]
+            if len(outcomes) != expected:
+                sys.exit(f"Tier A: expected {expected} skill results, received {len(outcomes)}")
+            failures = []
+            for index, raw in enumerate(outcomes):
+                try:
+                    outcome = json.loads(raw)
+                except ValueError:
+                    failures.append(f"Result {index + 1}: invalid JSON")
+                    continue
+                if not isinstance(outcome, dict) or outcome.get("result") != "SUCCESS":
+                    failures.append(f"Result {index + 1}: {outcome}")
+            for failure in failures:
+                print(failure, file=sys.stderr)
+            print(f"Tier A: {len(outcomes)} skill(s), {len(failures)} non-success result(s)")
+            sys.exit(1 if failures else 0)
+          - $(params.expected-count)
+          - $(params.eval-outcomes[*])
 
     workspaces:
     - name: git-auth
@@ -664,7 +685,7 @@ spec:
         evaluate-skill matrix legs' shared PVC. Also used by
         .tekton/skills-evaluation-push.yaml.
     - name: orchestrator-workspace
-      description: Bookkeeping clone (discover-changed-skills only, on PR builds -- no update-registered-shas/emit-eval-result here). Kept separate from the matrix legs' workspace to avoid any collision with their internal LEG_DIR usage.
+      description: Bookkeeping clone (discover-changed-skills only, on PR builds -- no update-registered-shas here). Kept separate from the matrix legs' workspace to avoid any collision with their internal LEG_DIR usage.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
