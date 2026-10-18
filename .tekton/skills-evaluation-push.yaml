@@ -616,10 +616,10 @@ spec:
         values:
         - "false"
 
-    # SKILL EVALUATION: fans out evaluate-skill over the skills that
-    # changed since their registered SHA, on every push to main. Branches
-    # off clone-repository so it runs in parallel with the image build
-    # above -- see this file's header for the full flag-gating design.
+    # SKILL EVALUATION: label checking and changed-skill discovery branch
+    # off clone-repository and run alongside the image build. The evaluation
+    # fan-out waits for build-image-index so its report artifacts can attach
+    # to the completed image digest -- see the header for flag-gating.
     #
     # Gate on the merged MR's "evaluate" label. Fails closed: no merged MR
     # at all (e.g. a direct push) also skips the Tier B (LLM) chain for
@@ -681,8 +681,9 @@ spec:
       - name: source
         workspace: orchestrator-workspace
 
-    # Fans out aeh-skill-eval.yaml, once per changed skill (see that
-    # file's header for the should-evaluate/changed-skills flag design).
+    # Fans out aeh-skill-eval.yaml, once per changed skill, after the image
+    # build so each leg can attach its reports to the built image digest.
+    # See the task header for the should-evaluate/changed-skills design.
     # Per-case mock MCP servers (stdio, baked into the trial image) are
     # fully self-contained inside aeh-skill-eval.yaml's swap-mock-mcp step
     # + abevalflow.harbor_extensions.aeh_task_enrichment -- no separate
@@ -690,6 +691,7 @@ spec:
     - name: evaluate-skill
       runAfter:
       - discover-changed-skills
+      - build-image-index
       matrix:
         params:
         - name: submission-dir
@@ -700,7 +702,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.5.0@sha256:d1b117ff07c85d601b44e2a59552f55d1b6d19d9cd95f06e38186c8beba38058
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.6.0@sha256:d88a668bd12780581e5df2a8f55caa4b5374106a0b2eab52c3b949c679ea2760
         - name: kind
           value: task
       params:
@@ -708,6 +710,10 @@ spec:
         value: $(params.revision)
       - name: source-artifact
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
+      - name: image-url
+        value: $(tasks.build-image-index.results.IMAGE_URL)
+      - name: image-digest
+        value: $(tasks.build-image-index.results.IMAGE_DIGEST)
       - name: should-evaluate
         value: $(tasks.check-pr-label.results.should-evaluate)
       - name: changed-skills
