@@ -15,12 +15,12 @@
 #     push (enable-persistence="true" below, independent of
 #     should-evaluate), persisting Tier A security/quality gate results
 #     continuously, not just for skills that also got a full LLM eval.
-#   - gate-tier-a-results aggregates every leg's TEST_OUTPUT_TIER_A and
+#   - gate-tier-a-results checks every leg's TEST_OUTPUT_TIER_A and
 #     hard-fails this pipeline if any changed skill's result isn't
 #     SUCCESS (trivially SUCCESS when nothing changed).
-#   - emit-eval-result aggregates every leg's TEST_OUTPUT_TIER_B
-#     informationally (never fails this pipeline); update-registered-shas
-#     then bumps each successfully-evaluated skill's registered SHA.
+#   - Pipeline results expose evaluate-skill's per-leg Tier A/B outputs
+#     directly. Tier B is informational; update-registered-shas consumes
+#     those same outputs to bump registered SHAs except on runtime ERROR.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -164,7 +164,7 @@ spec:
       default: "single"
     - name: AEH_IMAGE
       type: string
-      default: "quay.io/ecosystem-appeng/agent-eval-harness:v2.2"
+      default: "quay.io/ecosystem-appeng/agent-eval-harness:v3.0-test-20261019-021235-trial@sha256:4f2abcd472a19d76a052bdb48ed38a0f4abd175127a1b44af1bc30e6c1fa19da"
     - name: AEH_MODEL_OVERRIDE
       type: string
       default: ""
@@ -186,9 +186,6 @@ spec:
     - name: WORKLOAD_NAMESPACE
       type: string
       default: "agentic-plugins-evaluation"
-    - name: WORKLOAD_CREDENTIALS_SECRET
-      type: string
-      default: "workload-cluster-credentials"
     - name: HARNESS_EVAL_VERSION
       type: string
       default: "7.9.0"
@@ -211,12 +208,16 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Standardized Konflux test output for the Tier A checks (materialize-source/security-scan/skillmd-scan over the full catalog) -- hard gate
+    - description: Per-skill Tier A outputs from evaluate-skill; gate-tier-a-results enforces SUCCESS for every changed skill
       name: TEST_OUTPUT_TIER_A
-      value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
-    - description: Standardized Konflux test output for the Tier B (LLM) chain (changed + opted-in skills only); informational only
+      type: array
+      value:
+      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
+    - description: Per-skill Tier B outputs from evaluate-skill; informational, including SKIPPED legs
       name: TEST_OUTPUT_TIER_B
-      value: $(tasks.emit-eval-result.results.TEST_OUTPUT)
+      type: array
+      value:
+      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
     tasks:
     - name: init
       params:
@@ -702,7 +703,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.6.3@sha256:72f2435026a3c692dbb9dfe724c6520ee064fd721e4d16f34e6956ab1de55a89
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.7.0@sha256:1cfbd5ba59ba9cd8857e730943a0578bc8bcc4938cbde301abf5d77ca0eaccda
         - name: kind
           value: task
       params:
@@ -746,40 +747,56 @@ spec:
         value: $(params.AEH_KUBECONFIG_SECRET)
       - name: workload-namespace
         value: $(params.WORKLOAD_NAMESPACE)
-      - name: workload-credentials-secret
-        value: $(params.WORKLOAD_CREDENTIALS_SECRET)
       - name: otel-exporter-endpoint
         value: $(params.OTEL_EXPORTER_ENDPOINT)
       workspaces:
       - name: source
         workspace: shared-workspace
 
-    # Hard gate: aggregates every leg's TEST_OUTPUT_TIER_A (materialize-source/
-    # security-scan/skillmd-scan only), unconditional, every build
-    # (trivially SUCCESS with zero legs when nothing changed).
+    # Check the per-skill results after all Matrix legs finish. This gate
+    # emits no results; evaluate-skill is the sole source of evaluation output.
     - name: gate-tier-a-results
       runAfter:
       - evaluate-skill
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:0.1.0@sha256:bc68d175c2a61dc5c90f5cd578bae824932376adace7349c782fab1dad883649
-        - name: kind
-          value: task
       params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: aggregate-script-path
-        value: scripts/aggregate_fanout_result.py
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: expected-count
+        value: $(tasks.evaluate-skill.matrix.length)
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
-      - name: fail-on-non-success
-        value: "true"
+      taskSpec:
+        params:
+        - name: expected-count
+          type: string
+        - name: eval-outcomes
+          type: array
+        steps:
+        - name: gate
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: [python3, -c]
+          args:
+          - |
+            import json
+            import sys
+
+            expected = int(sys.argv[1])
+            outcomes = sys.argv[2:]
+            if len(outcomes) != expected:
+                sys.exit(f"Tier A: expected {expected} skill results, received {len(outcomes)}")
+            failures = []
+            for index, raw in enumerate(outcomes):
+                try:
+                    outcome = json.loads(raw)
+                except ValueError:
+                    failures.append(f"Result {index + 1}: invalid JSON")
+                    continue
+                if not isinstance(outcome, dict) or outcome.get("result") != "SUCCESS":
+                    failures.append(f"Result {index + 1}: {outcome}")
+            for failure in failures:
+                print(failure, file=sys.stderr)
+            print(f"Tier A: {len(outcomes)} skill(s), {len(failures)} non-success result(s)")
+            sys.exit(1 if failures else 0)
+          - $(params.expected-count)
+          - $(params.eval-outcomes[*])
 
     # Bumps every changed skill's registered SHA except ones that hit a
     # runtime ERROR in their Tier B chain this run, single batched commit
@@ -823,34 +840,6 @@ spec:
       workspaces:
       - name: source
         workspace: orchestrator-workspace
-
-    # Aggregates the same Matrix's TEST_OUTPUT_TIER_B informationally
-    # (fail-on-non-success left at its default "false") -- this never
-    # fails the pipeline. aggregate_fanout_result.py filters out the
-    # "SKIPPED" sentinel before computing pass/fail counts, so this
-    # reports only on skills whose Tier B chain actually ran this run.
-    - name: emit-eval-result
-      runAfter: [update-registered-shas]
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:0.1.0@sha256:bc68d175c2a61dc5c90f5cd578bae824932376adace7349c782fab1dad883649
-        - name: kind
-          value: task
-      params:
-      - name: SOURCE_ARTIFACT
-        value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: aggregate-script-path
-        value: scripts/aggregate_fanout_result.py
-      - name: should-evaluate
-        value: $(tasks.check-pr-label.results.should-evaluate)
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
 
     workspaces:
     - name: git-auth
