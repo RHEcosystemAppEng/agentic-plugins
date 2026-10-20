@@ -282,3 +282,4 @@ Return to Step 2 with new inputs.
 - [references/builder-images.md](references/builder-images.md) - UBI image registry, framework-specific recommendations, variant availability
 - [references/dynamic-validation.md](references/dynamic-validation.md) - Skopeo commands, Red Hat Security Data API, image verification patterns
 - [references/prerequisites.md](references/prerequisites.md) - Skopeo installation instructions
+

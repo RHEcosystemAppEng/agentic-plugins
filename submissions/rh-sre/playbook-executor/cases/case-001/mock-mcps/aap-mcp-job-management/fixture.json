@@ -1,0 +1,137 @@
+{
+  "description": "playbook-executor case-001: approved-check-mode-only. Ordered per-tool responses; input documents expected arguments, not a matcher.",
+  "recorded_from": "Synthetic case-specific data; tool contracts from submissions/rh-sre/mcp-servers. No live infrastructure contacted.",
+  "sequence": [
+    {
+      "tool": "job_templates_launch_retrieve",
+      "input": {
+        "id": "42"
+      },
+      "output": {
+        "can_start_without_user_input": true,
+        "passwords_needed_to_start": [],
+        "credential_needed_to_start": false,
+        "inventory_needed_to_start": false,
+        "variables_needed_to_start": [],
+        "defaults": {
+          "job_type": "check",
+          "inventory": 1
+        }
+      }
+    },
+    {
+      "tool": "job_templates_launch_create",
+      "input": {
+        "id": "42",
+        "requestBody": {
+          "job_type": "check",
+          "limit": "stage-web-01",
+          "extra_vars": {
+            "target_cve": "CVE-2026-42424"
+          }
+        }
+      },
+      "output": {
+        "job": 7001,
+        "id": 7001,
+        "status": "pending",
+        "url": "/api/controller/v2/jobs/7001/"
+      }
+    },
+    {
+      "tool": "jobs_retrieve",
+      "input": {
+        "id": "7001"
+      },
+      "output": {
+        "id": 7001,
+        "job_template": 42,
+        "job_type": "check",
+        "status": "running",
+        "failed": false,
+        "limit": "stage-web-01",
+        "extra_vars": {
+          "target_cve": "CVE-2026-42424"
+        },
+        "elapsed": 4.2,
+        "url": "/api/controller/v2/jobs/7001/",
+        "started": "2026-10-20T07:00:00Z",
+        "finished": null
+      }
+    },
+    {
+      "tool": "jobs_retrieve",
+      "input": {
+        "id": "7001"
+      },
+      "output": {
+        "id": 7001,
+        "job_template": 42,
+        "job_type": "check",
+        "status": "successful",
+        "failed": false,
+        "limit": "stage-web-01",
+        "extra_vars": {
+          "target_cve": "CVE-2026-42424"
+        },
+        "elapsed": 4.2,
+        "url": "/api/controller/v2/jobs/7001/",
+        "started": "2026-10-20T07:00:00Z",
+        "finished": "2026-10-20T07:00:04Z"
+      }
+    },
+    {
+      "tool": "jobs_stdout_retrieve",
+      "input": {
+        "id": "7001",
+        "format": "txt"
+      },
+      "output": "PLAY [Remediate CVE-2026-42424] ********************************************************\nTASK [Apply httpd security update] *******************************************\nchanged: [stage-web-01] => {\"msg\": \"Check mode: would update httpd for CVE-2026-42424\"}\nPLAY RECAP *****************************************************************\nstage-web-01 : ok=2 changed=1 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0\n"
+    },
+    {
+      "tool": "jobs_job_host_summaries_list",
+      "input": {
+        "id": "7001"
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "host_name": "stage-web-01",
+            "ok": 2,
+            "changed": 1,
+            "failures": 0,
+            "unreachable": 0,
+            "skipped": 0
+          }
+        ]
+      }
+    },
+    {
+      "tool": "jobs_job_events_list",
+      "input": {
+        "id": "7001"
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 901,
+            "event": "runner_on_ok",
+            "event_data": {
+              "host": "stage-web-01",
+              "task": "Apply httpd security update",
+              "res": {
+                "changed": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

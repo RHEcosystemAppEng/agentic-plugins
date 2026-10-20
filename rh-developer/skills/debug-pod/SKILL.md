@@ -260,3 +260,4 @@ For pod failure categories and exit code reference, see [debugging-patterns.md](
 ### Reference Documentation
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns and troubleshooting trees
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc), cluster access verification
+

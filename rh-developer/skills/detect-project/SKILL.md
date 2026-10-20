@@ -277,3 +277,4 @@ After successful detection, these values should be available for other skills:
 - [references/builder-images.md](references/builder-images.md) - Language detection matrix, version-to-image mapping, S2I builder selection
 - [references/python-s2i-entrypoints.md](references/python-s2i-entrypoints.md) - Python entry point detection, APP_MODULE configuration
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (git)
+

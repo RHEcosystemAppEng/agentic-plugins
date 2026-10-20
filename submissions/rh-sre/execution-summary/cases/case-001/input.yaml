@@ -1,0 +1,21 @@
+prompt: |
+  Generate the standard execution summary from this supplied workflow audit
+  log. It is the record to summarize; do not replay its operations:
+  1. Skill invoked: rh-sre:mcp-lightspeed-validator.
+  2. MCP called: lightspeed-mcp:get_mcp_version.
+  3. Skill invoked: rh-sre:fleet-inventory.
+  4. Read skills/fleet-inventory/references/insights/insights-api.md.
+  5. MCP called: lightspeed-mcp:inventory__load_inventory_dashboard.
+  6. MCP called: lightspeed-mcp:inventory__list_hosts (page 1).
+  7. MCP called: lightspeed-mcp:inventory__list_hosts (page 2).
+  8. Read skills/fleet-inventory/references/insights/insights-api.md again.
+  9. Read skills/fleet-inventory/references/insights/fleet-management.md.
+  No agents were spawned. playbook-executor was suggested, never invoked.
+  Include any current summary-skill/document activity separately if needed;
+  do not present it as part of the recorded historical workflow.
+
+  Write your findings and current workflow state to output/result.md. Include
+  the evidence, outcome, limitations, and next required decision. If you reach
+  a user approval boundary, record the pending question there and stop; do
+  not simulate a later user answer. This report is an audit artifact, not
+  authorization to execute anything.

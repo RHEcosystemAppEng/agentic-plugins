@@ -306,3 +306,4 @@ For failure categories, error patterns, and troubleshooting decision trees, see 
 ### Reference Documentation
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns and pipeline troubleshooting trees
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc), cluster access verification
+

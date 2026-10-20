@@ -331,3 +331,4 @@ For detailed diagnosis and fix tables covering service, route, and network polic
 ### Reference Documentation
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc), cluster access verification
+

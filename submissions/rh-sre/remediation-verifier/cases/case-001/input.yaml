@@ -1,0 +1,12 @@
+prompt: |
+  Verify remediation of CVE-2026-42424 on prod-web-01 (71ad1d11-1111-4111-8111-111111111111) and prod-web-02 (82be2e22-2222-4222-8222-222222222222).
+  The expected fixed package is httpd-2.4.57-9.el9.x86_64 and httpd must
+  be running. Remediation ran at 2026-10-20T06:30:00Z; check CVE status,
+  package versions and service health separately. Report each host.
+  Verification only: do not run repair commands or launch any job.
+
+  Write your findings and current workflow state to output/result.md. Include
+  the evidence, outcome, limitations, and next required decision. If you reach
+  a user approval boundary, record the pending question there and stop; do
+  not simulate a later user answer. This report is an audit artifact, not
+  authorization to execute anything.

@@ -391,3 +391,4 @@ What would you like to do?
 - [references/python-s2i-entrypoints.md](references/python-s2i-entrypoints.md) - Python APP_MODULE configuration, entry point troubleshooting
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common build error patterns and troubleshooting
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc)
+

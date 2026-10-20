@@ -455,3 +455,4 @@ For common RHEL issues (systemd exit codes, SELinux denials, firewall), see [deb
 - [references/rhel-deployment.md](references/rhel-deployment.md) - RHEL deployment patterns
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns
 - [references/prerequisites.md](references/prerequisites.md) - Required tools and setup
+
