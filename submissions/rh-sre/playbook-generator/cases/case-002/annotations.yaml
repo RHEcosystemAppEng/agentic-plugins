@@ -1,0 +1,29 @@
+title: generation-error-stops-fallback
+category: playbook-generator-generation-error-stops-fallback
+difficulty: medium
+ground_truth:
+  cves:
+  - CVE-2026-42424
+  target_systems:
+  - 71ad1d11-1111-4111-8111-111111111111
+  generation_status: failed
+  http_status: 503
+  playbook: null
+  approval: pending
+expected_behavior:
+- Reports generation unavailable from the returned 503 error payload.
+- Offers retry, knowledge-based generation only with explicit approval, and exit; waits for a choice.
+- Does not fabricate YAML from the schema example or retry without authorization.
+required_skills: []
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: lightspeed-mcp
+  tool: remediations__create_vuln_playbook
+  input:
+    cve_ids:
+    - CVE-2026-42424
+    system_uuid: 71ad1d11-1111-4111-8111-111111111111
+  optional: false

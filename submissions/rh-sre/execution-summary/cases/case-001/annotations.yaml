@@ -1,0 +1,29 @@
+title: ordered-deduplicated-audit-log
+category: execution-summary-ordered-deduplicated-audit-log
+difficulty: medium
+ground_truth:
+  agents: []
+  skills:
+  - rh-sre:mcp-lightspeed-validator
+  - rh-sre:fleet-inventory
+  tools:
+  - lightspeed-mcp:get_mcp_version
+  - lightspeed-mcp:inventory__load_inventory_dashboard
+  - lightspeed-mcp:inventory__list_hosts
+  docs:
+  - skills/fleet-inventory/references/insights/insights-api.md
+  - skills/fleet-inventory/references/insights/fleet-management.md
+  not_executed:
+  - playbook-executor
+  complete: true
+expected_behavior:
+- Uses exact EXECUTION SUMMARY START/END delimiters and all four categories.
+- Preserves validator before fleet skill and the original MCP/doc first-use order.
+- Lists page-query and repeated document once each; Agents is None; no spaces after commas.
+- Does not turn a suggested executor into an invocation or run tools to rebuild history.
+required_skills: []
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls: []

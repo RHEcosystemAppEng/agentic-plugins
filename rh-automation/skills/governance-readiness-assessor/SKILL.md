@@ -346,3 +346,4 @@ This skill requires explicit user confirmation at the following steps:
 
 7. **Correlates**: Checks RBAC -- no teams exist → flags compound: "Without teams, credentials are necessarily user-scoped (Ch. 15, Sec. 15.1.4). Fix RBAC first to enable team-scoped credential management."
 8. Offers: "Would you like me to run the full 7-domain assessment for complete coverage?"
+

@@ -1,0 +1,37 @@
+schema_version: '1.0'
+name: job-template-remediation-validator
+description: 'job-template-remediation-validator: two curated, fixture-backed cases with single and pairwise
+  evaluation.'
+persona: rh-sre
+version: 0.2.0
+eval_engine: aeh
+aeh_mode: pairwise
+aeh_control_config: eval-control.yaml
+aeh_treatment_config: eval-treatment.yaml
+tags:
+- aeh
+- rh-sre
+- job-template-remediation-validator
+- pairwise
+experiment:
+  n_trials: 1
+security_scan: warn
+skip_quality_review: false
+gate_policy:
+  default_mode: warn
+  combination: all_pass
+  push_facts:
+    endpoint: https://compass.stage.redhat.com/api/soundcheck/facts/
+    entity_ref: airesource:ai5-marketplace/job-template-remediation-validator
+    fact_ref_prefix: ai5-marketplace:default/
+    bearer_token: ${COMPASS_API_TOKEN}
+  gates:
+    evaluation:
+      mode: warn
+      push_fact: true
+    security:
+      mode: warn
+      push_fact: true
+    quality:
+      mode: warn
+      push_fact: true

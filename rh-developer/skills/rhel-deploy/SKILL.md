@@ -482,3 +482,4 @@ Select an option:
 - [references/selinux-troubleshooting.md](references/selinux-troubleshooting.md) - SELinux denial analysis and fixes
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns and troubleshooting
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (ssh, podman)
+

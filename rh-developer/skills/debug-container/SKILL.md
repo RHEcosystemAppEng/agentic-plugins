@@ -344,3 +344,4 @@ For exit codes, common container issues, and SELinux volume guidance, see [debug
 ### Reference Documentation
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns, exit codes
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (podman)
+

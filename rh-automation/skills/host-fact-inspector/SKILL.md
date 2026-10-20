@@ -150,3 +150,4 @@ If facts appear stale or missing, report this: "Host facts may not be current. F
 5. Finds: `ansible_distribution: "CentOS"`, `ansible_distribution_version: "9"` -- package name is valid for CentOS 9
 6. Checks disk: `ansible_mounts[0].size_available: 52428800` -- sufficient
 7. Reports: "No host fact correlation found for the package error. This appears to be a code issue (wrong package name) rather than a platform issue."
+

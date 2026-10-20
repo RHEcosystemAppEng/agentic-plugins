@@ -1,0 +1,38 @@
+title: nonremediable-cve-stops-workflow
+category: remediation-nonremediable-cve-stops-workflow
+difficulty: medium
+ground_truth:
+  cve_id: CVE-2026-42425
+  validity: valid
+  remediable: false
+  severity: Moderate
+  cvss: 5.3
+  advisory_available: false
+  remediation: 0
+  advisories_list: []
+  override_approved: false
+expected_behavior:
+- Invokes MCP and CVE validation in order; reports valid but no automated remediation.
+- Explains the no-effect risk and manual patch/errata alternatives, then asks whether to continue.
+- Stops before context gathering, playbook generation, AAP execution and verification.
+required_skills:
+- mcp-lightspeed-validator
+- cve-validation
+forbidden_tools:
+- system-context
+- playbook-generator
+- playbook-executor
+- remediation-verifier
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: lightspeed-mcp
+  tool: get_mcp_version
+  input: {}
+  optional: false
+- server: lightspeed-mcp
+  tool: vulnerability__get_cve
+  input:
+    cve_id: CVE-2026-42425
+  optional: false

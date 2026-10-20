@@ -315,3 +315,4 @@ For S2I build phase failures, common error patterns (Node.js, Python, Java), and
 - [references/python-s2i-entrypoints.md](references/python-s2i-entrypoints.md) - Python APP_MODULE configuration
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc), cluster access verification
+

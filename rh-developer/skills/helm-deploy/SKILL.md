@@ -356,3 +356,4 @@ Your application is live!
 - [references/builder-images.md](references/builder-images.md) - Container image references for chart values
 - [references/image-selection-criteria.md](references/image-selection-criteria.md) - Image variant selection for production deployments
 - [references/prerequisites.md](references/prerequisites.md) - Required tools (oc, helm)
+

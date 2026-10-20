@@ -1,0 +1,18 @@
+{
+  "description": "mcp-aap-validator case-002: inventory-rbac-partial-failure. Ordered per-tool responses; input documents expected arguments, not a matcher.",
+  "recorded_from": "Synthetic case-specific data; tool contracts from submissions/rh-sre/mcp-servers. No live infrastructure contacted.",
+  "sequence": [
+    {
+      "tool": "inventories_list",
+      "input": {
+        "page_size": 10
+      },
+      "output": {
+        "error": {
+          "status": 403,
+          "message": "Forbidden: inventory read permission denied"
+        }
+      }
+    }
+  ]
+}

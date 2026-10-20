@@ -441,3 +441,4 @@ Would you like to:
 8. Write manifest; dev-k8s has `cluster_type: "kubernetes"`, `openshift_version: null`
 9. Run pipeline, render report
 10. dev-k8s shown as "K8s" in version column
+
