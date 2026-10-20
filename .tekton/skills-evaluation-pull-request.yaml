@@ -636,14 +636,16 @@ spec:
       runAfter:
       - evaluate-skill
       params:
-      - name: expected-count
-        value: $(tasks.evaluate-skill.matrix.length)
+      # Use the discovery array that drives the matrix, rather than the
+      # matrix.length context variable, to count dynamically expanded skills.
+      - name: expected-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
       - name: eval-outcomes
         value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
       taskSpec:
         params:
-        - name: expected-count
-          type: string
+        - name: expected-skills
+          type: array
         - name: eval-outcomes
           type: array
         steps:
@@ -655,8 +657,9 @@ spec:
             import json
             import sys
 
-            expected = int(sys.argv[1])
-            outcomes = sys.argv[2:]
+            separator = sys.argv.index("--")
+            expected = len(sys.argv[1:separator])
+            outcomes = sys.argv[separator + 1:]
             if len(outcomes) != expected:
                 sys.exit(f"Tier A: expected {expected} skill results, received {len(outcomes)}")
             failures = []
@@ -672,7 +675,8 @@ spec:
                 print(failure, file=sys.stderr)
             print(f"Tier A: {len(outcomes)} skill(s), {len(failures)} non-success result(s)")
             sys.exit(1 if failures else 0)
-          - $(params.expected-count)
+          - $(params.expected-skills[*])
+          - --
           - $(params.eval-outcomes[*])
 
     workspaces:
