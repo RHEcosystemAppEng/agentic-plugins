@@ -18,6 +18,18 @@ validate-compass-lifecycle:
     - python scripts/validate_lifecycle_ceiling.py
     - python -m pytest scripts/test_validate_lifecycle_ceiling.py -q
 
+# Exercise the inline Konflux gates with dynamically expanded skill arrays.
+validate-tier-a-gate:
+  stage: test
+  image: python:3.14-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  before_script:
+    - pip install PyYAML pytest
+  script: |
+    python -m pytest scripts/test_tier_a_results_gate.py -q
+
 # Publishes docs/ (e.g. the evaluation pipeline diagram) as a GitLab Pages site; unrelated to the Konflux/Tekton pipelines.
 pages:
   stage: deploy
