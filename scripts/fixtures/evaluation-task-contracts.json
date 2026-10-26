@@ -1,0 +1,130 @@
+{
+  "aeh-skill-eval": {
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:1.0.0@sha256:6ae2225f09a490ef3940abf45ed4c8bdf58dcd4992876701a82955d167abb4ff",
+    "params": {
+      "submission-dir": "string",
+      "submission-revision": "string",
+      "source-artifact": "string",
+      "evaluation-image": "string",
+      "tiers": "string",
+      "aeh-image": "string",
+      "persist": "string",
+      "persistence-required": "string",
+      "image-url": "string",
+      "image-digest": "string",
+      "llm-secret": "string",
+      "llm-api-base": "string",
+      "llm-model": "string",
+      "agent-api-base": "string",
+      "skill-review": "string",
+      "submission-review": "string",
+      "continue-on-tier1-failure": "string",
+      "aeh-model-override": "string",
+      "aeh-judge-model-override": "string",
+      "aeh-kubeconfig-secret": "string",
+      "workload-namespace": "string",
+      "workload-credentials-secret": "string",
+      "workload-service-account": "string",
+      "database-secret": "string",
+      "s3-secret": "string",
+      "s3-bucket": "string",
+      "compass-secret": "string",
+      "ca-bundle-configmap": "string",
+      "otel-exporter-endpoint": "string"
+    },
+    "required": [
+      "submission-dir",
+      "submission-revision",
+      "source-artifact"
+    ],
+    "results": [
+      "TEST_OUTPUT_TIER_A",
+      "TEST_OUTPUT_TIER_B",
+      "TEST_OUTPUT_PUBLICATION",
+      "skill-reports-ARTIFACT_OUTPUTS"
+    ],
+    "workspaces": [
+      "source"
+    ],
+    "images": {
+      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0-runner@sha256:c4b1f29e5eef8adab45e7d2c9d640af31f82d2b962179f3438a17d0d7065c781",
+      "aeh-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0-trial@sha256:c497b4f57d17aa7cfba98a97a1b2d4eca330268a38270a99e39cb77ce71cb226"
+    }
+  },
+  "aggregate-fanout-result": {
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:1.0.0@sha256:2d3f767f421a58175d0e9e754b40c6b7d31b18867ab9f1eccef9a70df4827570",
+    "params": {
+      "changed-skills": "array",
+      "eval-outcomes": "array",
+      "fail-on-non-success": "string"
+    },
+    "required": [],
+    "results": [
+      "TEST_OUTPUT"
+    ],
+    "workspaces": []
+  },
+  "check-pr-label": {
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/check-pr-label:0.1.0@sha256:27196ca1f4bc04b570ff230e9ccbb174faf8beabd2240db7222c2f5cc2649eb6",
+    "params": {
+      "current-sha": "string",
+      "label-name": "string",
+      "gitlab-server-url": "string",
+      "gitlab-project-path": "string",
+      "git-token-secret-name": "string",
+      "git-token-secret-key": "string"
+    },
+    "required": [
+      "current-sha"
+    ],
+    "results": [
+      "should-evaluate"
+    ],
+    "workspaces": []
+  },
+  "discover-changed-skills": {
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/discover-changed-skills:0.1.0@sha256:808fe417936820aedfab210a3bc3e0a0e01aaf45696b6a4d99aa7457fe92dcf0",
+    "params": {
+      "current-sha": "string",
+      "git-clone-url": "string",
+      "detect-script-path": "string",
+      "git-ssl-no-verify": "string",
+      "git-token-secret-name": "string",
+      "git-token-secret-key": "string"
+    },
+    "required": [
+      "current-sha"
+    ],
+    "results": [
+      "changed-skills"
+    ],
+    "workspaces": [
+      "source"
+    ]
+  },
+  "update-registered-shas": {
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/update-registered-shas:0.1.0@sha256:de91b167f45481b8de74641e5abeeb82f2c7cb16f602ee6bcddfa8ff496ad316",
+    "params": {
+      "current-sha": "string",
+      "should-evaluate": "string",
+      "changed-skills": "array",
+      "eval-outcomes": "array",
+      "register-script-path": "string",
+      "git-remote-url": "string",
+      "git-push-branch": "string",
+      "git-ssl-no-verify": "string",
+      "git-bot-name": "string",
+      "git-bot-email": "string",
+      "git-token-secret-name": "string",
+      "git-token-secret-key": "string"
+    },
+    "required": [
+      "current-sha",
+      "should-evaluate"
+    ],
+    "results": [],
+    "workspaces": [
+      "source"
+    ]
+  }
+}
