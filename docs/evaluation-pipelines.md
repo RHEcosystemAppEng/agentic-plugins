@@ -8,11 +8,13 @@ last_updated: 2026-10-26
 # Skill evaluation pipelines
 
 The [PR pipeline](../.tekton/skills-evaluation-pull-request.yaml) and
-[push pipeline](../.tekton/skills-evaluation-push.yaml) call the published
-`aeh-skill-eval:1.0.0` task. Each changed skill gets one Matrix leg and one
-`abeval run` invocation. The CLI owns validation, scans, reviews, trial execution,
-reports, and application persistence. Konflux owns trusted artifacts, image
-builds, OCI evidence attachment, result aggregation, and SHA registration.
+[push pipeline](../.tekton/skills-evaluation-push.yaml) call `aeh-skill-eval:2.0.0`
+once with the discovered changed-skills array. The installed CLI 0.4.0 evaluates
+those skills in sequence through the existing single-skill workflow. There is no
+Matrix or per-skill task fanout. Separate pipeline runs remain allowed in parallel.
+The CLI owns validation, scans, reviews, trial execution, reports, application
+persistence, and timeout-only retries. Konflux owns trusted artifacts, image
+builds, OCI attachment, result exposure, and eligible SHA registration.
 
 | Default | Pull request | Push to main |
 |---|---|---|
@@ -69,7 +71,7 @@ Skills without it cannot satisfy a requested Compass destination.
 
 | Parameters | Configuration |
 |---|---|
-| `evaluation-image`, `trial-image` | Digest-pinned `v1.0-runner` and `v1.0-trial` releases. The pipeline maps `trial-image` to the task's `aeh-image`. |
+| `evaluation-image`, `trial-image` | Digest-pinned `v1.0.1-runner` and the unchanged `v1.0-trial` release. The pipeline maps `trial-image` to the task's `aeh-image`. |
 | `llm-api-base`, `llm-model`, `llm-secret` | Review and suite-level judge settings. The LiteLLM OpenAI-compatible URL ends in `/v1`; the Secret supplies `api-key`. |
 | `agent-api-base` | Claude's Anthropic-compatible LiteLLM gateway root, without `/v1`. |
 | `skill-review`, `submission-review` | Optional skill review and submission review selection (`auto`, `on`, `off`). |
@@ -94,24 +96,42 @@ The previous uppercase evaluation parameters are replaced by the names above.
 
 ## Results and registration
 
-The published `aggregate-fanout-result:1.0.0` task aggregates three aligned arrays:
+The evaluation task emits bounded aggregate `TEST_OUTPUT_TIER_A`,
+`TEST_OUTPUT_TIER_B`, and `TEST_OUTPUT_PUBLICATION` results. Pipeline result
+aliases `TEST_OUTPUT`, `TEST_OUTPUT_TIER_B_AGGREGATE`, and
+`TEST_OUTPUT_PUBLICATION_AGGREGATE` keep their existing meanings. The old
+per-skill array results are replaced by aggregate strings; detailed outcomes
+live in the batch manifest and per-skill report files.
 
-| Per-skill result | Pipeline aggregate | Gate |
-|---|---|---|
-| `TEST_OUTPUT_TIER_A` | `TEST_OUTPUT` | Blocking static checks |
-| `TEST_OUTPUT_TIER_B` | `TEST_OUTPUT_TIER_B_AGGREGATE` | Informational trial outcomes |
-| `TEST_OUTPUT_PUBLICATION` | `TEST_OUTPUT_PUBLICATION_AGGREGATE` | Required publication |
+The task emits all results before failing static or required-publication gates.
+Tier 2 remains informational. Unrequested tiers are excluded and empty discovery
+succeeds without launching trials. Missing, incomplete, or mismatched evidence
+fails closed. One OCI archive contains batch.json and all available per-skill
+run.json and reports; the configured plugin skills trees and fixtures are unchanged.
 
-The pipelines also expose all three per-skill arrays. Aggregation excludes
-unrequested SKIPPED tiers and handles empty discovery as SUCCESS. Missing,
-malformed, or mismatched evidence fails the blocking gates.
+`command-timeout` defaults to 7200 seconds per external command.
+`timeout-retries` defaults to one additional attempt (0–5 supported), only for
+AEH arm command/native trial timeouts. Completed verdict failures and publication
+failures do not trigger a trial rerun. Retry stops the local process group and
+awaits deletion of only the recorded invocation's workload pods. Unconfirmed
+cleanup prevents later trials. Control is retained when treatment is retried;
+scans, reviews, report generation, and persistence run once per skill.
 
-Push registration waits for static and required-publication gates. Completed
-trial FAILURE/WARNING verdicts can still be registered; runtime ERROR and invalid
-or missing results leave the affected skills at their previous SHA for retry.
-The bot records the evaluated revision and uses `[skip-fanout]` in its commit to
-prevent another evaluation run. The registration task runs only when Tier 2 was
-selected. PRs never register or push catalog revisions.
+PipelineRuns have a 24-hour overall budget, a 23-hour tasks budget, and a
+22-hour evaluation task cap. Tune these for the changed-skill count and bounded
+retry budget; do not enable whole-batch Tekton retries. The existing evidence
+PVC holds isolated child run directories and summary.json.
+
+Push registration uses `update-registered-shas:1.0.0` and waits for the gated
+evaluation task. It reads the revision-bound summary from the shared evidence
+workspace, validates the exact expected skill set, and correlates outcomes by ID.
+Completed trial FAILURE/WARNING verdicts remain registerable. Runtime ERROR,
+unexecuted, missing, and invalid outcomes leave affected skills at their previous
+SHA. Only the explicit eligible set is updated. Registration runs only when
+Tier 2 was selected. PRs never register or push catalog revisions.
+
+The bot uses `[skip-evaluation]` to prevent recursive evaluation. The push
+pipeline also recognizes historical `[skip-fanout]` bookkeeping commits.
 
 ## Validate changes locally
 
@@ -119,8 +139,8 @@ selected. PRs never register or push catalog revisions.
 uv run --group dev pytest scripts/test_evaluation_pipelines.py -q
 ```
 
-Tests check the released task interfaces, bundle pins, result references, Matrix
-wiring, tier selection, and registration handling. Interface snapshots live in
+Tests check the released task interfaces, bundle pins, result references, sequential batch
+wiring, tier selection, and revision-bound registration handling. Interface snapshots live in
 `scripts/fixtures/evaluation-task-contracts.json`; refresh them from the released
 bundle definitions when upgrading task interfaces. These tests do not access a
 cluster, call models, build images, publish artifacts, or push commits.

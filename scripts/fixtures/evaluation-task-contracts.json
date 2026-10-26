@@ -1,8 +1,8 @@
 {
   "aeh-skill-eval": {
-    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:1.0.0@sha256:6ae2225f09a490ef3940abf45ed4c8bdf58dcd4992876701a82955d167abb4ff",
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.0@sha256:ed56a0be2c4e6660091c2053163dd34d9c2a5eb359e40c80368fd689db64f5e4",
     "params": {
-      "submission-dir": "string",
+      "changed-skills": "array",
       "submission-revision": "string",
       "source-artifact": "string",
       "evaluation-image": "string",
@@ -30,10 +30,12 @@
       "s3-bucket": "string",
       "compass-secret": "string",
       "ca-bundle-configmap": "string",
-      "otel-exporter-endpoint": "string"
+      "otel-exporter-endpoint": "string",
+      "command-timeout": "string",
+      "timeout-retries": "string",
+      "fail-on-non-success": "string"
     },
     "required": [
-      "submission-dir",
       "submission-revision",
       "source-artifact"
     ],
@@ -41,28 +43,16 @@
       "TEST_OUTPUT_TIER_A",
       "TEST_OUTPUT_TIER_B",
       "TEST_OUTPUT_PUBLICATION",
+      "batch-manifest",
       "skill-reports-ARTIFACT_OUTPUTS"
     ],
     "workspaces": [
       "source"
     ],
     "images": {
-      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0-runner@sha256:c4b1f29e5eef8adab45e7d2c9d640af31f82d2b962179f3438a17d0d7065c781",
+      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.1-runner@sha256:5ef9d0b539ba19de003362fef8b4dda33c1b077905e700b46442963830a1544e",
       "aeh-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0-trial@sha256:c497b4f57d17aa7cfba98a97a1b2d4eca330268a38270a99e39cb77ce71cb226"
     }
-  },
-  "aggregate-fanout-result": {
-    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:1.0.0@sha256:2d3f767f421a58175d0e9e754b40c6b7d31b18867ab9f1eccef9a70df4827570",
-    "params": {
-      "changed-skills": "array",
-      "eval-outcomes": "array",
-      "fail-on-non-success": "string"
-    },
-    "required": [],
-    "results": [
-      "TEST_OUTPUT"
-    ],
-    "workspaces": []
   },
   "check-pr-label": {
     "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/check-pr-label:0.1.0@sha256:27196ca1f4bc04b570ff230e9ccbb174faf8beabd2240db7222c2f5cc2649eb6",
@@ -103,12 +93,12 @@
     ]
   },
   "update-registered-shas": {
-    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/update-registered-shas:0.1.0@sha256:de91b167f45481b8de74641e5abeeb82f2c7cb16f602ee6bcddfa8ff496ad316",
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/update-registered-shas:1.0.0@sha256:327a4a841618d1a4693805c714008434b6d0f1d919332231e58a14cf0a560c00",
     "params": {
       "current-sha": "string",
       "should-evaluate": "string",
       "changed-skills": "array",
-      "eval-outcomes": "array",
+      "batch-manifest": "string",
       "register-script-path": "string",
       "git-remote-url": "string",
       "git-push-branch": "string",
@@ -120,7 +110,8 @@
     },
     "required": [
       "current-sha",
-      "should-evaluate"
+      "should-evaluate",
+      "batch-manifest"
     ],
     "results": [],
     "workspaces": [

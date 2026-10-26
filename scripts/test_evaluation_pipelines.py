@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from register_evaluation_results import compute_runtime_failures
+from register_evaluation_results import eligible_skills
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = json.loads((ROOT / "scripts/fixtures/evaluation-task-contracts.json").read_text())
@@ -58,10 +58,6 @@ def test_pipeline_calls_match_released_task_interfaces(pipeline):
         assert supplied.keys() <= contract["params"].keys()
         assert set(contract["required"]) <= supplied.keys()
         assert {w["name"] for w in task.get("workspaces", [])} == set(contract["workspaces"])
-        if reference["name"] == "aggregate-fanout-result":
-            assert contract["params"]["changed-skills"] == "array"
-            assert contract["params"]["eval-outcomes"] == "array"
-            assert not task.get("workspaces")
 
 
 def test_pipeline_references_and_dependencies_resolve(pipeline):
@@ -122,9 +118,10 @@ def test_evaluation_uses_explicit_tiers_and_secret_backed_credentials(pipeline):
     assert not any("api-key" in name.lower().replace("_", "-") for name in params)
     assert tasks["discover-changed-skills"]["runAfter"] == ["clone-repository"]
     assert values["source-artifact"] == "$(tasks.clone-repository.results.SOURCE_ARTIFACT)"
-    assert tasks["evaluate-skill"]["matrix"]["params"] == [
-        {"name": "submission-dir", "value": "$(tasks.discover-changed-skills.results.changed-skills[*])"}
-    ]
+    assert values["changed-skills"] == "$(tasks.discover-changed-skills.results.changed-skills[*])"
+    assert not any("matrix" in task for task in tasks.values())
+    assert values["timeout-retries"] == "$(params.timeout-retries)"
+    assert values["command-timeout"] == "$(params.command-timeout)"
     if "check-pr-label" in tasks:
         assert params["tiers"]["default"] == "auto"
         assert params["persist"]["default"] == "postgres,s3"
@@ -141,37 +138,27 @@ def test_evaluation_uses_explicit_tiers_and_secret_backed_credentials(pipeline):
         assert "build-image-index" not in tasks["evaluate-skill"]["runAfter"]
 
 
-@pytest.mark.parametrize(
-    "name,result,blocking",
-    [
-        ("gate-tier-a-results", "TEST_OUTPUT_TIER_A", "true"),
-        ("emit-eval-result", "TEST_OUTPUT_TIER_B", "false"),
-        ("gate-publication-results", "TEST_OUTPUT_PUBLICATION", "true"),
-    ],
-)
-def test_aggregators_consume_the_aligned_matrix_results(pipeline, name, result, blocking):
+def test_batch_results_are_aggregated_without_fanout_tasks(pipeline):
     tasks = task_map(pipeline)
-    gate = tasks[name]
-    assert gate["runAfter"] == ["evaluate-skill"]
-    assert parameters(gate["taskRef"]["params"])["bundle"] == CONTRACTS["aggregate-fanout-result"]["bundle"]
-    assert parameters(gate["params"]) == {
-        "changed-skills": tasks["evaluate-skill"]["matrix"]["params"][0]["value"],
-        "eval-outcomes": f"$(tasks.evaluate-skill.results.{result}[*])",
-        "fail-on-non-success": blocking,
-    }
-    assert f"$(tasks.{name}.results.TEST_OUTPUT)" in list(strings(pipeline["results"]))
+    assert not {"gate-tier-a-results", "emit-eval-result", "gate-publication-results"} & tasks.keys()
+    assert not any("aggregate-fanout-result" in value for value in strings(pipeline))
+    results = {item["name"]: item for item in pipeline["results"]}
+    for name in ("TEST_OUTPUT_TIER_A", "TEST_OUTPUT_TIER_B", "TEST_OUTPUT_PUBLICATION"):
+        assert results[name]["type"] == "string"
+        assert results[name]["value"] == f"$(tasks.evaluate-skill.results.{name})"
 
 
-def test_push_registration_waits_for_static_and_publication_gates():
+def test_push_registration_waits_for_batch_gates_and_reads_its_manifest():
     push = yaml.safe_load(PIPELINES[1].read_text())
     tasks = task_map(push["spec"]["pipelineSpec"])
     register = tasks["update-registered-shas"]
-    assert set(register["runAfter"]) == {"evaluate-skill", "gate-tier-a-results", "gate-publication-results"}
+    assert register["runAfter"] == ["evaluate-skill"]
     assert (
         parameters(register["params"])["should-evaluate"] == "$(tasks.select-evaluation-tiers.results.should-register)"
     )
-    assert parameters(register["params"])["eval-outcomes"] == "$(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])"
-    assert "[skip-fanout]" in push["metadata"]["annotations"]["pipelinesascode.tekton.dev/on-cel-expression"]
+    assert parameters(register["params"])["batch-manifest"] == "$(tasks.evaluate-skill.results.batch-manifest)"
+    assert {w["name"]: w["workspace"] for w in register["workspaces"]}["source"] == "shared-workspace"
+    assert "[skip-evaluation]" in push["metadata"]["annotations"]["pipelinesascode.tekton.dev/on-cel-expression"]
 
 
 @pytest.mark.parametrize(
@@ -212,18 +199,76 @@ def test_push_tier_selection_and_registration_opt_in(tmp_path, requested, label,
         assert (tmp_path / "register").read_text() == ("true" if "2" in expected.split(",") else "false")
 
 
-@pytest.mark.parametrize("outcome", ["", "invalid", "null", "[]", "{}", '{"result":"ERROR"}', '{"result":"unknown"}'])
-def test_registration_excludes_invalid_or_runtime_error_results(outcome):
-    assert compute_runtime_failures(["pack/skill"], [outcome]) == {"pack/skill"}
+def batch_summary(state="SUCCESS"):
+    return dict(
+        schema_version="1.0",
+        source_revision="abc",
+        tiers=[1, 2],
+        changed_skills=["pack/one", "pack/two"],
+        results={key: {"result": "SUCCESS"} for key in ("tier1", "publication")},
+        items=[
+            {
+                "skill_id": skill,
+                "tier1": {"result": "SUCCESS"},
+                "tier2": {"result": state if skill == "pack/one" else "ERROR"},
+                "publication": {"result": "SUCCESS"},
+            }
+            for skill in ("pack/two", "pack/one")
+        ],
+    )
 
 
-@pytest.mark.parametrize("state", ["SUCCESS", "WARNING", "FAILURE", "SKIPPED"])
-def test_registration_keeps_completed_policy_results(state):
-    assert compute_runtime_failures(["pack/skill"], [json.dumps({"result": state}, indent=2)]) == set()
+@pytest.mark.parametrize("state", ["SUCCESS", "WARNING", "FAILURE"])
+def test_registration_correlates_by_id_and_keeps_completed_trial_verdicts(state):
+    assert eligible_skills(batch_summary(state), "abc", ["pack/one", "pack/two"]) == {"pack/one"}
 
 
-def test_registration_excludes_all_changed_skills_when_results_are_missing():
-    assert compute_runtime_failures(["pack/one", "pack/two"], [json.dumps({"result": "SUCCESS"})]) == {
-        "pack/one",
-        "pack/two",
-    }
+@pytest.mark.parametrize("state", ["ERROR", "SKIPPED"])
+def test_registration_excludes_runtime_errors_and_unexecuted_skills(state):
+    assert eligible_skills(batch_summary(state), "abc", ["pack/one", "pack/two"]) == set()
+
+
+@pytest.mark.parametrize("mutation", ["revision", "missing", "duplicate", "schema", "gate", "tiers", "state"])
+def test_registration_fails_closed_on_invalid_batch(mutation):
+    summary = batch_summary()
+    if mutation == "revision":
+        summary["source_revision"] = "wrong"
+    elif mutation == "missing":
+        summary["items"].pop()
+    elif mutation == "duplicate":
+        summary["items"][1] = summary["items"][0]
+    elif mutation == "schema":
+        summary["schema_version"] = "unknown"
+    elif mutation == "gate":
+        summary["results"]["publication"]["result"] = "ERROR"
+    elif mutation == "tiers":
+        summary["tiers"] = [1]
+    else:
+        summary["items"][0]["tier2"]["result"] = "unknown"
+    with pytest.raises((ValueError, KeyError, TypeError)):
+        eligible_skills(summary, "abc", ["pack/one", "pack/two"])
+
+
+def test_registration_updates_only_explicit_eligible_set(tmp_path, monkeypatch):
+    import register_evaluation_results as register
+
+    summary = tmp_path / "summary.json"
+    summary.write_text(json.dumps(batch_summary()))
+    calls = []
+    monkeypatch.setattr(register, "update_skill_shas", lambda sha, **kwargs: calls.append((sha, kwargs)) or [])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "register",
+            "--current-sha",
+            "abc",
+            "--batch-manifest",
+            str(summary),
+            "--changed-skills",
+            "pack/one",
+            "pack/two",
+        ],
+    )
+    assert register.main() == 0
+    assert calls == [("abc", {"skills": {"pack/one"}})]

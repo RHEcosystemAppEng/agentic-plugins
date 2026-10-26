@@ -1,7 +1,7 @@
 # Evaluate changed skills through the CLI task. auto selects Tier 1, or
 # Tiers 1 and 2 when the merged MR carries the evaluate label. Explicit
 # tiers override label selection. Pushes publish reports and OCI evidence.
-# Registration commits include [skip-fanout] to avoid triggering another run.
+# Registration commits include [skip-evaluation] to avoid triggering another run.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -12,7 +12,7 @@ metadata:
     pipelinesascode.tekton.dev/cancel-in-progress: "false"
     pipelinesascode.tekton.dev/max-keep-runs: "3"
     pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch
-      == "main" && !body.commits.exists(c, c.message.contains("[skip-fanout]"))
+      == "main" && !body.commits.exists(c, (c.message.contains("[skip-evaluation]") || c.message.contains("[skip-fanout]")))
   labels:
     appstudio.openshift.io/application: agentic-plugins
     appstudio.openshift.io/component: skills-evaluation
@@ -20,6 +20,10 @@ metadata:
   name: skills-evaluation-on-push
   namespace: ai5-marketplace-tenant
 spec:
+  timeouts:
+    pipeline: 24h
+    tasks: 23h
+    finally: 1h
   params:
   - name: git-url
     value: '{{source_url}}'
@@ -142,7 +146,7 @@ spec:
       description: Fail required publication gates when a selected destination fails.
     - name: evaluation-image
       type: string
-      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0-runner@sha256:c4b1f29e5eef8adab45e7d2c9d640af31f82d2b962179f3438a17d0d7065c781
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.1-runner@sha256:5ef9d0b539ba19de003362fef8b4dda33c1b077905e700b46442963830a1544e
       description: Complete CLI runtime with installed Tier 1 scanners and unchanged AEH.
     - name: trial-image
       type: string
@@ -225,6 +229,15 @@ spec:
       default: ''
       description: Optional OTLP/gRPC tracing endpoint.
 
+    - name: command-timeout
+      type: string
+      default: '7200'
+      description: Per-command AEH timeout in seconds.
+    - name: timeout-retries
+      type: string
+      default: '1'
+      description: Additional timeout-only attempts per AEH arm (0-5).
+
     results:
     - description: ""
       name: IMAGE_URL
@@ -239,29 +252,26 @@ spec:
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
     - name: TEST_OUTPUT_TIER_A
-      type: array
-      description: Per-skill Tier 1 results; SKIPPED when not selected.
-      value:
-      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
+      type: string
+      description: Aggregated Tier 1 evaluation result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A)
     - name: TEST_OUTPUT_TIER_B
-      type: array
-      description: Per-skill Tier 2 results; informational, including SKIPPED legs.
-      value:
-      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
+      type: string
+      description: Aggregated informational Tier 2 result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B)
     - name: TEST_OUTPUT_PUBLICATION
-      type: array
-      description: Per-skill persistence and OCI attachment outcomes.
-      value:
-      - $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION[*])
+      type: string
+      description: Aggregated application persistence and OCI attachment result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION)
     - name: TEST_OUTPUT
       description: Aggregated blocking Tier 1 result.
-      value: $(tasks.gate-tier-a-results.results.TEST_OUTPUT)
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A)
     - name: TEST_OUTPUT_TIER_B_AGGREGATE
       description: Aggregated informational Tier 2 result.
-      value: $(tasks.emit-eval-result.results.TEST_OUTPUT)
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B)
     - name: TEST_OUTPUT_PUBLICATION_AGGREGATE
       description: Aggregated required publication result.
-      value: $(tasks.gate-publication-results.results.TEST_OUTPUT)
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION)
     tasks:
     - name: init
       params:
@@ -758,26 +768,29 @@ spec:
         value: password
       workspaces:
       - name: source
-        workspace: orchestrator-workspace
+        workspace: shared-workspace
     - name: evaluate-skill
       runAfter:
       - discover-changed-skills
       - select-evaluation-tiers
       - build-image-index
-      matrix:
-        params:
-        - name: submission-dir
-          value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      timeout: 22h
       taskRef:
         resolver: bundles
         params:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:1.0.0@sha256:6ae2225f09a490ef3940abf45ed4c8bdf58dcd4992876701a82955d167abb4ff
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.0@sha256:ed56a0be2c4e6660091c2053163dd34d9c2a5eb359e40c80368fd689db64f5e4
         - name: kind
           value: task
       params:
+      - name: changed-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: command-timeout
+        value: $(params.command-timeout)
+      - name: timeout-retries
+        value: $(params.timeout-retries)
       - name: submission-revision
         value: $(params.revision)
       - name: source-artifact
@@ -837,75 +850,16 @@ spec:
       workspaces:
       - name: source
         workspace: shared-workspace
-    - name: gate-tier-a-results
-      runAfter:
-      - evaluate-skill
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:1.0.0@sha256:2d3f767f421a58175d0e9e754b40c6b7d31b18867ab9f1eccef9a70df4827570
-        - name: kind
-          value: task
-      params:
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
-      - name: fail-on-non-success
-        value: 'true'
-    - name: emit-eval-result
-      runAfter:
-      - evaluate-skill
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:1.0.0@sha256:2d3f767f421a58175d0e9e754b40c6b7d31b18867ab9f1eccef9a70df4827570
-        - name: kind
-          value: task
-      params:
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
-      - name: fail-on-non-success
-        value: 'false'
-    - name: gate-publication-results
-      runAfter:
-      - evaluate-skill
-      taskRef:
-        resolver: bundles
-        params:
-        - name: name
-          value: aggregate-fanout-result
-        - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aggregate-fanout-result:1.0.0@sha256:2d3f767f421a58175d0e9e754b40c6b7d31b18867ab9f1eccef9a70df4827570
-        - name: kind
-          value: task
-      params:
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION[*])
-      - name: fail-on-non-success
-        value: 'true'
     - name: update-registered-shas
       runAfter:
       - evaluate-skill
-      - gate-tier-a-results
-      - gate-publication-results
       taskRef:
         resolver: bundles
         params:
         - name: name
           value: update-registered-shas
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/update-registered-shas:0.1.0@sha256:de91b167f45481b8de74641e5abeeb82f2c7cb16f602ee6bcddfa8ff496ad316
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/update-registered-shas:1.0.0@sha256:327a4a841618d1a4693805c714008434b6d0f1d919332231e58a14cf0a560c00
         - name: kind
           value: task
       params:
@@ -915,8 +869,8 @@ spec:
         value: $(tasks.select-evaluation-tiers.results.should-register)
       - name: changed-skills
         value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B[*])
+      - name: batch-manifest
+        value: $(tasks.evaluate-skill.results.batch-manifest)
       - name: register-script-path
         value: scripts/register_evaluation_results.py
       - name: git-remote-url
@@ -933,7 +887,7 @@ spec:
         value: password
       workspaces:
       - name: source
-        workspace: orchestrator-workspace
+        workspace: shared-workspace
 
     workspaces:
     - name: git-auth
@@ -941,9 +895,7 @@ spec:
     - name: netrc
       optional: true
     - name: shared-workspace
-      description: Isolated CLI run directories, keyed by each Matrix TaskRun name.
-    - name: orchestrator-workspace
-      description: Full-history clone for changed-skill discovery and SHA registration, separate from CLI runs.
+      description: Discovery clone under repo/ and isolated CLI batch evidence under runs/.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
@@ -956,12 +908,5 @@ spec:
         accessModes: [ReadWriteOnce]
         resources:
           requests:
-            storage: 1Gi
-  - name: orchestrator-workspace
-    volumeClaimTemplate:
-      spec:
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests:
-            storage: 256Mi
+            storage: 2Gi
 status: {}
