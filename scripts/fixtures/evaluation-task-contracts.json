@@ -1,6 +1,6 @@
 {
   "aeh-skill-eval": {
-    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.0@sha256:ed56a0be2c4e6660091c2053163dd34d9c2a5eb359e40c80368fd689db64f5e4",
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.1@sha256:6e8af83fe5949d05ee0f7da9a90a73f2d745cb7abec4b5f26436140623e447cd",
     "params": {
       "changed-skills": "array",
       "submission-revision": "string",
@@ -33,7 +33,8 @@
       "otel-exporter-endpoint": "string",
       "command-timeout": "string",
       "timeout-retries": "string",
-      "fail-on-non-success": "string"
+      "fail-on-non-success": "string",
+      "insecure-ssl": "string"
     },
     "required": [
       "submission-revision",
@@ -50,8 +51,8 @@
       "source"
     ],
     "images": {
-      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.1-runner@sha256:5ef9d0b539ba19de003362fef8b4dda33c1b077905e700b46442963830a1544e",
-      "aeh-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0-trial@sha256:c497b4f57d17aa7cfba98a97a1b2d4eca330268a38270a99e39cb77ce71cb226"
+      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-runner@sha256:cd70287e9cb68ab36b0f150635ed07c89cc2fbbdc910118d2efb27e52c95f77d",
+      "aeh-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-trial@sha256:374b28704de8562ae2d6130d84d8d33d99db7dfe9680315034b10db5308cc983"
     }
   },
   "check-pr-label": {

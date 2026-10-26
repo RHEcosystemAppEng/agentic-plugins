@@ -111,6 +111,8 @@ def test_evaluation_uses_explicit_tiers_and_secret_backed_credentials(pipeline):
     assert params["llm-api-base"]["default"].endswith("/v1")
     assert params["agent-api-base"]["default"] == params["llm-api-base"]["default"].removesuffix("/v1")
     assert params["skill-review"]["default"] == "false"
+    assert params["insecure-ssl"]["default"] == "true"
+    assert values["insecure-ssl"] == "$(params.insecure-ssl)"
     assert params["evaluation-image"]["default"] == CONTRACTS["aeh-skill-eval"]["images"]["evaluation-image"]
     assert params["trial-image"]["default"] == CONTRACTS["aeh-skill-eval"]["images"]["aeh-image"]
     assert values["evaluation-image"] == "$(params.evaluation-image)"
