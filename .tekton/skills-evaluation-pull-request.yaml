@@ -1,14 +1,6 @@
-# SKILL EVALUATION: fans out .tekton/tasks/aeh-skill-eval.yaml over only
-# the skills that changed since their registered SHA
-# (.tekton/tasks/discover-changed-skills.yaml), on every PR build, so a
-# failure is caught before merge. should-evaluate is statically "false"
-# for every leg, so the Tier B (LLM) chain never runs on PR builds --
-# only the Tier A checks (materialize-source/security-scan/skillmd-scan)
-# execute. enable-persistence is left at its Task default ("false") so
-# this pipeline never writes to production Compass/Postgres/MinIO. A
-# genuine Tier A-check failure hard-fails this pipeline through
-# gate-tier-a-results after all Matrix legs finish. Pipeline results
-# expose evaluate-skill's per-leg Tier A outputs directly.
+# Evaluate changed skills through the CLI task. Defaults run Tier 1 without
+# LLM review, persistence, or OCI attachment. Pipeline parameters select
+# optional capabilities. Aggregation gates static and publication results.
 apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
@@ -28,6 +20,10 @@ metadata:
   name: skills-evaluation-on-pull-request
   namespace: ai5-marketplace-tenant
 spec:
+  timeouts:
+    pipeline: 24h
+    tasks: 23h
+    finally: 1h
   params:
   - name: git-url
     value: '{{source_url}}'
@@ -137,14 +133,116 @@ spec:
       name: omit-history
       type: string
 
-    # === Skill evaluation params (this pipeline never exercises the
-    # Tier B (LLM) chain -- should-evaluate/changed-skills are passed
-    # statically below -- so no LLM/AEH-runner/workload params are needed
-    # here at all; the merged Task's own defaults cover them). ===
-    - name: HARNESS_EVAL_VERSION
+    # Evaluation selection, runtime images, endpoints, and Secret references.
+    - name: tiers
       type: string
-      default: "7.9.0"
-      description: Pinned harness-eval version for the skillmd-scan step
+      default: '1'
+      description: 'Requested CLI tiers: 1, 2, or 1,2.'
+    - name: persist
+      type: string
+      default: ''
+      description: 'Comma-separated application destinations: postgres,s3,compass; empty disables publication.'
+    - name: persistence-required
+      type: string
+      default: 'true'
+      description: Fail required publication gates when a selected destination fails.
+    - name: evaluation-image
+      type: string
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-runner@sha256:cd70287e9cb68ab36b0f150635ed07c89cc2fbbdc910118d2efb27e52c95f77d
+      description: Complete CLI runtime with installed Tier 1 scanners and unchanged AEH.
+    - name: trial-image
+      type: string
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-trial@sha256:374b28704de8562ae2d6130d84d8d33d99db7dfe9680315034b10db5308cc983
+      description: Trial runtime image pullable by the workload cluster.
+    - name: llm-secret
+      type: string
+      default: llm-credentials
+      description: Konflux Secret containing api-key for review and suite-level judging.
+    - name: llm-api-base
+      type: string
+      default: https://lite-llm-lite-llm.apps.ai5-devel.apps.eco-engineering.lab.eng.tlv2.redhat.com/v1
+      description: OpenAI-compatible review and judge API endpoint.
+    - name: llm-model
+      type: string
+      default: gemini-2.5-flash
+      description: Model for submission and optional skill review.
+    - name: agent-api-base
+      type: string
+      default: https://lite-llm-lite-llm.apps.ai5-devel.apps.eco-engineering.lab.eng.tlv2.redhat.com
+      description: Agent endpoint; Claude through LiteLLM uses the gateway root.
+    - name: skill-review
+      type: string
+      default: 'false'
+      description: Enable advisory LLM review of SKILL.md.
+    - name: insecure-ssl
+      type: string
+      default: 'true'
+      description: Restore internal evaluation endpoint TLS bypass for agents, judges, reviews, and the database route.
+    - name: submission-review
+      type: string
+      default: auto
+      description: Honor submission metadata (auto), enable review (on), or disable it (off).
+    - name: continue-on-tier1-failure
+      type: string
+      default: 'false'
+      description: Run selected trials despite blocking Tier 1 findings; retain failed verdicts.
+    - name: aeh-model-override
+      type: string
+      default: ''
+      description: Override the submission execution model.
+    - name: aeh-judge-model-override
+      type: string
+      default: ''
+      description: Override the submission judge model.
+    - name: aeh-kubeconfig-secret
+      type: string
+      default: agentic-plugins-konflux-sa-kubeconfig
+      description: Konflux Secret containing workload kubeconfig under key kubeconfig.
+    - name: workload-namespace
+      type: string
+      default: agentic-plugins-evaluation
+      description: Namespace for remote trial pods.
+    - name: workload-credentials-secret
+      type: string
+      default: llm-credentials
+      description: Existing workload Secret with native provider SDK keys.
+    - name: workload-service-account
+      type: string
+      default: ''
+      description: Trial service account; empty uses native AEH defaults.
+    - name: database-secret
+      type: string
+      default: ab-eval-db-credentials
+      description: Konflux Secret with database-url and optional database-tls-route-host.
+    - name: s3-secret
+      type: string
+      default: minio-credentials
+      description: Konflux Secret with endpoint-url, root-user, and root-password.
+    - name: s3-bucket
+      type: string
+      default: ab-eval-reports
+      description: S3 report bucket.
+    - name: compass-secret
+      type: string
+      default: compass-facts-api
+      description: Konflux Secret containing token for Compass publication.
+    - name: ca-bundle-configmap
+      type: string
+      default: trusted-ca-bundle
+      description: Optional trusted CA ConfigMap with ca-bundle.crt.
+    - name: otel-exporter-endpoint
+      type: string
+      default: ''
+      description: Optional OTLP/gRPC tracing endpoint.
+
+    - name: command-timeout
+      type: string
+      default: '7200'
+      description: Per-command AEH timeout in seconds.
+    - name: timeout-retries
+      type: string
+      default: '1'
+      description: Additional timeout-only attempts per AEH arm (0-5).
 
     results:
     - description: ""
@@ -159,11 +257,27 @@ spec:
     - description: ""
       name: CHAINS-GIT_COMMIT
       value: $(tasks.clone-repository.results.commit)
-    - description: Per-skill Tier A outputs from evaluate-skill; gate-tier-a-results enforces SUCCESS for every changed skill
-      name: TEST_OUTPUT_TIER_A
-      type: array
-      value:
-      - $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
+    - name: TEST_OUTPUT_TIER_A
+      type: string
+      description: Aggregated Tier 1 evaluation result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A)
+    - name: TEST_OUTPUT_TIER_B
+      type: string
+      description: Aggregated informational Tier 2 result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B)
+    - name: TEST_OUTPUT_PUBLICATION
+      type: string
+      description: Aggregated application persistence and OCI attachment result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION)
+    - name: TEST_OUTPUT
+      description: Aggregated blocking Tier 1 result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A)
+    - name: TEST_OUTPUT_TIER_B_AGGREGATE
+      description: Aggregated informational Tier 2 result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_B)
+    - name: TEST_OUTPUT_PUBLICATION_AGGREGATE
+      description: Aggregated required publication result.
+      value: $(tasks.evaluate-skill.results.TEST_OUTPUT_PUBLICATION)
     tasks:
     - name: init
       params:
@@ -563,12 +677,7 @@ spec:
         values:
         - "false"
 
-    # Fans out evaluate-skill over the skills that changed since their
-    # registered SHA, scoped to this PR build. Branches off
-    # clone-repository so it runs in parallel with the image build above.
-    # Needs a full-history clone to diff against an arbitrarily old
-    # registered SHA, so it does its own authenticated git clone (see
-    # discover-changed-skills.yaml's own header).
+    # Changed-skill discovery, CLI evaluation, result aggregation, and registration.
     - name: discover-changed-skills
       runAfter:
       - clone-repository
@@ -594,90 +703,84 @@ spec:
         value: password
       workspaces:
       - name: source
-        workspace: orchestrator-workspace
-
-    # Fans out aeh-skill-eval.yaml, once per changed skill. should-evaluate
-    # is hardcoded "false" so every leg's Tier B (LLM) chain never runs on
-    # a PR build.
+        workspace: shared-workspace
     - name: evaluate-skill
       runAfter:
       - discover-changed-skills
-      matrix:
-        params:
-        - name: submission-dir
-          value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      timeout: 22h
       taskRef:
         resolver: bundles
         params:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:0.8.1@sha256:aaf5d06843a90c93be5a9bce79526540b9083d4315905ae1dcf3a2c123e3bea5
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.1@sha256:6e8af83fe5949d05ee0f7da9a90a73f2d745cb7abec4b5f26436140623e447cd
         - name: kind
           value: task
       params:
+      - name: changed-skills
+        value: $(tasks.discover-changed-skills.results.changed-skills[*])
+      - name: command-timeout
+        value: $(params.command-timeout)
+      - name: timeout-retries
+        value: $(params.timeout-retries)
       - name: submission-revision
         value: $(params.revision)
       - name: source-artifact
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
-      - name: should-evaluate
-        value: "false"
-      - name: changed-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: harness-eval-version
-        value: $(params.HARNESS_EVAL_VERSION)
+      - name: tiers
+        value: $(params.tiers)
+      - name: persist
+        value: $(params.persist)
+      - name: persistence-required
+        value: $(params.persistence-required)
+      - name: evaluation-image
+        value: $(params.evaluation-image)
+      - name: llm-secret
+        value: $(params.llm-secret)
+      - name: llm-api-base
+        value: $(params.llm-api-base)
+      - name: llm-model
+        value: $(params.llm-model)
+      - name: agent-api-base
+        value: $(params.agent-api-base)
+      - name: insecure-ssl
+        value: $(params.insecure-ssl)
+      - name: skill-review
+        value: $(params.skill-review)
+      - name: submission-review
+        value: $(params.submission-review)
+      - name: continue-on-tier1-failure
+        value: $(params.continue-on-tier1-failure)
+      - name: aeh-model-override
+        value: $(params.aeh-model-override)
+      - name: aeh-judge-model-override
+        value: $(params.aeh-judge-model-override)
+      - name: aeh-kubeconfig-secret
+        value: $(params.aeh-kubeconfig-secret)
+      - name: workload-namespace
+        value: $(params.workload-namespace)
+      - name: workload-credentials-secret
+        value: $(params.workload-credentials-secret)
+      - name: workload-service-account
+        value: $(params.workload-service-account)
+      - name: database-secret
+        value: $(params.database-secret)
+      - name: s3-secret
+        value: $(params.s3-secret)
+      - name: s3-bucket
+        value: $(params.s3-bucket)
+      - name: compass-secret
+        value: $(params.compass-secret)
+      - name: ca-bundle-configmap
+        value: $(params.ca-bundle-configmap)
+      - name: otel-exporter-endpoint
+        value: $(params.otel-exporter-endpoint)
+      - name: aeh-image
+        value: $(params.trial-image)
       workspaces:
       - name: source
         workspace: shared-workspace
-
-    # Check the per-skill results after all Matrix legs finish. This gate
-    # emits no results; evaluate-skill is the sole source of evaluation output.
-    - name: gate-tier-a-results
-      runAfter:
-      - evaluate-skill
-      params:
-      # Use the discovery array that drives the matrix, rather than the
-      # matrix.length context variable, to count dynamically expanded skills.
-      - name: expected-skills
-        value: $(tasks.discover-changed-skills.results.changed-skills[*])
-      - name: eval-outcomes
-        value: $(tasks.evaluate-skill.results.TEST_OUTPUT_TIER_A[*])
-      taskSpec:
-        params:
-        - name: expected-skills
-          type: array
-        - name: eval-outcomes
-          type: array
-        steps:
-        - name: gate
-          image: registry.access.redhat.com/ubi9/python-311:latest
-          command: [python3, -c]
-          args:
-          - |
-            import json
-            import sys
-
-            separator = sys.argv.index("--")
-            expected = len(sys.argv[1:separator])
-            outcomes = sys.argv[separator + 1:]
-            if len(outcomes) != expected:
-                sys.exit(f"Tier A: expected {expected} skill results, received {len(outcomes)}")
-            failures = []
-            for index, raw in enumerate(outcomes):
-                try:
-                    outcome = json.loads(raw)
-                except ValueError:
-                    failures.append(f"Result {index + 1}: invalid JSON")
-                    continue
-                if not isinstance(outcome, dict) or outcome.get("result") != "SUCCESS":
-                    failures.append(f"Result {index + 1}: {outcome}")
-            for failure in failures:
-                print(failure, file=sys.stderr)
-            print(f"Tier A: {len(outcomes)} skill(s), {len(failures)} non-success result(s)")
-            sys.exit(1 if failures else 0)
-          - $(params.expected-skills[*])
-          - --
-          - $(params.eval-outcomes[*])
 
     workspaces:
     - name: git-auth
@@ -685,11 +788,7 @@ spec:
     - name: netrc
       optional: true
     - name: shared-workspace
-      description: >-
-        evaluate-skill matrix legs' shared PVC. Also used by
-        .tekton/skills-evaluation-push.yaml.
-    - name: orchestrator-workspace
-      description: Bookkeeping clone (discover-changed-skills only, on PR builds -- no update-registered-shas here). Kept separate from the matrix legs' workspace to avoid any collision with their internal LEG_DIR usage.
+      description: Discovery clone under repo/ and isolated CLI batch evidence under runs/.
   taskRunTemplate:
     serviceAccountName: build-pipeline-skills-evaluation
   workspaces:
@@ -702,12 +801,5 @@ spec:
         accessModes: [ReadWriteOnce]
         resources:
           requests:
-            storage: 1Gi
-  - name: orchestrator-workspace
-    volumeClaimTemplate:
-      spec:
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests:
-            storage: 256Mi
+            storage: 2Gi
 status: {}

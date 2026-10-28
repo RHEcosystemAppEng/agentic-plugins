@@ -368,3 +368,4 @@ The summary output format is designed to be:
 - **Complete**: All resource categories represented
 - **Auditable**: Chronological order preserved
 
+
