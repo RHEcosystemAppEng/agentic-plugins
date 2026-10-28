@@ -2,14 +2,14 @@
 title: Skill evaluation pipelines
 category: references
 tags: [ci, konflux, evaluation]
-last_updated: 2026-10-26
+last_updated: 2026-10-28
 ---
 
 # Skill evaluation pipelines
 
 The [PR pipeline](../.tekton/skills-evaluation-pull-request.yaml) and
-[push pipeline](../.tekton/skills-evaluation-push.yaml) call `aeh-skill-eval:2.0.0`
-once with the discovered changed-skills array. The installed CLI 0.4.0 evaluates
+[push pipeline](../.tekton/skills-evaluation-push.yaml) call `aeh-skill-eval:2.1.1`
+once with the discovered changed-skills array. The installed CLI 0.5.0 evaluates
 those skills in sequence through the existing single-skill workflow. There is no
 Matrix or per-skill task fanout. Separate pipeline runs remain allowed in parallel.
 The CLI owns validation, scans, reviews, trial execution, reports, application
@@ -19,6 +19,7 @@ builds, OCI attachment, result exposure, and eligible SHA registration.
 | Default | Pull request | Push to main |
 |---|---|---|
 | `tiers` | `1` | `auto`: `1,2` when the merged MR has the `evaluate` label; otherwise `1` |
+| `n-concurrent` | `2` | `2` |
 | `persist` | Empty | `postgres,s3` |
 | Skill LLM review | Disabled | Disabled unless `skill-review=true` |
 | OCI report attachment | Disabled | Attach reports to the built component image |
@@ -71,7 +72,7 @@ Skills without it cannot satisfy a requested Compass destination.
 
 | Parameters | Configuration |
 |---|---|
-| `evaluation-image`, `trial-image` | Digest-pinned `v1.0.1-runner` and the unchanged `v1.0-trial` release. The pipeline maps `trial-image` to the task's `aeh-image`. |
+| `evaluation-image`, `trial-image`, `n-concurrent` | Digest-pinned `v1.0.3-runner` (CLI 0.5.0) and `v1.0.2-trial`; two AEH trial cases may run concurrently per skill. The pipeline maps `trial-image` to the task's `aeh-image`. |
 | `llm-api-base`, `llm-model`, `llm-secret` | Review and suite-level judge settings. The LiteLLM OpenAI-compatible URL ends in `/v1`; the Secret supplies `api-key`. |
 | `agent-api-base` | Claude's Anthropic-compatible LiteLLM gateway root, without `/v1`. |
 | `skill-review`, `submission-review` | Optional skill review and submission review selection (`auto`, `on`, `off`). |
@@ -93,6 +94,14 @@ trusted by both controller clients and the trial SDKs using them.
 Runtime versions come from the selected images. There are no scanner-version,
 runner-selection, plaintext API-key, or evaluation-config filename parameters.
 The previous uppercase evaluation parameters are replaced by the names above.
+
+CLI 0.5.0 requires a fresh PostgreSQL evidence schema v2 database when `postgres`
+is selected; the old schema is not migrated or deleted. Results include each
+skill's plugin, source commit, built component image when available, arm and
+judge scores, pairwise outcomes, finding severities, and uploaded S3 report links.
+Plugin queries derive their summaries from the latest evaluation of each skill.
+S3 report keys use `<plugin>/<skill>/<run-id>/`; publication outcomes remain in
+`run.json`.
 
 ## Results and registration
 

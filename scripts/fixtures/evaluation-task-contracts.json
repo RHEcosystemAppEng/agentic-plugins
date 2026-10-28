@@ -1,12 +1,13 @@
 {
   "aeh-skill-eval": {
-    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.1@sha256:6e8af83fe5949d05ee0f7da9a90a73f2d745cb7abec4b5f26436140623e447cd",
+    "bundle": "quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.1@sha256:90295a08cf7e3b640dc9798a73c9eb75ed7827570ad24718927adcf16cf315bf",
     "params": {
       "changed-skills": "array",
       "submission-revision": "string",
       "source-artifact": "string",
       "evaluation-image": "string",
       "tiers": "string",
+      "n-concurrent": "string",
       "aeh-image": "string",
       "persist": "string",
       "persistence-required": "string",
@@ -51,7 +52,7 @@
       "source"
     ],
     "images": {
-      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-runner@sha256:cd70287e9cb68ab36b0f150635ed07c89cc2fbbdc910118d2efb27e52c95f77d",
+      "evaluation-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.3-runner@sha256:b8a57e6c7e265d3084f1877958023c46250ca0c3598ac3228e433260dca33466",
       "aeh-image": "quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-trial@sha256:374b28704de8562ae2d6130d84d8d33d99db7dfe9680315034b10db5308cc983"
     }
   },
