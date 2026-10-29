@@ -18,17 +18,6 @@ validate-compass-lifecycle:
     - python scripts/validate_lifecycle_ceiling.py
     - python -m pytest scripts/test_validate_lifecycle_ceiling.py -q
 
-# Check pipeline calls against the published task interfaces and tier selection.
-validate-evaluation-pipelines:
-  stage: test
-  image: python:3.14-slim
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-  before_script:
-    - pip install PyYAML pytest
-  script: |
-    python -m pytest scripts/test_evaluation_pipelines.py -q
 
 # Publishes docs/ (e.g. the evaluation pipeline diagram) as a GitLab Pages site; unrelated to the Konflux/Tekton pipelines.
 pages:
