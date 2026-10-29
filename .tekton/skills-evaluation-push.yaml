@@ -142,7 +142,7 @@ spec:
       description: Maximum AEH trial cases to run concurrently per skill evaluation.
     - name: persist
       type: string
-      default: postgres,s3
+      default: postgres,s3,compass
       description: 'Comma-separated application destinations: postgres,s3,compass; empty disables publication.'
     - name: persistence-required
       type: string
@@ -150,7 +150,7 @@ spec:
       description: Fail required publication gates when a selected destination fails.
     - name: evaluation-image
       type: string
-      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.3-runner@sha256:b8a57e6c7e265d3084f1877958023c46250ca0c3598ac3228e433260dca33466
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.4-runner@sha256:82f93d7ef21f57a335f94f94245fb8aad3cb9247caf5c55be0406aa7f5774b25
       description: Complete CLI runtime with installed Tier 1 scanners and unchanged AEH.
     - name: trial-image
       type: string
@@ -789,7 +789,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.1@sha256:90295a08cf7e3b640dc9798a73c9eb75ed7827570ad24718927adcf16cf315bf
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.2@sha256:242b707519e0ea149726de9414d73098128a835d7b6ca052dfaedf7c26d994c3
         - name: kind
           value: task
       params:
