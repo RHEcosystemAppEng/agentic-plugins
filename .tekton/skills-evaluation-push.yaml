@@ -136,6 +136,10 @@ spec:
       type: string
       default: auto
       description: auto follows the merged MR evaluate label; explicit 1, 2, or 1,2 overrides it.
+    - name: n-concurrent
+      type: string
+      default: '2'
+      description: Maximum AEH trial cases to run concurrently per skill evaluation.
     - name: persist
       type: string
       default: postgres,s3
@@ -146,7 +150,7 @@ spec:
       description: Fail required publication gates when a selected destination fails.
     - name: evaluation-image
       type: string
-      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-runner@sha256:cd70287e9cb68ab36b0f150635ed07c89cc2fbbdc910118d2efb27e52c95f77d
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.3-runner@sha256:b8a57e6c7e265d3084f1877958023c46250ca0c3598ac3228e433260dca33466
       description: Complete CLI runtime with installed Tier 1 scanners and unchanged AEH.
     - name: trial-image
       type: string
@@ -785,7 +789,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.0.1@sha256:6e8af83fe5949d05ee0f7da9a90a73f2d745cb7abec4b5f26436140623e447cd
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.1@sha256:90295a08cf7e3b640dc9798a73c9eb75ed7827570ad24718927adcf16cf315bf
         - name: kind
           value: task
       params:
@@ -801,6 +805,8 @@ spec:
         value: $(tasks.clone-repository.results.SOURCE_ARTIFACT)
       - name: tiers
         value: $(tasks.select-evaluation-tiers.results.tiers)
+      - name: n-concurrent
+        value: $(params.n-concurrent)
       - name: persist
         value: $(params.persist)
       - name: persistence-required

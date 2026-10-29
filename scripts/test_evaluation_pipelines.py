@@ -114,6 +114,8 @@ def test_evaluation_uses_explicit_tiers_and_secret_backed_credentials(pipeline):
     assert params["insecure-ssl"]["default"] == "true"
     assert values["insecure-ssl"] == "$(params.insecure-ssl)"
     assert params["evaluation-image"]["default"] == CONTRACTS["aeh-skill-eval"]["images"]["evaluation-image"]
+    assert params["n-concurrent"]["default"] == "2"
+    assert values["n-concurrent"] == "$(params.n-concurrent)"
     assert params["trial-image"]["default"] == CONTRACTS["aeh-skill-eval"]["images"]["aeh-image"]
     assert values["evaluation-image"] == "$(params.evaluation-image)"
     assert values["aeh-image"] == "$(params.trial-image)"
