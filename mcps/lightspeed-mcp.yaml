@@ -1,0 +1,192 @@
+apiVersion: mcp/v1beta1
+kind: MCPServer
+metadata:
+  namespace: ai5-marketplace
+  name: lightspeed-mcp
+  title: Red Hat Lightspeed MCP Server
+  description: >
+    Red Hat Lightspeed MCP server for vulnerability management, fleet inventory,
+    advisor recommendations, remediations, image builder, and lifecycle planning.
+    Provides access to Red Hat Lightspeed platform APIs via stdio container.
+  labels:
+    distribution: external
+  annotations:
+    backstage.io/source-location: >-
+      url:https://gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins/blob/main/rh-sre/mcps.json
+  tags:
+    - lightspeed
+    - insights
+    - vulnerability-management
+    - inventory
+    - mcp-server
+  links:
+    - url: https://github.com/RedHatInsights/insights-mcp
+      title: Upstream Repository
+      icon: github
+spec:
+  type: local
+  lifecycle: beta
+  owner: group:redhat/ai5-marketplace
+  system: default/agentic-plugins
+  primitives:
+    - type: tool
+      name: get_mcp_version
+      description: Get the Lightspeed MCP server version. Used as a connectivity test.
+    - type: tool
+      name: advisor__get_active_rules
+      description: Get Active Advisor Recommendations for Account
+    - type: tool
+      name: advisor__get_hosts_details_for_rule
+      description: Get Detailed System Information for Advisor Recommendation
+    - type: tool
+      name: advisor__get_hosts_hitting_a_rule
+      description: Get Systems Affected by Advisor Recommendation
+    - type: tool
+      name: advisor__get_recommendations_stats
+      description: Get Statistics of Recommendations Across Categories and Risks
+    - type: tool
+      name: advisor__get_rule_by_text_search
+      description: Find Advisor Recommendations by Text Search
+    - type: tool
+      name: advisor__get_rule_details
+      description: Get Detailed Advisor Recommendation Information
+    - type: tool
+      name: advisor__get_rule_from_node_id
+      description: Find Advisor Recommendations using Knowledge Base solution ID or article ID
+    - type: tool
+      name: content-sources__list_repositories
+      description: List repositories with filtering and pagination options.
+    - type: tool
+      name: image-builder__blueprint_compose
+      description: Compose an image from a blueprint UUID created with create_blueprint, get_blueprints.
+    - type: tool
+      name: image-builder__create_blueprint
+      description: Create a custom Linux image blueprint.
+    - type: tool
+      name: image-builder__get_blueprint_details
+      description: Get blueprint details.
+    - type: tool
+      name: image-builder__get_blueprints
+      description: Show user's image blueprints (saved image templates/configurations).
+    - type: tool
+      name: image-builder__get_compose_details
+      description: Get detailed information about a specific image build.
+    - type: tool
+      name: image-builder__get_composes
+      description: Get a list of all image builds (composes) with their UUIDs and basic status.
+    - type: tool
+      name: image-builder__get_distributions
+      description: Get the list of distributions available to build images with.
+    - type: tool
+      name: image-builder__get_openapi
+      description: Get OpenAPI spec. Use this to get details e.g for a new blueprint.
+    - type: tool
+      name: image-builder__get_org_id
+      description: Get the organization ID for RHEL image registration/subscription.
+    - type: tool
+      name: image-builder__update_blueprint
+      description: Update a blueprint.
+    - type: tool
+      name: inventory__find_host_by_name
+      description: Find a host by its hostname/display name.
+    - type: tool
+      name: inventory__get_host_details
+      description: Get detailed information for specific hosts by their IDs.
+    - type: tool
+      name: inventory__get_host_system_profile
+      description: Get detailed system profile information for specific hosts.
+    - type: tool
+      name: inventory__get_host_tags
+      description: Get tags for specific hosts.
+    - type: tool
+      name: inventory__get_workspace
+      description: Get details for one or more workspaces by ID.
+    - type: tool
+      name: inventory__list_hosts
+      description: List hosts with filtering and sorting options.
+    - type: tool
+      name: inventory__list_workspace_hosts
+      description: List hosts that belong to a workspace.
+    - type: tool
+      name: inventory__list_workspaces
+      description: List Inventory workspaces (console UI name for Inventory groups).
+    - type: tool
+      name: inventory__load_inventory_dashboard
+      description: Show, list, or display fleet inventory in an interactive dashboard.
+    - type: tool
+      name: planning__get_appstreams_lifecycle
+      description: Get Application Streams lifecycle information.
+    - type: tool
+      name: planning__get_relevant_appstreams
+      description: Get Application Streams relevant to the requester's inventory (includes lifecycle/support dates).
+    - type: tool
+      name: planning__get_relevant_rhel_lifecycle
+      description: Returns RHEL lifecycle information for systems in the requester's inventory.
+    - type: tool
+      name: planning__get_relevant_upcoming
+      description: List relevant upcoming package changes, deprecations, additions and enhancements to user's systems.
+    - type: tool
+      name: planning__get_rhel_lifecycle
+      description: Returns life cycle dates for all RHEL majors and minors.
+    - type: tool
+      name: planning__get_upcoming_changes
+      description: List upcoming package changes, deprecations, additions and enhancements.
+    - type: tool
+      name: rbac__get_all_access
+      description: Get access information for all Red Hat insights applications.
+    - type: tool
+      name: remediations__create_vuln_playbook
+      description: Create remediation playbook for given CVEs on given systems to mitigate vulnerabilities.
+    - type: tool
+      name: rhsm__get_activation_key
+      description: Get a specific activation key by name.
+    - type: tool
+      name: rhsm__get_activation_keys
+      description: Get the list of activation keys available to the authenticated user.
+    - type: tool
+      name: vulnerability__explain_cves
+      description: Explain why CVEs are affecting my environment.
+    - type: tool
+      name: vulnerability__get_cve
+      description: Get details about specific CVE.
+    - type: tool
+      name: vulnerability__get_cve_systems
+      description: Get list of systems affected by a given CVE.
+    - type: tool
+      name: vulnerability__get_cves
+      description: Get list of CVEs affecting the account.
+    - type: tool
+      name: vulnerability__get_openapi
+      description: Get Red Hat Lightspeed Vulnerability OpenAPI specification in JSON format.
+    - type: tool
+      name: vulnerability__get_system_cves
+      description: Get list of CVEs affecting a given system.
+    - type: tool
+      name: vulnerability__get_systems
+      description: Get list of systems in Red Hat Lightspeed Vulnerability inventory.
+    - type: tool
+      name: vulnerability__load_cve_dashboard
+      description: Show, list, or display CVEs — account-level or for a specific system — in an interactive dashboard.
+  packages:
+    - type: container
+      registry_name: quay.io
+      name: redhat-services-prod/insights-management-tenant/insights-mcp/red-hat-lightspeed-mcp
+      version: sha256:bdf2aeae8a534966416b0b38f9bf8740d9db4f7d435e93edc5066cf078a036fa
+      environment_variables:
+        - description: Red Hat Lightspeed service account client ID
+          name: LIGHTSPEED_CLIENT_ID
+        - description: Red Hat Lightspeed service account client secret
+          name: LIGHTSPEED_CLIENT_SECRET
+  remotes: []
+  dependsOn:
+    - system:default/agentic-plugins
+  dependencyOf:
+    - airesource:ai5-marketplace/rh-sre
+    - airesource:ai5-marketplace/cve-impact
+    - airesource:ai5-marketplace/cve-validation
+    - airesource:ai5-marketplace/fleet-inventory
+    - airesource:ai5-marketplace/mcp-lightspeed-validator
+    - airesource:ai5-marketplace/playbook-generator
+    - airesource:ai5-marketplace/remediation
+    - airesource:ai5-marketplace/remediation-verifier
+    - airesource:ai5-marketplace/system-context

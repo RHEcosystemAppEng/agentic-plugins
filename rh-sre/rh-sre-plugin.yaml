@@ -38,7 +38,7 @@ spec:
     - vulnerability-management
   agents: []
   dependsOn:
-    - mcpserver:redhat/red-hat-lightspeed-mcp-server
+    - mcpserver:ai5-marketplace/lightspeed-mcp
     - mcpserver:ai5-marketplace/ansible-automation-platform
   dependencyOf:
     - airesource:ai5-marketplace/cve-impact
