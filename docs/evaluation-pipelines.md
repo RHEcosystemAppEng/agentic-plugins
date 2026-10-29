@@ -142,14 +142,5 @@ Tier 2 was selected. PRs never register or push catalog revisions.
 The bot uses `[skip-evaluation]` to prevent recursive evaluation. The push
 pipeline also recognizes historical `[skip-fanout]` bookkeeping commits.
 
-## Validate changes locally
-
-```sh
-uv run --group dev pytest scripts/test_evaluation_pipelines.py -q
-```
-
-Tests check the released task interfaces, bundle pins, result references, sequential batch
-wiring, tier selection, and revision-bound registration handling. Interface snapshots live in
-`scripts/fixtures/evaluation-task-contracts.json`; refresh them from the released
-bundle definitions when upgrading task interfaces. These tests do not access a
-cluster, call models, build images, publish artifacts, or push commits.
+The evaluation pipelines are defined in the linked Tekton YAML files. Their task interfaces,
+bundle pins, result references, tier selection, and registration behavior are maintained there.
