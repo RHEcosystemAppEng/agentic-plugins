@@ -152,7 +152,7 @@ spec:
       description: Fail required publication gates when a selected destination fails.
     - name: evaluation-image
       type: string
-      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.4-runner@sha256:82f93d7ef21f57a335f94f94245fb8aad3cb9247caf5c55be0406aa7f5774b25
+      default: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.5-runner@sha256:961abe053e959ac0f4d3cf849cdd86f06a27368128ca902aaabced092932d12e
       description: Complete CLI runtime with installed Tier 1 scanners and unchanged AEH.
     - name: trial-image
       type: string
@@ -181,7 +181,7 @@ spec:
     - name: insecure-ssl
       type: string
       default: 'true'
-      description: Restore internal evaluation endpoint TLS bypass for agents, judges, reviews, and the database route.
+      description: Restore internal evaluation endpoint TLS bypass for agents, judges, reviews, Compass publishing, and the database route.
     - name: submission-review
       type: string
       default: auto
@@ -718,7 +718,7 @@ spec:
         - name: name
           value: aeh-skill-eval
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.2@sha256:242b707519e0ea149726de9414d73098128a835d7b6ca052dfaedf7c26d994c3
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:2.1.3@sha256:a1b6c84196f8f63bf8b530f25d6a3ba8167f2acbfefc4efb3de2fa31db3fb4b3
         - name: kind
           value: task
       params:
