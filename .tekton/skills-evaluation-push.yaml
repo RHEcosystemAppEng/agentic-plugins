@@ -138,7 +138,7 @@ spec:
       description: auto follows the merged MR evaluate label; explicit 1, 2, or 1,2 overrides it.
     - name: n-concurrent
       type: string
-      default: '2'
+      default: '1'
       description: Maximum AEH trial cases to run concurrently per skill evaluation.
     - name: persist
       type: string
