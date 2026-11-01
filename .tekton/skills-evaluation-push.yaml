@@ -142,7 +142,7 @@ spec:
       description: Maximum AEH trial cases to run concurrently per skill evaluation.
     - name: persist
       type: string
-      default: postgres,s3,compass
+      default: postgres,s3
       description: 'Comma-separated application destinations: postgres,s3,compass; empty disables publication.'
     - name: persistence-required
       type: string
