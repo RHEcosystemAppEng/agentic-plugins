@@ -689,7 +689,7 @@ spec:
         - name: name
           value: check-pr-label
         - name: bundle
-          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/check-pr-label:0.1.0@sha256:27196ca1f4bc04b570ff230e9ccbb174faf8beabd2240db7222c2f5cc2649eb6
+          value: quay.io/ecosystem-appeng/konflux-skill-evaluation/check-pr-label:0.2.1@sha256:01c867e65305a8cf0a7ec7dd66d87eaacac7ef9d8d70f027b819e8552f92c0ac
         - name: kind
           value: task
       params:
