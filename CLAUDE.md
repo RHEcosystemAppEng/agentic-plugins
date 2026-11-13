@@ -89,7 +89,7 @@ catalog-info.yaml (root Location)
 
 Plugin membership is `spec.skills` plus a matching `spec.includes` entry (`entityRef` and `type: skill`). Each skill `dependsOn` its plugin. Do not list child skills on the plugin's `dependencyOf`.
 
-Compass does not auto-generate inverse relations for the other edges (COMPASS-1288) — declare both sides. Use `dependsOn` / `dependencyOf` for skill→skill, skill→owned MCP, and plugin→owned MCP. Do not use `partOf` / `hasPart` on `AiResource` or `MCPServer`.
+Compass does not auto-generate inverse relations for the other edges (COMPASS-1288) — declare both sides. Use `dependsOn` / `dependencyOf` for skill→skill, skill→owned MCP, and plugin→owned MCP. Do not declare `partOf` / `hasPart` directly between `AiResource` / `MCPServer` entities. Exception: the Plugin/owned-MCP → System edge auto-generates `partOf`/`hasPart` from `spec.system` (confirmed live in prod and staging, Nov 2026) — do not add a redundant `dependsOn` for it.
 
 Full relationship matrix, bidirectional policy, entity ref formats, and file touch lists: [`.claude/skills/compass-manifest-maintenance/references/relationship-rules.md`](.claude/skills/compass-manifest-maintenance/references/relationship-rules.md). Use the **compass-manifest-maintenance** skill when adding or updating manifests. CI enforces structural rules via `scripts/validate_compass_manifests.py` (`make validate-compass-manifests`).
 
