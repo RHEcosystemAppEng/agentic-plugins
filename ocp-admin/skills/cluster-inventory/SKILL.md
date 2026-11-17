@@ -1,18 +1,9 @@
 ---
 name: cluster-inventory
-description: |
-  List and inspect OpenShift clusters across self-managed (OCP, SNO) and managed service (ROSA, ARO, OSD) deployments.
-
-  Returns cluster name, ID, version, status, platform, and creation date.
-
-  Use when:
-  - "List all clusters"
-  - "Show cluster status"
-  - "What clusters are available?"
-  - "Get details of cluster [name]"
-  - "Show cluster events for diagnostics"
-
-  Read-only operations. Does NOT modify clusters.
+description: >
+  List and inspect OpenShift clusters across self-managed (OCP, SNO) and
+  managed (ROSA, ARO, OSD) deployments. Read-only. Use when listing status,
+  details, or events. NOT for creating or modifying clusters.
 license: Apache-2.0
 model: inherit
 color: cyan
@@ -68,8 +59,13 @@ List and inspect OpenShift clusters across all types (OCP, SNO, ROSA, ARO, OSD).
 
 ## When to Use This Skill
 
-Use when:
+**User phrases**:
 - "List all clusters" / "Show my clusters" / "What clusters do I have?"
+- "Show cluster status" / "What clusters are available?"
+- "Get details of cluster [name]"
+- "Show cluster events for diagnostics"
+
+Use when:
 - User wants cluster status or installation progress
 - User needs detailed cluster info (version, config, hosts)
 - User wants to inspect cluster events for troubleshooting
