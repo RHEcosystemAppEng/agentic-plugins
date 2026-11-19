@@ -1,18 +1,10 @@
 ---
 name: vm-rebalance
-description: |
-  Orchestrate VM migrations across cluster nodes for load balancing, maintenance, and resource optimization.
-
-  Use when:
-  - "Move VM database-01 to worker-03"
-  - "Rebalance VMs to optimize CPU load"
-  - "Drain worker-02 for maintenance"
-  - "Automatically rebalance the cluster"
-
-  Supports Manual (user-driven) and Automatic (AI-driven) modes.
-
-  NOT for creating VMs (use vm-create) or lifecycle only (use vm-lifecycle-manager).
-
+description: >
+  Orchestrate VM migrations across nodes for load balancing, maintenance, and
+  optimization. Manual or automatic; live or cold migration. Use when moving
+  or rebalancing VMs. NOT for creating VMs (/vm-create) or start/stop only
+  (/vm-lifecycle-manager).
 license: Apache-2.0
 model: inherit
 color: yellow
@@ -68,15 +60,15 @@ Orchestrate VM migrations across OpenShift cluster nodes for load balancing, mai
 **User phrases:**
 - "Move VM database-01 to worker-03"
 - "Live migrate web-server to worker-05"
+- "Rebalance VMs to optimize CPU load" / "Balance CPU load across nodes"
 - "Drain worker-02 for maintenance"
-- "Balance CPU load across nodes"
 - "Automatically rebalance the cluster"
 
 **Do NOT use when:**
-- Creating VMs → `/vm-create`
-- Start/stop only → `/vm-lifecycle-manager`
-- Cloning VMs → `/vm-clone`
-- Deleting VMs → `/vm-delete`
+- Creating VMs → Use `/vm-create` instead
+- Start/stop or lifecycle only → Use `/vm-lifecycle-manager` instead
+- Cloning VMs → Use `/vm-clone` instead
+- Deleting VMs → Use `/vm-delete` instead
 
 ## Workflow
 

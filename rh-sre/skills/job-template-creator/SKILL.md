@@ -1,13 +1,10 @@
 ---
 name: job-template-creator
-description: |
-  Create AAP (Ansible Automation Platform) job templates for executing playbooks. Use when users request:
-  - "Create a job template for this playbook"
-  - "Set up a template to run remediation playbooks"
-  - "Configure AAP to execute this playbook"
-  - "Add a new job template for CVE remediation"
-  
-  This skill guides through adding playbooks to Git projects and creating job templates via AAP Web UI.
+description: >
+  Create AAP job templates for running Ansible playbooks, including CVE
+  remediation templates. Use when setting up a new template. NOT for executing
+  templates (/playbook-executor) or validating them
+  (/job-template-remediation-validator).
 model: inherit
 color: blue
 license: Apache-2.0
@@ -68,11 +65,18 @@ This skill documents both the **current manual workflow** and the **intended aut
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Create a job template for this playbook"
+- "Set up a template to run remediation playbooks"
+- "Configure AAP to execute this playbook"
+- "Add a new job template for CVE remediation"
+
 **Use this skill when you need**:
 - Create a new job template for a remediation playbook
 - Configure AAP to execute dynamically generated playbooks
 - Set up templates for CVE remediation workflows
 - Automate job template creation as part of remediation setup
+- Add playbooks to Git projects and create templates via the AAP Web UI
 
 **Do NOT use this skill when**:
 - Job templates already exist (use `/playbook-executor` skill instead)

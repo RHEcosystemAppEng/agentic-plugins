@@ -1,18 +1,9 @@
 ---
 name: vm-create
-description: |
-  Create new virtual machines in OpenShift Virtualization with automatic instance type resolution and OS selection.
-
-  Use when:
-  - "Create a new VM"
-  - "Deploy a virtual machine with [OS]"
-  - "Set up a VM in namespace [name]"
-  - "Provision a [size] VM"
-
-  This skill handles VM creation with intelligent defaults for OpenShift Virtualization.
-
-  NOT for managing existing VMs (use vm-lifecycle-manager or vm-delete instead).
-
+description: >
+  Create new virtual machines in OpenShift Virtualization with automatic
+  instance type resolution, OS selection, and defaults. Use when provisioning
+  new VMs. NOT for managing existing VMs (/vm-lifecycle-manager, /vm-delete).
 license: Apache-2.0
 model: inherit
 color: green
@@ -64,15 +55,16 @@ Create virtual machines in OpenShift Virtualization using the `vm_create` tool f
 - Provisioning VMs with specific storage requirements
 
 **User phrases:**
-- "Create a Fedora VM in namespace vms"
-- "Deploy a medium Ubuntu VM with 100Gi disk"
-- "Set up a RHEL VM called database-01"
+- "Create a new VM" / "Create a Fedora VM in namespace vms"
+- "Deploy a virtual machine with [OS]"
+- "Set up a VM in namespace [name]" / "Set up a RHEL VM called database-01"
+- "Provision a [size] VM" / "Deploy a medium Ubuntu VM with 100Gi disk"
 - "/vm-create" (explicit command)
 
 **Do NOT use when:**
-- Start/stop existing VMs → Use `/vm-lifecycle-manager`
-- List VMs → Use `/vm-inventory`
-- Delete VMs → Use `/vm-delete`
+- Managing existing VMs (start/stop) → Use `/vm-lifecycle-manager` instead
+- List VMs → Use `/vm-inventory` instead
+- Delete VMs → Use `/vm-delete` instead
 
 ## Workflow
 

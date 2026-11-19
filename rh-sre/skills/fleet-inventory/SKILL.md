@@ -1,21 +1,9 @@
 ---
 name: fleet-inventory
-description: |
-  Query and display Red Hat Lightspeed managed system inventory. This skill focuses on discovery and listing only - for remediation actions, transition to the `/remediation` skill.
-
-  Use when:
-  - "Show the managed fleet"
-  - "List all systems registered in Lightspeed"
-  - "What systems are affected by CVE-X?"
-  - "How many RHEL 8 systems do we have?"
-  - "Show me production systems"
-
-  **When NOT to use this skill** (use `/remediation` skill instead):
-  - "Remediate CVE-X on these systems"
-  - "Create a playbook for..."
-  - "Patch system Y"
-
-  This skill orchestrates MCP tools from lightspeed-mcp for fleet visibility and system inventory management.
+description: >
+  Query Red Hat Lightspeed managed system inventory: hosts, details,
+  CVE-affected systems, and fleet counts. Discovery and listing only. Use
+  when listing or counting systems. NOT for remediation (/remediation).
 model: inherit
 color: blue
 license: Apache-2.0
@@ -52,6 +40,13 @@ See **Step 0** in the Workflow section below for implementation details.
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Show the managed fleet"
+- "List all systems registered in Lightspeed"
+- "What systems are affected by CVE-X?"
+- "How many RHEL 8 systems do we have?"
+- "Show me production systems"
+
 **Use this skill directly when you need**:
 - List all systems registered in Red Hat Lightspeed
 - Show systems affected by specific CVEs
@@ -60,7 +55,10 @@ See **Step 0** in the Workflow section below for implementation details.
 - Count systems matching criteria
 - Verify system registration status
 
-**Use the `/remediation` skill when you need**:
+**Do NOT use when** (use `/remediation` instead):
+- "Remediate CVE-X on these systems"
+- "Create a playbook for..."
+- "Patch system Y"
 - Remediate vulnerabilities on systems
 - Generate or execute playbooks
 - Perform infrastructure changes

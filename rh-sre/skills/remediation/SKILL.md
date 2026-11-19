@@ -1,22 +1,9 @@
 ---
 name: remediation
-description: |
-  **CRITICAL**: Use this skill for ALL CVE remediation workflows. DO NOT use individual skills piecemeal for end-to-end remediation.
-
-  Use when users request:
-  - CVE remediation playbooks or security patch deployment
-  - Multi-step remediation (validation → context → playbook → execution)
-  - Batch remediation across multiple systems or CVEs
-  - End-to-end CVE management (analysis + remediation + verification)
-  - Prioritizing and remediating CVEs (not just listing them)
-  - Emergency security response with immediate remediation plans
-
-  DO NOT use for simple queries:
-  - "List critical CVEs" → Use `/cve-impact` skill
-  - "What's the CVSS score for CVE-X?" → Use `/cve-impact` or `/cve-validation`
-  - Standalone impact analysis without remediation → Use `/cve-impact`
-
-  This skill orchestrates 6 specialized skills (cve-impact, cve-validation, system-context, playbook-generator, playbook-executor, remediation-verifier) for complete remediation workflows.
+description: >
+  End-to-end CVE remediation (validate → context → playbook → execute →
+  verify). Use when remediating CVEs instead of calling child skills
+  piecemeal. NOT for CVE listing or impact-only analysis (/cve-impact).
 model: inherit
 color: red
 metadata:
@@ -48,13 +35,19 @@ End-to-end CVE remediation workflow. Orchestrates specialized skills for validat
 
 ## When to Use This Skill
 
+**CRITICAL**: Use this skill for ALL CVE remediation workflows. Do NOT use individual skills piecemeal for end-to-end remediation.
+
 **Use this skill when**:
 - User requests CVE remediation (playbook creation, patching, deployment)
-- Full workflow needed: analysis → validation → playbook → execution → verification
-- Batch remediation across multiple CVEs or systems
+- Multi-step remediation (validation → context → playbook → execution)
+- Batch remediation across multiple systems or CVEs
+- End-to-end CVE management (analysis + remediation + verification)
+- Prioritizing and remediating CVEs (not just listing them)
+- Emergency security response with immediate remediation plans
 
 **Do NOT use when**:
-- User only wants CVE listing or impact analysis → Use `/cve-impact`
+- "List critical CVEs" / standalone impact analysis → Use `/cve-impact`
+- "What's the CVSS score for CVE-X?" → Use `/cve-impact` or `/cve-validation`
 - User only wants CVE validation → Use `/cve-validation`
 - User only wants playbook generation (no execution) → Use `/playbook-generator` directly
 
