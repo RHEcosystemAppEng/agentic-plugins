@@ -1,18 +1,10 @@
 ---
 name: cluster-report
-description: |
-  Generate a consolidated health report across multiple OpenShift clusters.
-  Verifies each kubeconfig context is a genuine OpenShift cluster before
-  reporting. Non-OpenShift contexts are skipped by default.
-  Collects node resources (CPU, memory, GPUs), namespace counts, and pod
-  status into a single comparison view.
-  Use when:
-  - "Show me a report across all clusters"
-  - "Compare cluster health"
-  - "Multi-cluster status overview"
-  - "How are my clusters doing?"
-  - "Include all clusters including non-OpenShift" (override default filter)
-  NOT for single-cluster deep-dives or troubleshooting specific pods.
+description: >
+  Generate a consolidated health report across multiple OpenShift clusters:
+  node CPU/memory/GPUs, namespace counts, and pod status. Skips non-OpenShift
+  kubeconfig contexts by default. Use when comparing fleet health. NOT for
+  single-cluster deep-dives.
 license: Apache-2.0
 model: inherit
 color: cyan
@@ -82,13 +74,21 @@ This skill uses `openshift-administration` MCP server exclusively. This server p
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Show me a report across all clusters"
+- "Compare cluster health"
+- "Multi-cluster status overview"
+- "How are my clusters doing?"
+- "Include all clusters including non-OpenShift" (overrides the default filter)
+
 **Use when**:
 - Comparing resource utilization across clusters
 - Getting a fleet-wide health overview
 - Preparing capacity planning reports
 
 **Do NOT use when**:
-- Debugging a specific pod or workload (use `/debug-pod`)
+- Single-cluster deep-dives → Use `/cluster-inventory` instead
+- Debugging a specific pod or workload → Use `/debug-pod` instead
 
 ## Workflow
 

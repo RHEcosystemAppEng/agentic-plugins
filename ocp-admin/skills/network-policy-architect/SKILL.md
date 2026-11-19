@@ -1,22 +1,10 @@
 ---
 name: network-policy-architect
-description: |
-  Design and validate Kubernetes NetworkPolicies following Zero Trust
-  principles (NIST SP 800-207). Two-tier analysis — architecture review
-  then live cluster verification — produces a verified implementation
-  plan with apply-and-verify results.
-
-  Use when:
-  - "Create NetworkPolicies for my namespace"
-  - "Audit network isolation for this workload"
-  - "Design network segmentation for a new application"
-  - "Verify NetworkPolicies implement Zero Trust"
-  - User mentions "network policy", "microsegmentation", "default-deny"
-
-  NOT for Admin Network Policy (ANP) cluster-wide rules — those are
-  cluster-admin infrastructure guardrails, not application-level
-  microsegmentation. NOT for CNI plugin configuration or Multus
-  secondary networks.
+description: >
+  Design and verify Kubernetes NetworkPolicies using Zero Trust (NIST SP
+  800-207) via architecture analysis then live apply-and-verify. Use when
+  creating or auditing namespace NetworkPolicies. NOT for Admin Network
+  Policy, CNI, or Multus.
 license: Apache-2.0
 model: inherit
 color: red
@@ -80,6 +68,13 @@ When prerequisites fail:
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Create NetworkPolicies for my namespace"
+- "Audit network isolation for this workload"
+- "Design network segmentation for a new application"
+- "Verify NetworkPolicies implement Zero Trust"
+- Mentions of "network policy", "microsegmentation", "default-deny"
+
 Use when:
 - Creating NetworkPolicies for a Kubernetes/OpenShift namespace
 - Auditing existing network isolation for a workload
@@ -88,7 +83,7 @@ Use when:
 - Implementing default-deny with per-pod allow rules
 
 Do NOT use when:
-- Configuring Admin Network Policies (ANPs) — those are cluster-admin infrastructure guardrails
+- Configuring Admin Network Policies (ANPs) — those are cluster-admin infrastructure guardrails for cluster-wide rules, not application-level microsegmentation
 - Configuring CNI plugins, Multus, or SR-IOV — use cluster-level networking skills
 - Troubleshooting pod connectivity without existing policies — diagnose first, then design
 - Managing firewall rules outside the cluster — this skill covers Kubernetes NetworkPolicy API only

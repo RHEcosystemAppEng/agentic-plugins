@@ -297,8 +297,8 @@ kubectl config rename-context old-name new-name
 **No restart needed**: Changes to KUBECONFIG context are immediate
 
 **Workflow**:
-1. Merge kubeconfigs → `~/.kube/config`
-2. Set `KUBECONFIG=~/.kube/config`
+1. Merge kubeconfigs into a single kubeconfig file
+2. Point `KUBECONFIG` at that merged file
 3. Use `kubectl config use-context` to switch
 4. `oc` commands and cluster operations use new context automatically
 
@@ -385,8 +385,8 @@ export KUBECONFIG=/tmp/cluster-2/kubeconfig
 ### Recommended Workflow
 
 **For multiple clusters**:
-1. Merge kubeconfigs → `~/.kube/config`
-2. Set `KUBECONFIG=~/.kube/config` permanently
+1. Merge kubeconfigs into a single kubeconfig file
+2. Point `KUBECONFIG` at that merged file in the shell profile
 3. Use `kubectl config use-context` to switch
 4. No MCP restart needed
 

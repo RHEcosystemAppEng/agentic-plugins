@@ -1,22 +1,9 @@
 ---
 name: cluster-creator
-description: |
-  End-to-end OpenShift cluster creation using Red Hat Assisted Installer.
-  Handles Single-Node OpenShift (SNO) and HA multi-node clusters on baremetal, vsphere, oci, nutanix.
-
-  Use when:
-  - "Create a new OpenShift cluster"
-  - "Install OpenShift on my servers"
-  - "Set up a single-node cluster for edge deployment"
-  - "Deploy a production HA cluster"
-
-  Complete workflow: cluster definition, ISO generation, host discovery/validation, role assignment,
-  network configuration (VIPs, static networking), installation monitoring, credential retrieval.
-
-  NOT for:
-  - Listing existing clusters → Use `/cluster-inventory` skill
-  - Modifying running clusters → Out of scope (Day-2 operations require direct cluster access)
-  - Cluster upgrades (not yet supported)
+description: >
+  Create self-managed OpenShift clusters (SNO and HA) on baremetal, vsphere,
+  oci, or nutanix using the Red Hat Assisted Installer. Use when installing a
+  new cluster. NOT for listing (/cluster-inventory), day-2 changes, or upgrades.
 license: Apache-2.0
 model: inherit
 color: green
@@ -81,17 +68,26 @@ This skill uses `openshift-self-managed` MCP server exclusively. This server con
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Create a new OpenShift cluster"
+- "Install OpenShift on my servers"
+- "Set up a single-node cluster for edge deployment"
+- "Deploy a production HA cluster"
+
 **Use when**:
 - Creating new OpenShift cluster from scratch
 - Deploying SNO for edge/development
 - Setting up production HA cluster
 - Have servers ready for OpenShift installation
 
+**Complete workflow**: cluster definition, ISO generation, host discovery/validation, role assignment, network configuration (VIPs, static networking), installation monitoring, credential retrieval.
+
 **Do NOT use when**:
 - Listing/inspecting clusters → Use `/cluster-inventory` skill
+- Modifying running clusters → Out of scope (Day-2 operations require direct cluster access)
 - Managing workloads → Out of scope (use MCP tools or CLI with credentials from this skill)
 - Troubleshooting → Use `/cluster-inventory` skill
-- Upgrading clusters (not supported)
+- Cluster upgrades (not yet supported)
 
 ---
 

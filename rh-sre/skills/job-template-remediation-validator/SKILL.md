@@ -1,15 +1,10 @@
 ---
 name: job-template-remediation-validator
-description: |
-  Verify an AAP job template meets requirements for executing CVE remediation playbooks.
-
-  Use when:
-  - "Does this job template support remediation playbooks?"
-  - "Validate job template X for CVE remediation"
-  - "Check if template is ready for playbook-executor"
-  - Before playbook-executor selects a template
-
-  NOT for: AAP MCP connectivity (use `/mcp-aap-validator`), creating templates (use `/job-template-creator`).
+description: >
+  Verify an AAP job template meets CVE remediation playbook requirements. Use
+  when checking a template before /playbook-executor. NOT for AAP MCP
+  connectivity (/mcp-aap-validator) or creating templates
+  (/job-template-creator).
 model: inherit
 color: blue
 license: Apache-2.0
@@ -57,6 +52,10 @@ If prerequisites are not met:
 ## When to Use This Skill
 
 **Use this skill when**:
+- "Does this job template support remediation playbooks?"
+- "Validate job template X for CVE remediation"
+- "Check if template is ready for playbook-executor"
+- Before playbook-executor selects a template
 - Verifying a job template before playbook execution
 - Checking if a template meets remediation requirements
 - Auditing existing templates for remediation readiness
