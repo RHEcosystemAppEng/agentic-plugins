@@ -28,6 +28,8 @@ spec:
     value: '{{source_url}}'
   - name: revision
     value: '{{revision}}'
+  - name: target-branch
+    value: '{{target_branch}}'
   - name: output-image
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/skills-evaluation:{{revision}}
   - name: dockerfile
@@ -121,6 +123,10 @@ spec:
       type: string
 
     # Evaluation selection, runtime images, endpoints, and Secret references.
+    - name: target-branch
+      type: string
+      default: main
+      description: Destination branch of the merged MR. Required by check-pr-label 0.2.1 when tiers=auto.
     - name: tiers
       type: string
       default: auto
@@ -679,6 +685,8 @@ spec:
       params:
       - name: current-sha
         value: $(params.revision)
+      - name: target-branch
+        value: $(params.target-branch)
       - name: label-name
         value: evaluate
       - name: gitlab-server-url
