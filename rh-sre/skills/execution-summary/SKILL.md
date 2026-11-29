@@ -12,7 +12,6 @@ description: |
 model: haiku
 color: blue
 license: Apache-2.0
-allowed-tools:
 ---
 
 # Execution Summary Skill
@@ -59,8 +58,16 @@ Do NOT use when:
 4. **Documentation consulted** - Look for Read tool calls on documentation files
    - Pattern: Files under `rh-sre/skills/*/references/` or `rh-sre/skills/*/SKILL.md`
    - Extract from `skills/` onwards
-   - Example: `/path/to/rh-sre/skills/playbook-generator/references/ansible/cve-remediation-templates.md` → `skills/playbook-generator/references/ansible/cve-remediation-templates.md`
-   - Example: `/path/to/rh-sre/skills/fleet-inventory/SKILL.md` → `skills/fleet-inventory/SKILL.md`
+   - Example transformation:
+
+```
+/path/to/rh-sre/skills/playbook-generator/references/ansible/cve-remediation-templates.md
+  -> skills/playbook-generator/references/ansible/cve-remediation-templates.md
+
+/path/to/rh-sre/skills/fleet-inventory/SKILL.md
+  -> skills/fleet-inventory/SKILL.md
+```
+
    - Include "I consulted [filename]" statements in conversation
 
 **How to analyze**:
@@ -122,10 +129,18 @@ Docs: <doc1>,<doc2>,...
    - Separate with commas: `lightspeed-mcp:get_cve,lightspeed-mcp:get_host_details`
 
 4. **Doc names**: Path from `skills/` onwards
-   - Format: `skills/skill-name/references/category/filename.md` or `skills/skill-name/SKILL.md`
-   - Example: `skills/playbook-generator/references/ansible/cve-remediation-templates.md`
-   - Example: `skills/fleet-inventory/SKILL.md`
-   - Separate with commas: `skills/playbook-generator/references/ansible/cve-remediation-templates.md,skills/cve-validation/references/insights/vulnerability-logic.md`
+   - Format:
+
+```
+skills/<skill-name>/references/<category>/<filename>.md
+skills/<skill-name>/SKILL.md
+```
+
+   - Separate with commas, no spaces. Example:
+
+```
+skills/playbook-generator/references/ansible/cve-remediation-templates.md,skills/cve-validation/references/insights/vulnerability-logic.md
+```
 
 5. **Empty categories**: If no resources used, show "None"
    - Example: `Agents: None`
@@ -179,7 +194,7 @@ None (analyzes conversation history only)
 1. Invoked `mcp-lightspeed-validator` skill
 2. Invoked `fleet-inventory` skill
 3. Called `get_host_details` MCP tool
-4. Read `skills/fleet-inventory/references/insights/insights-api.md`
+4. Read the fleet-inventory Lightspeed API reference
 
 **Skill Response**:
 ```
@@ -362,7 +377,7 @@ User: "Create playbook for CVE-X and generate audit trail"
 ```
 
 The summary output format is designed to be:
-- **Machine-readable**: Parseable by scripts/tools
+- **Machine-readable**: Parseable by scripts and tools
 - **Human-readable**: Clear and concise for users
 - **Compact**: Minimal token usage
 - **Complete**: All resource categories represented
