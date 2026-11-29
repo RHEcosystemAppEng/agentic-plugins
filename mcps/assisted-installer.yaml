@@ -6,10 +6,8 @@ metadata:
   title: OpenShift Assisted Installer MCP Server
   description: >
     Red Hat Assisted Installer MCP server for OpenShift cluster lifecycle
-    management. Supports both self-managed clusters (OCP, SNO) via the
-    Assisted Installer API and managed service clusters (ROSA, ARO, OSD)
-    via the OCM API. Handles creation, configuration, installation, and
-    credential retrieval.
+    management. Supports self-managed clusters (OCP, SNO) via the
+    Assisted Installer API. Handles creation, configuration, installation, and credential retrieval.
   labels:
     distribution: external
   annotations:

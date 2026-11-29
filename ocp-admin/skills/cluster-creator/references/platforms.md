@@ -50,7 +50,7 @@ The `cluster-inventory` skill uses different Red Hat APIs depending on the platf
 | **ARO** | Managed Service | OCM (Clusters Management) | `/api/clusters_mgmt/v1` |
 | **OSD** | Managed Service | OCM (Clusters Management) | `/api/clusters_mgmt/v1` |
 
-**Note**: The `cluster-inventory` skill automatically queries BOTH APIs and merges results to provide a unified view of all your OpenShift clusters regardless of type.
+**Note**: The `cluster-inventory` skill queries the self-managed API.
 
 ---
 

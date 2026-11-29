@@ -74,7 +74,7 @@ spec:
     - name: Fleet visibility
       description: |
         User: "List everything in my Red Hat account and flag stale check-ins"
-        - `/cluster-inventory` returns self-managed and managed clusters with metadata for triage
+        - `/cluster-inventory` returns self-managed clusters with metadata for triage
     - name: Multi-cluster health
       description: |
         User: "Summarize node and pod health for every OpenShift context in my kubeconfig"

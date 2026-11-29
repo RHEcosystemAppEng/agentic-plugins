@@ -39,7 +39,6 @@ This skill uses `openshift-administration` MCP server exclusively. This server p
 |------------|---------------------|---------|---------------|
 | `openshift-administration` | ✅ YES | Multi-cluster reporting, resource queries via KUBECONFIG | OpenShift, Kubernetes |
 | `openshift-self-managed` | ❌ NO (used by cluster-creator) | Cluster creation via Assisted Installer | OCP, SNO |
-| `openshift-ocm-managed` | ❌ NO (used by cluster-inventory) | Managed service cluster listing | ROSA, ARO, OSD |
 
 **Required MCP Tools** (all from `openshift-administration` server):
 - `configuration_contexts_list` — list all kubeconfig contexts and server URLs
@@ -359,7 +358,7 @@ Would you like to:
 ### Required MCP Servers
 - `openshift-administration` - Multi-cluster administration and reporting
 
-**Important**: This skill uses ONLY `openshift-administration` MCP server for querying existing cluster resources via KUBECONFIG. The cluster creation/inventory servers (`openshift-self-managed`, `openshift-ocm-managed`) are not needed for this skill as it operates on already-configured clusters.
+**Important**: This skill uses ONLY `openshift-administration` MCP server for querying existing cluster resources via KUBECONFIG. The cluster creation/inventory servers (`openshift-self-managed`) are not needed for this skill as it operates on already-configured clusters.
 
 ### Required MCP Tools
 - `configuration_contexts_list` (from openshift-administration) — list all kubeconfig contexts and server URLs

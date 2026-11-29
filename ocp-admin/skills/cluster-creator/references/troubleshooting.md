@@ -101,11 +101,12 @@ If OFFLINE_TOKEN is missing or invalid:
    ```
 
 5. **Test MCP server connection**:
+   `INVENTORY_URL` supplies the Assisted Service API base URL in `<scheme>://<hostname>[:port]` format, for example `https://api.openshift.com/`. The MCP server's Assisted Service client library automatically adds the URL path required by each tool.
    ```bash
    podman run --rm -i --network=host \
      -e "TRANSPORT=stdio" \
      -e "OFFLINE_TOKEN=${OFFLINE_TOKEN}" \
-     -e "INVENTORY_URL=https://api.openshift.com/api/assisted-install/" \
+     -e "INVENTORY_URL=https://api.openshift.com" \
      -e "PULL_SECRET_URL=https://api.openshift.com/api/accounts_mgmt/v1/access_token" \
      quay.io/ecosystem-appeng/assisted-service-mcp:latest
    ```
