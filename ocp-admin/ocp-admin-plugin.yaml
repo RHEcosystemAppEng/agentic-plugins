@@ -9,9 +9,9 @@ metadata:
     including cluster lifecycle management, multi-cluster operations,
     workload orchestration, and security policies.
   summary: |
-    The ocp-admin collection covers Assisted Installer cluster creation, multi-cluster discovery across self-managed and managed
-    OpenShift, kubeconfig-backed fleet health reporting, and security validation for Red Hat container images and CoreOS using
-    official SBOMs and VEX data. Use AGENTS.md intent routing to pick the right skill.
+    The ocp-admin collection covers Assisted Installer cluster creation, discovery of self-managed OpenShift
+    clusters (OCP and SNO), kubeconfig-backed fleet health reporting, and security validation for Red Hat
+    container images and CoreOS using official SBOMs and VEX data. Use AGENTS.md intent routing to pick the right skill.
   tags:
     - ai-skill
     - openshift

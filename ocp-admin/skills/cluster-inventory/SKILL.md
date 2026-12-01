@@ -71,10 +71,20 @@ Use when:
 
 **Supported Cluster Types**: OCP and SNO (self-managed clusters)
 
+**Managed clusters (ROSA, ARO, OSD) — not supported**:
+
+If the user asks to list ROSA, ARO, OSD, "managed service" clusters, or "everything in my Red Hat account" including managed OpenShift:
+
+1. Do **not** call `list_clusters` expecting OCM/managed results.
+2. Reply that this plugin inventories **self-managed clusters only** (OCP and SNO) via Assisted Installer.
+3. Direct them to https://console.redhat.com/openshift for ROSA/ARO/OSD.
+4. If Assisted Installer returns no clusters, say there are no self-managed clusters in scope — do **not** suggest checking OCM or merging APIs.
+
 Do NOT use when:
 - Create cluster → Use `/cluster-creator` skill
 - Modify cluster → Use cluster management skills
 - Delete cluster → Use cluster deletion skill
+- ROSA / ARO / OSD inventory → Out of scope (console link above)
 
 ---
 
