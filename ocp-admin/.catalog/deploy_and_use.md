@@ -43,9 +43,9 @@ lola list
 
 ### Step 2: Configure environment variables
 
-The pack uses three MCP servers, each requiring specific credentials passed as environment variables. **Never hardcode tokens or paths — always use environment variables.**
+The pack uses two MCP servers, each requiring specific credentials passed as environment variables. **Never hardcode tokens or paths — always use environment variables.**
 
-**For cluster creation and inventory** (`openshift-self-managed`, `openshift-ocm-managed`):
+**For cluster creation and inventory** (`openshift-self-managed`):
 
 1. Go to [https://cloud.redhat.com/openshift/token](https://cloud.redhat.com/openshift/token)
 2. Click **Load token** → **Copy to clipboard**

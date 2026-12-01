@@ -26,13 +26,13 @@ maturity: GREEN
 description: Automation capabilities for OpenShift Container Platform cluster management, workload orchestration,
   security validation, and operational tasks including CVE validation for container images and CoreOS.
 summary: |
-  The ocp-admin collection covers Assisted Installer cluster creation, multi-cluster discovery across self-managed and managed
-  OpenShift, kubeconfig-backed fleet health reporting, and security validation for Red Hat container images and CoreOS using
-  official SBOMs and VEX data. Use AGENTS.md intent routing to pick the right skill.
+  The ocp-admin collection covers Assisted Installer cluster creation, discovery of self-managed OpenShift
+  clusters (OCP and SNO), kubeconfig-backed fleet health reporting, and security validation for Red Hat
+  container images and CoreOS using official SBOMs and VEX data. Use AGENTS.md intent routing to pick the right skill.
 contents:
   description: |
     The pack provides eight skills for cluster lifecycle, fleet visibility, security validation, and network
-    security on OpenShift, using Assisted Installer and OCM APIs for cluster management, read-only cluster APIs
+    security on OpenShift. It uses the Assisted Installer API for self-managed cluster management, read-only cluster APIs
     for consolidated reports, Python helper scripts for CVE/SBOM/VEX-based security validation, and MCP-based
     NetworkPolicy design with live cluster verification.
   skills:
@@ -48,16 +48,16 @@ contents:
       - Drives Assisted Installer flows with explicit approval for VIPs, host roles, and install triggers.
       - Surfaces installation events and validation errors until the cluster reaches ready state.
   - name: cluster-inventory
-    description: List and inspect OpenShift clusters across self-managed (OCP, SNO) and managed service (ROSA, ARO, OSD) deployments.
+    description: List and inspect self-managed OpenShift clusters (OCP and SNO).
     summary_markdown: |
-      List clusters, versions, platforms, and status from OCM and Assisted Installer contexts using a single offline token workflow.
+      List self-managed clusters, versions, platforms, and status through the Assisted Installer API using an offline token.
       **Use when:**
       - "List all clusters"
       - "Show cluster status"
       - "What clusters are available?"
       **What it does:**
-      - Returns identifiers, versions, platforms, and creation metadata for fleet visibility.
-      - Separates self-managed versus managed-service clusters for the right API path.
+      - Returns identifiers, versions, platforms, and creation metadata for self-managed cluster visibility.
+      - Lists self-managed OCP and SNO clusters through the Assisted Installer API.
   - name: cluster-report
     description: Consolidated health report across kubeconfig contexts, skipping non-OpenShift contexts by default.
     summary_markdown: |
@@ -124,9 +124,9 @@ contents:
   - user_request: '"Create cluster" or "install OpenShift with Assisted Installer"'
     skill_to_use: cluster-creator
     reason: Provisions SNO or HA clusters and monitors install through completion.
-  - user_request: '"List clusters" or "cluster status in OCM/ROSA"'
+  - user_request: '"List self-managed clusters" or "cluster status in Assisted Installer"'
     skill_to_use: cluster-inventory
-    reason: Inventory across managed and self-managed targets with consistent fields.
+    reason: Inventory across self-managed targets with consistent fields.
   - user_request: '"Fleet health" or "multi-cluster report from kubeconfig"'
     skill_to_use: cluster-report
     reason: Read-only aggregation after OpenShift context verification.
@@ -156,7 +156,7 @@ sample_workflows:
 - name: Fleet visibility
   workflow: |
     User: "List everything in my Red Hat account and flag stale check-ins"
-    - `/cluster-inventory` returns self-managed and managed clusters with metadata for triage
+    - `/cluster-inventory` returns self-managed clusters with metadata for triage
 - name: Multi-cluster health
   workflow: |
     User: "Summarize node and pod health for every OpenShift context in my kubeconfig"
