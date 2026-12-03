@@ -13,7 +13,7 @@
     "Vulnerability Management"
   ],
   "contents": {
-    "description": "The plugin provides nine skills for cluster lifecycle, hosted control planes, fleet visibility, security\nvalidation, and network security on OpenShift, using Assisted Installer and OCM APIs for cluster management,\nthe hypershift/hcp CLI for provider-neutral hosted-cluster lifecycle, read-only cluster APIs for consolidated\nreports, Python helper scripts for CVE/SBOM/VEX-based security validation, and MCP-based NetworkPolicy design\nwith live cluster verification.\n",
+    "description": "The plugin provides nine skills for cluster lifecycle, hosted control planes, fleet visibility, security\nvalidation, and network security on OpenShift, using the Assisted Installer API for self-managed cluster\nmanagement, the hypershift/hcp CLI for provider-neutral hosted-cluster lifecycle, read-only cluster APIs\nfor consolidated reports, Python helper scripts for CVE/SBOM/VEX-based security validation, and MCP-based\nNetworkPolicy design with live cluster verification.\n",
     "orchestration_skills": [],
     "skills": [
       {
@@ -74,9 +74,9 @@
         "user_request": "\"Create a HyperShift hosted cluster/guest\" or \"deploy my app into a hosted OpenShift guest\""
       },
       {
-        "reason": "Inventory across self-managed targets with consistent fields.",
+        "reason": "Inventory of self-managed OCP and SNO through Assisted Installer.",
         "skill_to_use": "cluster-inventory",
-        "user_request": "\"List clusters\" or \"cluster status in OCM/ROSA\""
+        "user_request": "\"List clusters\" or \"cluster status\" for self-managed OCP/SNO"
       },
       {
         "reason": "Read-only aggregation after OpenShift context verification.",
@@ -119,7 +119,6 @@
     "hypershift",
     "hosted-control-planes",
     "assisted-installer",
-    "ocm",
     "fleet",
     "kubeconfig",
     "cve",
@@ -208,7 +207,7 @@
       "workflow": "User: \"Create NetworkPolicies for the qtodo namespace following Zero Trust\"\n- `/network-policy-architect` maps communication flows, drafts per-pod rules, verifies on live cluster with temporary apply-and-verify\n"
     }
   ],
-  "summary": "The ocp-admin collection covers Assisted Installer cluster creation, provider-neutral HyperShift hosted-cluster lifecycle,\nmulti-cluster discovery across self-managed and managed OpenShift, kubeconfig-backed fleet health reporting, and security\nvalidation for Red Hat container images and CoreOS using official SBOMs and VEX data. Use AGENTS.md intent routing to pick\nthe right skill.\n",
+  "summary": "The ocp-admin collection covers Assisted Installer cluster creation, provider-neutral HyperShift hosted-cluster lifecycle,\ndiscovery of self-managed OpenShift clusters (OCP and SNO), kubeconfig-backed fleet health reporting, and security\nvalidation for Red Hat container images and CoreOS using official SBOMs and VEX data. Use AGENTS.md intent routing to pick\nthe right skill.\n",
   "support_level": "Unknown",
   "version": "0.1.0"
 }

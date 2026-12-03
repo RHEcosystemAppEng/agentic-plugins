@@ -112,6 +112,8 @@ spec:
       type: skill
     - entityRef: airesource:ai5-marketplace/cve-recon
       type: skill
+    - entityRef: airesource:ai5-marketplace/hypershift-cluster
+      type: skill
     - entityRef: airesource:ai5-marketplace/image-inspect
       type: skill
     - entityRef: airesource:ai5-marketplace/network-policy-architect

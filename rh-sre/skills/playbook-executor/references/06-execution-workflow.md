@@ -31,10 +31,10 @@ From playbook metadata (filename from playbook-generator):
 3. Only include templates that PASS validation in the lists below
 
 Build two lists:
-- **exact_match**: `template.playbook` equals `our_playbook_path` (normalize slashes; match if equal or basenames match)
-- **compatible_other**: Passes job-template-remediation-validator but **different playbook path** (template points to a different playbook than the generated playbook)
+- **exact_match**: `template.playbook` equals `our_playbook_path` after normalizing slashes. Basename-only matches are NOT exact.
+- **compatible_other**: Passes job-template-remediation-validator but **different playbook path** (including the same filename in a different directory)
 
-**Path normalization**: Normalize slashes, handle `playbooks/remediation/` prefix. Match if `template.playbook` equals `our_playbook_path` or if basenames match. **Different filenames = different path = Scenario 2.**
+**Path normalization**: Normalize slashes when comparing full paths. Require full-path equality for exact_match. Same basename at a different directory (for example `playbooks/remediation/fix.yml` vs `other/fix.yml`) is Scenario 2 — Git Flow writes to `template.playbook`.
 
 #### Step 1.3: Scenario Selection (MANDATORY - Do Not Skip)
 
@@ -248,20 +248,26 @@ Format all gathered data per reference. Use Success / Partial Success / Failure 
 
 #### Step 5.6: Validate Job Log for CVE Handling (MANDATORY)
 
-**Goal**: Confirm from the job stdout that the playbook actually addressed the target CVE(s).
+**Goal**: Look in job stdout for evidence that the playbook targeted the CVE(s). CVE text or package-update mentions in stdout are evidence, not proof of remediation.
 
-**Input**: Target CVE ID(s) from invocation (e.g. CVE-2025-49794). Job stdout from `jobs_stdout_retrieve` (already gathered in Step 5.4).
+**Input**: Target CVE ID(s) from invocation (e.g. CVE-2025-49794). Job status from `jobs_retrieve`. Per-host summaries from `jobs_job_host_summaries_list`. Job stdout from `jobs_stdout_retrieve` (already gathered in Step 5.4).
 
-**Parse stdout for**:
+**Parse stdout for** (evidence only):
 - Target CVE ID(s) in output (vars, task names, audit logs, playbook metadata)
 - Package update tasks for affected packages (dnf/yum install/update, package module)
 - Remediation-related task names (e.g. "Update package", "Restart service", "remediation")
 
+**Do not treat as confirmation**:
+- CVE ID or package names that appear only in task names, extra_vars, or playbook metadata
+- Matches from failed, skipped, or unreachable tasks
+- Any stdout match when the job status is not `successful`
+
 **Report** (add to execution report):
-- **✓ Job log confirms CVE-XXXX-YYYY was addressed** — CVE ID or package updates found in stdout
+- **✓ Remediation confirmed** — job status is `successful` AND host summaries / task results show the remediation tasks completed (changed or ok, not skipped/failed). Stdout CVE or package-update text may be cited as supporting evidence only.
+- **Evidence only — not confirmed** — CVE ID or package-update text found in stdout, but the job failed, relevant tasks were skipped, or results do not verify the change. Do not claim the CVE was addressed; recommend `/remediation-verifier`.
 - **⚠️ Job log did not show clear evidence of CVE handling** — No CVE ID or package updates found; recommend manual verification or `/remediation-verifier`
 
-**Batch**: For multiple CVEs, validate each. Report per-CVE confirmation or warning.
+**Batch**: For multiple CVEs, validate each. Report per-CVE confirmation, evidence-only, or warning.
 
 ### Phase 6: Error Handling
 

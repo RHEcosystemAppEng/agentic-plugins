@@ -27,16 +27,16 @@ description: Automation capabilities for OpenShift Container Platform cluster ma
   security validation, and operational tasks including CVE validation for container images and CoreOS.
 summary: |
   The ocp-admin collection covers Assisted Installer cluster creation, provider-neutral HyperShift hosted-cluster lifecycle,
-  multi-cluster discovery across self-managed and managed OpenShift, kubeconfig-backed fleet health reporting, and security
+  discovery of self-managed OpenShift clusters (OCP and SNO), kubeconfig-backed fleet health reporting, and security
   validation for Red Hat container images and CoreOS using official SBOMs and VEX data. Use AGENTS.md intent routing to pick
   the right skill.
 contents:
   description: |
     The plugin provides nine skills for cluster lifecycle, hosted control planes, fleet visibility, security
-    validation, and network security on OpenShift, using Assisted Installer and OCM APIs for cluster management,
-    the hypershift/hcp CLI for provider-neutral hosted-cluster lifecycle, read-only cluster APIs for consolidated
-    reports, Python helper scripts for CVE/SBOM/VEX-based security validation, and MCP-based NetworkPolicy design
-    with live cluster verification.
+    validation, and network security on OpenShift, using the Assisted Installer API for self-managed cluster
+    management, the hypershift/hcp CLI for provider-neutral hosted-cluster lifecycle, read-only cluster APIs
+    for consolidated reports, Python helper scripts for CVE/SBOM/VEX-based security validation, and MCP-based
+    NetworkPolicy design with live cluster verification.
   skills:
   - name: cluster-creator
     description: End-to-end OpenShift cluster creation using Red Hat Assisted Installer (SNO and HA; bare metal, vSphere, OCI, Nutanix).
@@ -140,9 +140,9 @@ contents:
   - user_request: '"Create a HyperShift hosted cluster/guest" or "deploy my app into a hosted OpenShift guest"'
     skill_to_use: hypershift-cluster
     reason: Provider-neutral hosted control-plane lifecycle via the hypershift/hcp CLI, distinct from Assisted Installer and ROSA.
-  - user_request: '"List clusters" or "cluster status in OCM/ROSA"'
+  - user_request: '"List clusters" or "cluster status" for self-managed OCP/SNO'
     skill_to_use: cluster-inventory
-    reason: Inventory across self-managed targets with consistent fields.
+    reason: Inventory of self-managed OCP and SNO through Assisted Installer.
   - user_request: '"Fleet health" or "multi-cluster report from kubeconfig"'
     skill_to_use: cluster-report
     reason: Read-only aggregation after OpenShift context verification.
@@ -223,7 +223,6 @@ keywords:
 - hypershift
 - hosted-control-planes
 - assisted-installer
-- ocm
 - fleet
 - kubeconfig
 - cve
