@@ -1,0 +1,2998 @@
+{
+  "name": "aap",
+  "version": "0.1.0",
+  "description": "Offline reference schema for the upstream AAP job_management toolset. Generated from ansible/aap-mcp-server at ddb8a9a162668895e678defa064f0282f92f1f18, using bundled OpenAPI files and the sample configuration, including write-tool definitions. No AAP instance was contacted and no tools were executed. A deployed server may expose different tools or input schemas. See ../aap-schema-source.json for provenance.",
+  "tools": [
+    {
+      "name": "job_templates_create",
+      "description": "Create a new job template. A job template defines the playbook, inventory, credentials, variables, and settings needed to launch an automation job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestBody": {
+            "type": "object",
+            "description": "Provide recent jobs and survey details in summary_fields",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104",
+                "default": "run"
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "project": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "playbook": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "maxLength": 1024
+              },
+              "scm_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "description": "Branch to use in job run. Project default used if blank. Only allowed if project allow_override field is set to true.",
+                "maxLength": 1024
+              },
+              "forks": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extra_vars": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "job_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "force_handlers": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "skip_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "start_at_task": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "maxLength": 1024
+              },
+              "timeout": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "format": "int64",
+                "default": 0,
+                "description": "The amount of time (in seconds) to run before the task is canceled."
+              },
+              "use_fact_cache": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "If enabled, the service will act as an Ansible Fact Cache Plugin; persisting facts at the end of a playbook run to the database and caching facts for use by Ansible."
+              },
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "host_config_key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "maxLength": 1024
+              },
+              "ask_scm_branch_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_diff_mode_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_variables_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_limit_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_tags_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_skip_tags_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_job_type_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_verbosity_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_inventory_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_credential_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_execution_environment_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_labels_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_forks_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_job_slice_count_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_timeout_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "ask_instance_groups_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "survey_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "become_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "If enabled, textual changes made to any templated files on the host are shown in the standard output"
+              },
+              "allow_simultaneous": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "job_slice_count": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 1,
+                "description": "The number of jobs to slice into at runtime. Will cause the Job Template to launch a workflow if value is greater than 1."
+              },
+              "webhook_service": {
+                "enum": [
+                  "github",
+                  "gitlab",
+                  "bitbucket_dc",
+                  "",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-spec-enum-id": "eee3a42406ba2781",
+                "description": "Service that webhook requests will be accepted from\n\n* `github` - GitHub\n* `gitlab` - GitLab\n* `bitbucket_dc` - BitBucket DataCenter"
+              },
+              "webhook_credential": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Personal Access Token for posting back the status to the service API"
+              },
+              "prevent_instance_group_fallback": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "If enabled, the job template will prevent adding any inventory or organization instance groups to the list of preferred instances groups to run on.If this setting is enabled and you provided an empty list, the global instance groups will be applied."
+              },
+              "opa_query_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The query path for the OPA policy to evaluate prior to job execution. The query path should be formatted as package/rule.",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "required": [
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "projects_create",
+      "description": "Create a new project. Projects represent a collection of Ansible playbooks and related files sourced from a version control system.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "local_path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Local path (relative to PROJECTS_ROOT) containing playbooks and related files for this project.",
+                "maxLength": 1024
+              },
+              "scm_type": {
+                "enum": [
+                  "",
+                  "git",
+                  "svn",
+                  "insights",
+                  "archive",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "x-spec-enum-id": "18ccf5bfb5c453d7",
+                "default": "",
+                "description": "Specifies the source control system used to store the project.\n\n* `` - Manual\n* `git` - Git\n* `svn` - Subversion\n* `insights` - Red Hat Insights\n* `archive` - Remote Archive"
+              },
+              "scm_url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "description": "The location where the project is stored.",
+                "maxLength": 1024
+              },
+              "scm_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "description": "Specific branch, tag or commit to checkout.",
+                "maxLength": 256
+              },
+              "scm_refspec": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": "",
+                "description": "For git projects, an additional refspec to fetch.",
+                "maxLength": 1024
+              },
+              "scm_clean": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "Discard any local changes before syncing the project."
+              },
+              "scm_track_submodules": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "Track submodules latest commits on defined branch."
+              },
+              "scm_delete_on_update": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "Delete the project before syncing."
+              },
+              "credential": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "timeout": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "format": "int64",
+                "default": 0,
+                "description": "The amount of time (in seconds) to run before the task is canceled."
+              },
+              "organization": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The organization used to determine access to this template."
+              },
+              "scm_update_on_launch": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "Update the project when a job is launched that uses the project."
+              },
+              "scm_update_cache_timeout": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0,
+                "description": "The number of seconds after the last project update ran that a new project update will be launched as a job dependency."
+              },
+              "allow_override": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false,
+                "description": "Allow changing the SCM branch or revision in a job template that uses this project."
+              },
+              "default_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The default execution environment for jobs run using this project."
+              },
+              "signature_validation_credential": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "An optional credential used for validating files in the project against unexpected changes."
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "inventories_ad_hoc_commands_create",
+      "description": "Run an ad hoc command against all hosts in an inventory. Executes a single Ansible module without a playbook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104",
+                "default": "run"
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "credential": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "module_name": {
+                "enum": [
+                  "command",
+                  "shell",
+                  "yum",
+                  "apt",
+                  "apt_key",
+                  "apt_repository",
+                  "apt_rpm",
+                  "service",
+                  "group",
+                  "user",
+                  "mount",
+                  "ping",
+                  "selinux",
+                  "setup",
+                  "win_ping",
+                  "win_service",
+                  "win_updates",
+                  "win_group",
+                  "win_user"
+                ],
+                "type": "string",
+                "description": "* `command` - command\n* `shell` - shell\n* `yum` - yum\n* `apt` - apt\n* `apt_key` - apt_key\n* `apt_repository` - apt_repository\n* `apt_rpm` - apt_rpm\n* `service` - service\n* `group` - group\n* `user` - user\n* `mount` - mount\n* `ping` - ping\n* `selinux` - selinux\n* `setup` - setup\n* `win_ping` - win_ping\n* `win_service` - win_service\n* `win_updates` - win_updates\n* `win_group` - win_group\n* `win_user` - win_user",
+                "x-spec-enum-id": "857230cdbb58eda2",
+                "default": "command"
+              },
+              "module_args": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "forks": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extra_vars": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "become_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "groups_ad_hoc_commands_create",
+      "description": "Run an ad hoc command against all hosts in a group. Executes a single Ansible module without a playbook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104",
+                "default": "run"
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "credential": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "module_name": {
+                "enum": [
+                  "command",
+                  "shell",
+                  "yum",
+                  "apt",
+                  "apt_key",
+                  "apt_repository",
+                  "apt_rpm",
+                  "service",
+                  "group",
+                  "user",
+                  "mount",
+                  "ping",
+                  "selinux",
+                  "setup",
+                  "win_ping",
+                  "win_service",
+                  "win_updates",
+                  "win_group",
+                  "win_user"
+                ],
+                "type": "string",
+                "description": "* `command` - command\n* `shell` - shell\n* `yum` - yum\n* `apt` - apt\n* `apt_key` - apt_key\n* `apt_repository` - apt_repository\n* `apt_rpm` - apt_rpm\n* `service` - service\n* `group` - group\n* `user` - user\n* `mount` - mount\n* `ping` - ping\n* `selinux` - selinux\n* `setup` - setup\n* `win_ping` - win_ping\n* `win_service` - win_service\n* `win_updates` - win_updates\n* `win_group` - win_group\n* `win_user` - win_user",
+                "x-spec-enum-id": "857230cdbb58eda2",
+                "default": "command"
+              },
+              "module_args": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "forks": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extra_vars": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "become_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "hosts_ad_hoc_commands_create",
+      "description": "Run an ad hoc command against a specific host. Executes a single Ansible module without a playbook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104",
+                "default": "run"
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "credential": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "module_name": {
+                "enum": [
+                  "command",
+                  "shell",
+                  "yum",
+                  "apt",
+                  "apt_key",
+                  "apt_repository",
+                  "apt_rpm",
+                  "service",
+                  "group",
+                  "user",
+                  "mount",
+                  "ping",
+                  "selinux",
+                  "setup",
+                  "win_ping",
+                  "win_service",
+                  "win_updates",
+                  "win_group",
+                  "win_user"
+                ],
+                "type": "string",
+                "description": "* `command` - command\n* `shell` - shell\n* `yum` - yum\n* `apt` - apt\n* `apt_key` - apt_key\n* `apt_repository` - apt_repository\n* `apt_rpm` - apt_rpm\n* `service` - service\n* `group` - group\n* `user` - user\n* `mount` - mount\n* `ping` - ping\n* `selinux` - selinux\n* `setup` - setup\n* `win_ping` - win_ping\n* `win_service` - win_service\n* `win_updates` - win_updates\n* `win_group` - win_group\n* `win_user` - win_user",
+                "x-spec-enum-id": "857230cdbb58eda2",
+                "default": "command"
+              },
+              "module_args": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "forks": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extra_vars": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "become_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_create",
+      "description": "Run an ad hoc command. Executes a single Ansible module on specified hosts without a playbook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104",
+                "default": "run"
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "credential": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "module_name": {
+                "enum": [
+                  "command",
+                  "shell",
+                  "yum",
+                  "apt",
+                  "apt_key",
+                  "apt_repository",
+                  "apt_rpm",
+                  "service",
+                  "group",
+                  "user",
+                  "mount",
+                  "ping",
+                  "selinux",
+                  "setup",
+                  "win_ping",
+                  "win_service",
+                  "win_updates",
+                  "win_group",
+                  "win_user"
+                ],
+                "type": "string",
+                "description": "* `command` - command\n* `shell` - shell\n* `yum` - yum\n* `apt` - apt\n* `apt_key` - apt_key\n* `apt_repository` - apt_repository\n* `apt_rpm` - apt_rpm\n* `service` - service\n* `group` - group\n* `user` - user\n* `mount` - mount\n* `ping` - ping\n* `selinux` - selinux\n* `setup` - setup\n* `win_ping` - win_ping\n* `win_service` - win_service\n* `win_updates` - win_updates\n* `win_group` - win_group\n* `win_user` - win_user",
+                "x-spec-enum-id": "857230cdbb58eda2",
+                "default": "command"
+              },
+              "module_args": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "forks": {
+                "type": "number",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "format": "int64",
+                "default": 0
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a",
+                "default": 0,
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "extra_vars": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "become_enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": false
+              }
+            },
+            "description": "The JSON request body."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "schedules_create",
+      "description": "Create a schedule for recurring automated execution of a job template, workflow job template, project sync, inventory sync or management job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "rrule": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "A value representing the schedules iCal recurrence rule."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "extra_data": {
+                "default": {}
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Inventory applied as a prompt, assuming job template prompts for inventory"
+              },
+              "scm_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  "",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104"
+              },
+              "job_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "skip_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  null
+                ],
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a"
+              },
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "forks": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "job_slice_count": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "timeout": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unified_job_template": {
+                "type": "number"
+              },
+              "enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": true,
+                "description": "Enables processing of this schedule."
+              }
+            },
+            "required": [
+              "name",
+              "rrule",
+              "unified_job_template"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "schedules_update",
+      "description": "Update a schedule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "rrule": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "A value representing the schedules iCal recurrence rule."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "extra_data": {
+                "default": {}
+              },
+              "inventory": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Inventory applied as a prompt, assuming job template prompts for inventory"
+              },
+              "scm_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  "",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104"
+              },
+              "job_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "skip_tags": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "diff_mode": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  null
+                ],
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a"
+              },
+              "execution_environment": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "The container image to be used for execution."
+              },
+              "forks": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "job_slice_count": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "timeout": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "unified_job_template": {
+                "type": "number"
+              },
+              "enabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": true,
+                "description": "Enables processing of this schedule."
+              }
+            },
+            "required": [
+              "name",
+              "rrule",
+              "unified_job_template"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id",
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_launch_create",
+      "description": "Launch a job from a job template by ID. Starts execution of the playbook defined in the template.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "extra_vars": {},
+              "inventory": {
+                "type": "number"
+              },
+              "scm_branch": {
+                "type": "string"
+              },
+              "limit": {
+                "type": "string"
+              },
+              "job_tags": {
+                "type": "string"
+              },
+              "skip_tags": {
+                "type": "string"
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check"
+                ],
+                "type": "string",
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104"
+              },
+              "verbosity": {
+                "enum": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "type": "number",
+                "description": "* `0` - 0 (Normal)\n* `1` - 1 (Verbose)\n* `2` - 2 (More Verbose)\n* `3` - 3 (Debug)\n* `4` - 4 (Connection Debug)\n* `5` - 5 (WinRM Debug)",
+                "x-spec-enum-id": "8cfb81af905b865a"
+              },
+              "diff_mode": {
+                "type": "boolean"
+              },
+              "credentials": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "credential_passwords": {
+                "type": "string"
+              },
+              "execution_environment": {
+                "type": "number"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "forks": {
+                "type": "number",
+                "minimum": 0
+              },
+              "job_slice_count": {
+                "type": "number",
+                "minimum": 0
+              },
+              "timeout": {
+                "type": "number"
+              },
+              "instance_groups": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_notification_templates_success_create",
+      "description": "Attach a notification template to trigger when a job from this template succeeds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "organization": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "notification_type": {
+                "enum": [
+                  "awssns",
+                  "email",
+                  "grafana",
+                  "irc",
+                  "mattermost",
+                  "pagerduty",
+                  "rocketchat",
+                  "slack",
+                  "twilio",
+                  "webhook",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `awssns` - AWS SNS\n* `email` - Email\n* `grafana` - Grafana\n* `irc` - IRC\n* `mattermost` - Mattermost\n* `pagerduty` - Pagerduty\n* `rocketchat` - Rocket.Chat\n* `slack` - Slack\n* `twilio` - Twilio\n* `webhook` - Webhook",
+                "x-spec-enum-id": "867d131dea32a033"
+              },
+              "notification_configuration": {
+                "default": {}
+              },
+              "messages": {
+                "default": {
+                  "started": null,
+                  "success": null,
+                  "error": null,
+                  "workflow_approval": null
+                },
+                "description": "Optional custom messages for notification template.",
+                "type": "null"
+              }
+            },
+            "required": [
+              "name",
+              "notification_type",
+              "organization"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id",
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_notification_templates_started_create",
+      "description": "Attach a notification template to trigger when a job from this template starts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "organization": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "notification_type": {
+                "enum": [
+                  "awssns",
+                  "email",
+                  "grafana",
+                  "irc",
+                  "mattermost",
+                  "pagerduty",
+                  "rocketchat",
+                  "slack",
+                  "twilio",
+                  "webhook",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `awssns` - AWS SNS\n* `email` - Email\n* `grafana` - Grafana\n* `irc` - IRC\n* `mattermost` - Mattermost\n* `pagerduty` - Pagerduty\n* `rocketchat` - Rocket.Chat\n* `slack` - Slack\n* `twilio` - Twilio\n* `webhook` - Webhook",
+                "x-spec-enum-id": "867d131dea32a033"
+              },
+              "notification_configuration": {
+                "default": {}
+              },
+              "messages": {
+                "default": {
+                  "started": null,
+                  "success": null,
+                  "error": null,
+                  "workflow_approval": null
+                },
+                "description": "Optional custom messages for notification template.",
+                "type": "null"
+              }
+            },
+            "required": [
+              "name",
+              "notification_type",
+              "organization"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id",
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_notification_templates_error_create",
+      "description": "Attach a notification template to trigger when a job from this template fails.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "organization": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "notification_type": {
+                "enum": [
+                  "awssns",
+                  "email",
+                  "grafana",
+                  "irc",
+                  "mattermost",
+                  "pagerduty",
+                  "rocketchat",
+                  "slack",
+                  "twilio",
+                  "webhook",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `awssns` - AWS SNS\n* `email` - Email\n* `grafana` - Grafana\n* `irc` - IRC\n* `mattermost` - Mattermost\n* `pagerduty` - Pagerduty\n* `rocketchat` - Rocket.Chat\n* `slack` - Slack\n* `twilio` - Twilio\n* `webhook` - Webhook",
+                "x-spec-enum-id": "867d131dea32a033"
+              },
+              "notification_configuration": {
+                "default": {}
+              },
+              "messages": {
+                "default": {
+                  "started": null,
+                  "success": null,
+                  "error": null,
+                  "workflow_approval": null
+                },
+                "description": "Optional custom messages for notification template.",
+                "type": "null"
+              }
+            },
+            "required": [
+              "name",
+              "notification_type",
+              "organization"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id",
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_list",
+      "description": "Returns a paginated list of all job templates. A job template defines the playbook, inventory, credentials, and settings for launching a job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC. Must be one of: admin_role, read_role, execute_role.",
+            "enum": [
+              "admin_role",
+              "read_role",
+              "execute_role"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_job_templates_list",
+      "description": "Returns a paginated list of all workflow job templates. Workflow templates chain multiple node types\u2014job templates, other workflows, project syncs, inventory syncs, management jobs, and approval gates\u2014into a single automated workflow.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_job_host_summaries_list",
+      "description": "Returns a paginated list of per-host result summaries (ok, changed, failed counts) for a specific job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_job_events_list",
+      "description": "Returns a paginated list of execution events for a specific job run. Use to inspect task-level output.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "unified_job_templates_list",
+      "description": "Returns a paginated list of all unified job templates. Combines job templates, workflow templates, and project updates in a single view.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_job_template_nodes_credentials_list",
+      "description": "List credentials of a workflow job template node",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_list",
+      "description": "Returns a paginated list of all ad hoc command runs. Ad hoc commands execute a single Ansible module without a playbook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_jobs_workflow_nodes_list",
+      "description": "List workflow nodes of a workflow job",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_credentials_list",
+      "description": "List credentials of a job template",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "projects_list",
+      "description": "Returns a paginated list of all projects. Projects represent playbook collections sourced from version control.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_events_list",
+      "description": "List events of an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_jobs_list",
+      "description": "A list of workflow jobs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_credentials_create",
+      "description": "Associate a credential with a job template. The credential will be used when launching jobs from this template.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": ""
+              },
+              "organization": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "credential_type": {
+                "type": "number",
+                "description": "Specify the type of credential you want to create. Refer to the documentation for details on each type."
+              },
+              "inputs": {
+                "default": {},
+                "description": "Enter inputs using either JSON or YAML syntax. Refer to the documentation for example syntax."
+              }
+            },
+            "required": [
+              "credential_type",
+              "name"
+            ],
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id",
+          "requestBody"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "schedules_list",
+      "description": "List schedules",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_list",
+      "description": "A list of jobs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "order_by": {
+            "type": "string",
+            "description": "Order results by field name. Prefix with '-' for descending order. Supports comma-separated values for multiple fields."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "role_level": {
+            "type": "string",
+            "description": "Filter by role level for RBAC"
+          },
+          "search": {
+            "type": "string",
+            "description": "A search term."
+          },
+          "type": {
+            "type": "string",
+            "description": "Filter by object type. Supports comma-separated values for multiple types."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_relaunch_create",
+      "description": "Relaunch a previously completed or failed job using the same parameters as the original run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "hosts": {
+                "enum": [
+                  "all",
+                  "failed",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `all` - No change to job limit\n* `failed` - All failed and unreachable hosts",
+                "x-spec-enum-id": "8755f71f4bbbbdab",
+                "default": "all"
+              },
+              "job_type": {
+                "enum": [
+                  "run",
+                  "check",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "* `run` - Run\n* `check` - Check",
+                "x-spec-enum-id": "726608a431c1f104"
+              },
+              "credential_passwords": {
+                "type": "string"
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "activation_instances_logs_list",
+      "description": "List logs for an activation instance by ID. Returns log records with timestamps and levels. Supports filtering and pagination.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "A unique integer value identifying this Activation Instance."
+          },
+          "log": {
+            "type": "string",
+            "description": "Filter by activation instance log."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "activation_instances_list",
+      "description": "List activation instances. Returns status, queue, and start/end times. Supports filtering and pagination.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Filter by activation instance name."
+          },
+          "page": {
+            "type": "number",
+            "description": "A page number within the paginated result set."
+          },
+          "page_size": {
+            "type": "number",
+            "default": 10,
+            "description": "Number of results to return per page."
+          },
+          "status": {
+            "type": "string",
+            "description": "Filter by activation instance status."
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_job_templates_launch_create",
+      "description": "Launch the workflow job template.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "requestBody": {
+            "type": "object",
+            "properties": {
+              "extra_vars": {
+                "type": "string"
+              },
+              "inventory": {
+                "type": "number"
+              },
+              "limit": {
+                "type": "string"
+              },
+              "scm_branch": {
+                "type": "string"
+              },
+              "labels": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "skip_tags": {
+                "type": "string"
+              },
+              "job_tags": {
+                "type": "string"
+              }
+            },
+            "description": "The JSON request body."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_stdout_retrieve",
+      "description": "Retrieve a stdout output of an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "ansi",
+              "ansi_download",
+              "html",
+              "json",
+              "txt",
+              "txt_download"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_stdout_retrieve",
+      "description": "Get the standard output for the selected job.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "ansi",
+              "ansi_download",
+              "html",
+              "json",
+              "txt",
+              "txt_download"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_survey_spec_create",
+      "description": "Create or update the survey specification for a job template. Surveys prompt users for input variables at launch time.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_jobs_relaunch_create",
+      "description": "Relaunch a previously completed or failed workflow job using the same parameters as the original run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_launch_retrieve",
+      "description": "Returns the launch configuration and required fields needed to launch a specific job template by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_relaunch_retrieve",
+      "description": "Returns the list of credential passwords required to relaunch a specific job by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "projects_playbooks_retrieve",
+      "description": "Returns the list of playbook files available in a specific project by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_relaunch_retrieve",
+      "description": "Return passwords needed to start an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_jobs_cancel_create",
+      "description": "Cancel a running or pending workflow job",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_job_templates_retrieve",
+      "description": "Retrieve a workflow job template",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_relaunch_create",
+      "description": "Relaunch an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_cancel_create",
+      "description": "Cancel an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "ad_hoc_commands_retrieve",
+      "description": "Retrieve an ad hoc command",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_cancel_create",
+      "description": "Cancel a running or pending job",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "job_templates_retrieve",
+      "description": "Retrieve a job template",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "workflow_jobs_retrieve",
+      "description": "Retrieve a workflow job",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "schedules_retrieve",
+      "description": "Retrieve a schedule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "schedules_destroy",
+      "description": "Delete a schedule",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "metrics_retrieve",
+      "description": "Get Prometheus metrics data",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "txt"
+            ]
+          }
+        }
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "jobs_retrieve",
+      "description": "Retrieve a job",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    },
+    {
+      "name": "analytics_retrieve",
+      "description": "Returns available analytics API endpoints and their descriptions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {},
+      "outputExample": {}
+    }
+  ]
+}

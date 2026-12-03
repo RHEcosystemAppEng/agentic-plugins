@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic Plugins — Evaluation Pipeline</title>
+<style>
+  :root{
+    --bg-0:#080b14; --bg-1:#0e1424; --panel:#121a2e; --panel-2:#0d1322;
+    --line:#25324d; --line-soft:#1b2438;
+    --text-0:#eef2ff; --text-1:#aab4cc; --text-2:#6c7793;
+    --stage:#31405f; --stage-glow:#7aa2ff;
+    --gate:#f0a93a; --gate-glow:#ffcf7a;
+    --fanout:#8b5cf6; --fanout-glow:#b79bff;
+    --konflux:#4c8dff; --gitlab:#fc6d26; --compass:#17c3a2; --litellm:#ec4899; --db:#94a3b8;
+    --gold:#f5c518;
+    --loop:#22c55e;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg-0);color:var(--text-0);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;}
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  /* ---------- Header ---------- */
+  header{
+    flex:0 0 auto;display:flex;align-items:center;gap:18px;
+    padding:12px 22px;background:linear-gradient(180deg,#0d1322,#0a0f1c);
+    border-bottom:1px solid var(--line-soft);
+    z-index:20;
+  }
+  header h1{font-size:16px;font-weight:700;margin:0;letter-spacing:.2px;white-space:nowrap;}
+  header .sub{font-size:11.5px;color:var(--text-2);white-space:nowrap;margin-top:1px;}
+  header .titlewrap{display:flex;flex-direction:column;gap:2px;margin-right:8px;}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-left:auto;font-size:11px;color:var(--text-1);}
+  .legend .item{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:20px;background:#0d1424;border:1px solid var(--line-soft);}
+  .legend .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;}
+  .hbtn{
+    appearance:none;border:1px solid var(--line);background:#131b30;color:var(--text-0);
+    font-size:12px;font-weight:600;padding:6px 11px;border-radius:9px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;white-space:nowrap;transition:.15s;
+  }
+  .hbtn:hover{background:#1a2440;border-color:#3a4d78;}
+  .hbtn.on{background:#20345f;border-color:#4c76e0;color:#cfe0ff;}
+  .hbtn.sq{padding:6px 13px;font-size:15px;font-weight:800;}
+  .zoomgrp{display:flex;gap:4px;background:#0d1424;border:1px solid var(--line-soft);border-radius:11px;padding:3px;}
+  .zoomgrp .hbtn{background:transparent;border:none;}
+  .zoomgrp .hbtn:hover{background:#1a2440;}
+
+  /* ---------- Stage viewport ---------- */
+  #viewport{
+    flex:1 1 auto;position:relative;overflow:hidden;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(76,141,255,.10), transparent 40%),
+      radial-gradient(circle at 85% 85%, rgba(139,92,246,.10), transparent 40%),
+      radial-gradient(circle at 60% 0%, rgba(23,195,162,.08), transparent 35%),
+      linear-gradient(var(--bg-1), var(--bg-0));
+  }
+  #viewport::before{
+    content:"";position:absolute;inset:0;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:40px 40px;pointer-events:none;
+  }
+  #canvas{
+    position:absolute;top:0;left:0;width:2400px;height:1150px;
+    transform-origin:top left;
+    transition:transform .7s cubic-bezier(.22,.61,.36,1);
+  }
+  #canvas.no-anim{transition:none;}
+  #viewport{cursor:grab;}
+  #viewport.grabbing{cursor:grabbing;}
+
+  /* ---------- generic node ---------- */
+  .node,.system,.chip{position:absolute;}
+  .node{
+    border-radius:var(--radius);background:linear-gradient(160deg,#17203a,#111830);
+    border:1.5px solid var(--line);
+    display:flex;flex-direction:column;justify-content:center;gap:6px;
+    padding:14px 16px;transition:opacity .45s ease, box-shadow .45s ease, border-color .45s ease, transform .45s ease;
+    box-shadow:0 8px 24px -12px rgba(0,0,0,.6);
+  }
+  .node .icon{font-size:22px;line-height:1;}
+  .node .label{font-size:14px;font-weight:700;color:var(--text-0);}
+  .node .desc{font-size:11px;color:var(--text-2);line-height:1.35;}
+  .node .tag{
+    position:absolute;top:-11px;left:14px;font-size:9.5px;font-weight:800;letter-spacing:.6px;
+    text-transform:uppercase;padding:2px 8px;border-radius:20px;background:#0a0f1c;
+    border:1px solid var(--line);color:var(--text-2);
+  }
+
+  .node.active{border-color:var(--stage-glow);box-shadow:0 0 0 1px rgba(122,162,255,.25),0 0 34px rgba(122,162,255,.35), 0 10px 30px -10px rgba(0,0,0,.7);transform:translateY(-2px) scale(1.015);}
+  .node.dim{opacity:.38;}
+
+  .node.gate{
+    clip-path:polygon(22px 0,calc(100% - 22px) 0,100% 22px,100% calc(100% - 22px),calc(100% - 22px) 100%,22px 100%,0 calc(100% - 22px),0 22px);
+    border-color:rgba(240,169,58,.55);background:linear-gradient(160deg,#241a10,#181120);
+  }
+  .node.gate.active{border-color:var(--gate);box-shadow:0 0 0 1px rgba(240,169,58,.3),0 0 34px rgba(240,169,58,.45);}
+  .node.gate .tag{color:var(--gate);border-color:rgba(240,169,58,.5);}
+
+  .node.loopnode{border-style:dashed;}
+
+  /* ---------- fan-out container ---------- */
+  .fanout{
+    position:absolute;
+    border-radius:20px;border:2px dashed rgba(139,92,246,.4);
+    background:radial-gradient(circle at 30% 0%, rgba(139,92,246,.08), transparent 60%), #0e1120aa;
+    padding:14px 0 10px 0;transition:opacity .45s ease, box-shadow .45s ease, border-color .45s ease;
+  }
+  .fanout.active{border-color:var(--fanout);box-shadow:0 0 0 1px rgba(139,92,246,.25),0 0 44px rgba(139,92,246,.28);}
+  .fanout.dim{opacity:.4;}
+  .fanout-title{
+    position:absolute;top:-13px;left:24px;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+    padding:3px 10px;border-radius:20px;background:#0a0f1c;border:1px solid rgba(139,92,246,.5);color:var(--fanout-glow);
+    display:flex;align-items:center;gap:6px;
+  }
+  .lane{position:relative;display:flex;align-items:center;gap:10px;padding:0 24px;height:68px;}
+  .lane::before{
+    content:"";position:absolute;left:24px;right:24px;top:50%;height:2px;
+    background:repeating-linear-gradient(to right, rgba(139,92,246,.35) 0 6px, transparent 6px 12px);
+    z-index:0;
+  }
+  .lane.ghost{opacity:.32;height:52px;}
+  .lane.ghost .chip{transform:scale(.92);}
+  .lane-label{
+    position:absolute;left:-2px;top:50%;transform:translate(-100%,-50%);
+    font-size:9.5px;color:var(--text-2);font-weight:700;letter-spacing:.4px;white-space:nowrap;
+  }
+  .chip{
+    position:relative;z-index:1;flex:0 0 auto;width:77px;height:56px;border-radius:11px;
+    background:linear-gradient(160deg,#1b2340,#131a30);border:1.3px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    transition:opacity .4s ease, box-shadow .4s ease, border-color .4s ease, transform .4s ease;
+  }
+  .chip .ic{font-size:15px;}
+  .chip .tx{font-size:8.6px;color:var(--text-1);font-weight:700;text-align:center;line-height:1.15;letter-spacing:.2px;}
+  .chip.active{border-color:var(--fanout-glow);box-shadow:0 0 22px rgba(139,92,246,.45);transform:translateY(-3px) scale(1.07);}
+  .chip.dim{opacity:.4;}
+  .chip.gold.active{border-color:var(--gold);box-shadow:0 0 26px rgba(245,197,24,.55);}
+
+  /* ---------- 3rd-party systems ---------- */
+  .system{
+    border-radius:40px;background:#0d1322;border:1.5px solid var(--line);
+    display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;
+    transition:opacity .45s ease, box-shadow .45s ease, border-color .45s ease, transform .45s ease;
+  }
+  .system.dim{opacity:.32;}
+  .system.active{transform:translateY(-2px) scale(1.03);}
+  .system .badge{
+    width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:19px;font-weight:800;color:#04070d;flex:0 0 auto;
+  }
+  .system .meta{display:flex;flex-direction:column;gap:1px;}
+  .system .meta .name{font-size:12.5px;font-weight:800;color:var(--text-0);}
+  .system .meta .role{font-size:9.5px;color:var(--text-2);}
+  .system.konflux .badge{background:var(--konflux);}
+  .system.konflux.active{border-color:var(--konflux);box-shadow:0 0 30px rgba(76,141,255,.4);}
+  .system.gitlab .badge{background:var(--gitlab);}
+  .system.gitlab.active{border-color:var(--gitlab);box-shadow:0 0 30px rgba(252,109,38,.4);}
+  .system.compass .badge{background:var(--compass);}
+  .system.compass.active{border-color:var(--compass);box-shadow:0 0 30px rgba(23,195,162,.4);}
+  .system.litellm .badge{background:var(--litellm);}
+  .system.litellm.active{border-color:var(--litellm);box-shadow:0 0 30px rgba(236,72,153,.4);}
+  .system.db .badge{background:var(--db);}
+  .system.db.active{border-color:var(--db);box-shadow:0 0 30px rgba(148,163,184,.4);}
+  .system.gold-pulse{animation:goldpulse 1.4s ease-in-out infinite;}
+  @keyframes goldpulse{
+    0%,100%{box-shadow:0 0 30px rgba(23,195,162,.4);}
+    50%{box-shadow:0 0 44px rgba(245,197,24,.75);}
+  }
+
+  #svg-edges{position:absolute;top:0;left:0;width:2400px;height:1150px;overflow:visible;}
+  .edge-bg{fill:none;stroke:var(--line-soft);stroke-width:1.6;}
+  .edge-fg{fill:none;stroke-width:2.6;stroke-dasharray:9 7;opacity:0;transition:opacity .4s ease;}
+  .edge-fg.active{opacity:.95;animation:dashmove 1.1s linear infinite;}
+  .edge-fg.gold{stroke-width:3.6;}
+  @keyframes dashmove{to{stroke-dashoffset:-64;}}
+
+  .particle{
+    position:absolute;top:0;left:0;width:8px;height:8px;border-radius:50%;
+    opacity:0;pointer-events:none;filter:blur(.2px);
+  }
+  .particle.flowing{opacity:1;animation:flowmove 1.6s linear infinite;}
+  .particle.flowing.p2{animation-delay:.8s;}
+  @keyframes flowmove{
+    0%{offset-distance:0%;opacity:0;}
+    8%{opacity:1;}
+    92%{opacity:1;}
+    100%{offset-distance:100%;opacity:0;}
+  }
+
+  .edge-label{
+    position:absolute;transform:translate(-50%,-50%);font-size:9.5px;font-weight:700;
+    color:var(--text-1);background:#0a0f1cd9;border:1px solid var(--line-soft);
+    padding:3px 8px;border-radius:20px;white-space:nowrap;opacity:0;transition:opacity .4s ease;pointer-events:none;
+  }
+  .edge-label.active{opacity:1;}
+
+  /* ---------- Control / caption bar ---------- */
+  #controlbar{
+    flex:0 0 auto;background:linear-gradient(0deg,#0a0f1c,#0d1322);
+    border-top:1px solid var(--line-soft);padding:14px 22px 16px;z-index:20;
+  }
+  #progressRow{display:flex;align-items:center;gap:6px;margin-bottom:12px;}
+  .dot{
+    flex:1 1 auto;height:6px;border-radius:4px;background:#1b2438;cursor:pointer;
+    transition:background .25s ease, transform .2s ease;
+  }
+  .dot:hover{background:#2c3a5c;}
+  .dot.done{background:#3a4f82;}
+  .dot.current{background:linear-gradient(90deg,#7aa2ff,#b79bff);}
+
+  #mainRow{display:flex;gap:20px;align-items:flex-start;}
+  #captionCard{flex:1 1 auto;min-width:0;}
+  #stepIndex{font-size:10.5px;font-weight:800;letter-spacing:.6px;color:var(--fanout-glow);text-transform:uppercase;margin-bottom:3px;}
+  #stepTitle{font-size:17px;font-weight:800;margin:0 0 6px;color:var(--text-0);}
+  #stepBullets{margin:0;padding-left:18px;font-size:12.5px;line-height:1.55;color:var(--text-1);display:grid;grid-template-columns:1fr 1fr;gap:2px 26px;}
+  #stepBullets li{margin-bottom:2px;}
+  #stepBullets code{background:#182036;border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;font-size:11.5px;color:#c9d4f5;}
+  #stepBullets b, #stepBullets strong{color:#fff;}
+
+  #controls{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:10px;}
+  .ctrlbtns{display:flex;gap:8px;align-items:center;}
+  .ctrlbtn{
+    width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#131b30;color:var(--text-0);
+    display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;transition:.15s;
+  }
+  .ctrlbtn:hover{background:#1a2440;border-color:#3a4d78;}
+  .ctrlbtn.play{width:46px;height:46px;background:linear-gradient(160deg,#3a63c9,#2b3f80);border-color:#4c76e0;font-size:17px;}
+  .speedgrp{display:flex;gap:4px;background:#0d1424;border:1px solid var(--line-soft);border-radius:20px;padding:3px;}
+  .speedbtn{font-size:10.5px;font-weight:700;color:var(--text-2);padding:4px 9px;border-radius:16px;cursor:pointer;}
+  .speedbtn.on{background:#243157;color:#fff;}
+
+  @media (max-width:1000px){
+    #stepBullets{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="titlewrap">
+      <h1>🧵 Agentic Plugins — Evaluation Pipeline</h1>
+      <div class="sub">Konflux Snapshot → PR-label gate → SHA diff → matrix fan-out per-skill eval → SHA pump → Compass Facts</div>
+    </div>
+    <div class="legend">
+      <span class="item"><span class="dot" style="background:var(--stage-glow)"></span>Pipeline task</span>
+      <span class="item"><span class="dot" style="background:var(--gate)"></span>Gate</span>
+      <span class="item"><span class="dot" style="background:var(--fanout)"></span>Matrix fan-out</span>
+      <span class="item"><span class="dot" style="background:var(--gold)"></span>Compass Facts push</span>
+      <span class="item"><span class="dot" style="background:var(--konflux)"></span>3rd-party system</span>
+    </div>
+    <div class="zoomgrp">
+      <button class="hbtn sq" id="zoomOutBtn" title="Zoom out">−</button>
+      <button class="hbtn" id="fitBtn" title="Show whole diagram">⤢ Overview</button>
+      <button class="hbtn sq" id="zoomInBtn" title="Zoom in">+</button>
+    </div>
+    <button class="hbtn" id="autoBtn" title="Toggle camera auto-follow">🎯 Auto-frame: On</button>
+    <button class="hbtn" id="fsBtn">⛶ Fullscreen</button>
+  </header>
+
+  <div id="viewport">
+    <div id="canvas">
+      <svg id="svg-edges" viewBox="0 0 2400 1150"><g id="edgeBgLayer"></g><g id="edgeFgLayer"></g></svg>
+
+      <!-- ===================== SYSTEMS ===================== -->
+      <div class="system konflux" data-key="konflux" style="left:270px;top:85px;width:190px;height:64px;">
+        <div class="badge">K</div>
+        <div class="meta"><div class="name">Konflux</div><div class="role">Snapshot · CI result</div></div>
+      </div>
+      <div class="system gitlab" data-key="gitlab" style="left:1205px;top:85px;width:190px;height:64px;">
+        <div class="badge">🦊</div>
+        <div class="meta"><div class="name">GitLab (SCM)</div><div class="role">MRs · clone · push</div></div>
+      </div>
+      <div class="system compass" data-key="compass" style="left:700px;top:940px;width:190px;height:64px;">
+        <div class="badge">🧭</div>
+        <div class="meta"><div class="name">Compass</div><div class="role">Catalog · Facts API</div></div>
+      </div>
+      <div class="system litellm" data-key="litellm" style="left:1330px;top:940px;width:190px;height:64px;">
+        <div class="badge">🤖</div>
+        <div class="meta"><div class="name">LiteLLM</div><div class="role">Model gateway</div></div>
+      </div>
+      <div class="system db" data-key="dbstore" style="left:1780px;top:940px;width:190px;height:64px;">
+        <div class="badge">🗄️</div>
+        <div class="meta"><div class="name">DB / MinIO</div><div class="role">Optional store</div></div>
+      </div>
+
+      <!-- ===================== MAIN FLOW ===================== -->
+      <div class="node loopnode" data-key="trigger" style="left:40px;top:495px;width:170px;height:130px;">
+        <span class="tag">Trigger</span>
+        <div class="icon">🔀</div>
+        <div class="label">Merge to main</div>
+        <div class="desc">MR merged on GitLab</div>
+      </div>
+
+      <div class="node" data-key="parse-snapshot" style="left:270px;top:495px;width:180px;height:130px;">
+        <span class="tag">Task</span>
+        <div class="icon">🔎</div>
+        <div class="label">parse-snapshot</div>
+        <div class="desc">Resolve current commit SHA</div>
+      </div>
+
+      <div class="node gate" data-key="check-pr-label" style="left:500px;top:495px;width:190px;height:130px;">
+        <span class="tag">Gate</span>
+        <div class="icon">🏷️</div>
+        <div class="label">check-pr-label</div>
+        <div class="desc">Merged MR labeled "evaluate"?</div>
+      </div>
+
+      <div class="node" data-key="discover" style="left:750px;top:495px;width:220px;height:130px;">
+        <span class="tag">SHA Diff</span>
+        <div class="icon">🧬</div>
+        <div class="label">discover-changed-skills</div>
+        <div class="desc">Walk Compass catalog · diff registered SHA</div>
+      </div>
+
+      <div class="fanout" data-key="fanout" style="left:1030px;top:378px;width:830px;height:295px;">
+        <div class="fanout-title">⛓️ matrix fan-out — one leg per changed skill</div>
+        <div class="lane">
+          <span class="lane-label">skill A</span>
+          <div class="chip" data-key="c-clone"><span class="ic">📥</span><span class="tx">Clone</span></div>
+          <div class="chip" data-key="c-validate"><span class="ic">✅</span><span class="tx">Validate</span></div>
+          <div class="chip" data-key="c-secscan"><span class="ic">🛡️</span><span class="tx">Sec Scan</span></div>
+          <div class="chip" data-key="c-mdscan"><span class="ic">📄</span><span class="tx">MD Scan</span></div>
+          <div class="chip" data-key="c-quality"><span class="ic">💬</span><span class="tx">Quality</span></div>
+          <div class="chip" data-key="c-runeval"><span class="ic">▶️</span><span class="tx">Run Eval</span></div>
+          <div class="chip gold" data-key="c-analyze"><span class="ic">📊</span><span class="tx">Analyze+Score</span></div>
+          <div class="chip" data-key="c-store"><span class="ic">💾</span><span class="tx">Store</span></div>
+          <div class="chip" data-key="c-emit"><span class="ic">📤</span><span class="tx">Emit</span></div>
+        </div>
+        <div class="lane ghost">
+          <span class="lane-label">skill B</span>
+          <div class="chip"><span class="ic">📥</span><span class="tx">Clone</span></div>
+          <div class="chip"><span class="ic">✅</span><span class="tx">Validate</span></div>
+          <div class="chip"><span class="ic">🛡️</span><span class="tx">Sec Scan</span></div>
+          <div class="chip"><span class="ic">📄</span><span class="tx">MD Scan</span></div>
+          <div class="chip"><span class="ic">💬</span><span class="tx">Quality</span></div>
+          <div class="chip"><span class="ic">▶️</span><span class="tx">Run Eval</span></div>
+          <div class="chip"><span class="ic">📊</span><span class="tx">Analyze+Score</span></div>
+          <div class="chip"><span class="ic">💾</span><span class="tx">Store</span></div>
+          <div class="chip"><span class="ic">📤</span><span class="tx">Emit</span></div>
+        </div>
+        <div class="lane ghost">
+          <span class="lane-label">skill C</span>
+          <div class="chip"><span class="ic">📥</span><span class="tx">Clone</span></div>
+          <div class="chip"><span class="ic">✅</span><span class="tx">Validate</span></div>
+          <div class="chip"><span class="ic">🛡️</span><span class="tx">Sec Scan</span></div>
+          <div class="chip"><span class="ic">📄</span><span class="tx">MD Scan</span></div>
+          <div class="chip"><span class="ic">💬</span><span class="tx">Quality</span></div>
+          <div class="chip"><span class="ic">▶️</span><span class="tx">Run Eval</span></div>
+          <div class="chip"><span class="ic">📊</span><span class="tx">Analyze+Score</span></div>
+          <div class="chip"><span class="ic">💾</span><span class="tx">Store</span></div>
+          <div class="chip"><span class="ic">📤</span><span class="tx">Emit</span></div>
+        </div>
+      </div>
+
+      <div class="node" data-key="update-shas" style="left:1920px;top:495px;width:190px;height:130px;">
+        <span class="tag">SHA Pump</span>
+        <div class="icon">🔁</div>
+        <div class="label">update-registered-shas</div>
+        <div class="desc">Bump SHAs · one batched commit</div>
+      </div>
+
+      <div class="node loopnode" data-key="emit-result" style="left:2170px;top:495px;width:190px;height:130px;">
+        <span class="tag">Result</span>
+        <div class="icon">📤</div>
+        <div class="label">emit-result</div>
+        <div class="desc">Aggregate TEST_OUTPUT</div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="controlbar">
+    <div id="progressRow"></div>
+    <div id="mainRow">
+      <div id="captionCard">
+        <div id="stepIndex">Step 1 / 15</div>
+        <h2 id="stepTitle">Merge to main</h2>
+        <ul id="stepBullets"></ul>
+      </div>
+      <div id="controls">
+        <div class="ctrlbtns">
+          <button class="ctrlbtn" id="prevBtn" title="Previous (←)">◀</button>
+          <button class="ctrlbtn play" id="playBtn" title="Play / Pause (space)">▶</button>
+          <button class="ctrlbtn" id="nextBtn" title="Next (→)">▶</button>
+          <button class="ctrlbtn" id="resetBtn" title="Restart">↺</button>
+        </div>
+        <div class="speedgrp" id="speedGrp">
+          <div class="speedbtn" data-ms="9000">Slow</div>
+          <div class="speedbtn on" data-ms="6000">Normal</div>
+          <div class="speedbtn" data-ms="3500">Fast</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const canvas = document.getElementById('canvas');
+  const viewport = document.getElementById('viewport');
+  const CANVAS_W = 2400, CANVAS_H = 1150;
+
+  /* ---------------- camera: pan + zoom + auto-frame ---------------- */
+  const MIN_SCALE = 0.45, MAX_SCALE = 2.6;
+  let cam = {tx:0, ty:0, scale:1};
+  let autoFrame = true;
+  let lastKeys = null;
+  let lastEdges = null;
+
+  function applyCam(anim){
+    canvas.classList.toggle('no-anim', !anim);
+    canvas.style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.scale})`;
+  }
+  function setCamCentered(scale, cx, cy, anim){
+    cam.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+    cam.tx = viewport.clientWidth/2 - cx*cam.scale;
+    cam.ty = viewport.clientHeight/2 - cy*cam.scale;
+    applyCam(anim);
+  }
+  function fitAll(anim){
+    const availW = viewport.clientWidth - 40;
+    const availH = viewport.clientHeight - 40;
+    const scale = Math.min(availW / CANVAS_W, availH / CANVAS_H, 1.4);
+    setCamCentered(scale, CANVAS_W/2, CANVAS_H/2, anim!==false);
+  }
+  function frameKeys(keys, edgeIds, anim){
+    if(!keys || !keys.length){ fitAll(anim); return; }
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity, found=false;
+    keys.forEach(k=>{
+      const el = canvas.querySelector(`[data-key="${k}"]`);
+      if(!el) return;
+      const r = localRect(el);
+      minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
+      maxX = Math.max(maxX, r.x+r.w); maxY = Math.max(maxY, r.y+r.h);
+      found = true;
+    });
+    // Long curvy edges (e.g. the loop-back arc) can bow far outside their
+    // two endpoint nodes -- use the actual rendered path geometry so the
+    // camera never crops the curve itself.
+    (edgeIds||[]).forEach(id=>{
+      const m = edgeMeta[id];
+      if(!m || !m.fg || !m.fg.getBBox) return;
+      try{
+        const b = m.fg.getBBox();
+        if(b && b.width>=0){
+          minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+          maxX = Math.max(maxX, b.x+b.width); maxY = Math.max(maxY, b.y+b.height);
+          found = true;
+        }
+      }catch(e){}
+    });
+    if(!found){ fitAll(anim); return; }
+    const pad = 170;
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    const bw = maxX-minX, bh = maxY-minY;
+    const availW = viewport.clientWidth - 20;
+    const availH = viewport.clientHeight - 20;
+    const scale = Math.min(availW/bw, availH/bh);
+    setCamCentered(scale, (minX+maxX)/2, (minY+maxY)/2, anim!==false);
+  }
+  function refreshCamera(anim){
+    if(autoFrame) frameKeys(lastKeys, lastEdges, anim);
+    else fitAll(anim);
+  }
+  window.addEventListener('resize', ()=>refreshCamera(false));
+
+  document.getElementById('fitBtn').addEventListener('click', ()=>{ fitAll(true); });
+  document.getElementById('zoomInBtn').addEventListener('click', ()=> zoomStep(1.22));
+  document.getElementById('zoomOutBtn').addEventListener('click', ()=> zoomStep(1/1.22));
+  function zoomStep(factor){
+    const vr = viewport.getBoundingClientRect();
+    zoomAt(vr.width/2, vr.height/2, factor, true);
+  }
+  function zoomAt(px, py, factor, anim){
+    const cx = (px - cam.tx) / cam.scale;
+    const cy = (py - cam.ty) / cam.scale;
+    const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, cam.scale*factor));
+    cam.scale = newScale;
+    cam.tx = px - cx*newScale;
+    cam.ty = py - cy*newScale;
+    applyCam(!!anim);
+  }
+  const autoBtn = document.getElementById('autoBtn');
+  autoBtn.classList.add('on');
+  autoBtn.addEventListener('click', ()=>{
+    autoFrame = !autoFrame;
+    autoBtn.textContent = '🎯 Auto-frame: ' + (autoFrame ? 'On' : 'Off');
+    autoBtn.classList.toggle('on', autoFrame);
+    refreshCamera(true);
+  });
+
+  document.getElementById('fsBtn').addEventListener('click', ()=>{
+    if(!document.fullscreenElement){ document.documentElement.requestFullscreen().catch(()=>{}); }
+    else { document.exitFullscreen(); }
+  });
+
+  /* mouse-wheel zoom (centered on cursor) */
+  viewport.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    const vr = viewport.getBoundingClientRect();
+    const factor = e.deltaY < 0 ? 1.12 : 1/1.12;
+    zoomAt(e.clientX - vr.left, e.clientY - vr.top, factor, false);
+  }, {passive:false});
+
+  /* drag to pan */
+  let dragging=false, dragStartX=0, dragStartY=0, camStartTx=0, camStartTy=0;
+  viewport.addEventListener('mousedown', (e)=>{
+    dragging = true; dragStartX = e.clientX; dragStartY = e.clientY;
+    camStartTx = cam.tx; camStartTy = cam.ty;
+    viewport.classList.add('grabbing');
+  });
+  window.addEventListener('mousemove', (e)=>{
+    if(!dragging) return;
+    cam.tx = camStartTx + (e.clientX - dragStartX);
+    cam.ty = camStartTy + (e.clientY - dragStartY);
+    applyCam(false);
+  });
+  window.addEventListener('mouseup', ()=>{ dragging=false; viewport.classList.remove('grabbing'); });
+
+  /* ---------------- geometry helpers ---------------- */
+  function localRect(el){
+    let x=0,y=0,node=el;
+    while(node && node!==canvas){
+      x += node.offsetLeft; y += node.offsetTop; node = node.offsetParent;
+    }
+    return {x,y,w:el.offsetWidth,h:el.offsetHeight};
+  }
+  function anchor(key, side){
+    const el = canvas.querySelector(`[data-key="${key}"]`);
+    const r = localRect(el);
+    switch(side){
+      case 'top':    return {x:r.x+r.w/2, y:r.y};
+      case 'bottom': return {x:r.x+r.w/2, y:r.y+r.h};
+      case 'left':   return {x:r.x,       y:r.y+r.h/2};
+      case 'right':  return {x:r.x+r.w,   y:r.y+r.h/2};
+      default:       return {x:r.x+r.w/2, y:r.y+r.h/2};
+    }
+  }
+  function offsetBySide(p, side, ext){
+    switch(side){
+      case 'top':    return {x:p.x, y:p.y-ext};
+      case 'bottom': return {x:p.x, y:p.y+ext};
+      case 'left':   return {x:p.x-ext, y:p.y};
+      case 'right':  return {x:p.x+ext, y:p.y};
+      default:       return p;
+    }
+  }
+  function pathD(p1, side1, p2, side2, bend){
+    const dx = Math.abs(p2.x-p1.x), dy = Math.abs(p2.y-p1.y);
+    const ext = bend || Math.max(50, Math.min(260, (dx+dy)*0.32));
+    const c1 = offsetBySide(p1, side1, ext);
+    const c2 = offsetBySide(p2, side2, ext);
+    return `M ${p1.x} ${p1.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p2.x} ${p2.y}`;
+  }
+
+  /* ---------------- edge definitions ---------------- */
+  const EDGES = [
+    {id:'e1', from:'trigger', fs:'top', to:'konflux', ts:'bottom', color:'#4c8dff', label:null},
+    {id:'e2', from:'konflux', fs:'bottom', to:'parse-snapshot', ts:'top', color:'#4c8dff', label:'Snapshot'},
+    {id:'e3', from:'emit-result', fs:'top', to:'konflux', ts:'right', color:'#4c8dff', label:'TEST_OUTPUT', bend:220, dashed:true},
+    {id:'e4', from:'gitlab', fs:'bottom', to:'check-pr-label', ts:'top', color:'#fc6d26', label:'MR + label lookup'},
+    {id:'e5', from:'gitlab', fs:'bottom', to:'discover', ts:'top', color:'#fc6d26', label:'git clone'},
+    {id:'e6', from:'update-shas', fs:'top', to:'gitlab', ts:'bottom', color:'#fc6d26', label:'git push (bot)'},
+    {id:'e7', from:'discover', fs:'right', to:'fanout', ts:'left', color:'#8b5cf6', label:null},
+    {id:'e8', from:'fanout', fs:'right', to:'update-shas', ts:'left', color:'#8b5cf6', label:null},
+    {id:'e10', from:'c-analyze', fs:'bottom', to:'compass', ts:'top', color:'#f5c518', label:'POST /soundcheck/facts', gold:true, bend:140},
+    {id:'e11', from:'litellm', fs:'top', to:'c-quality', ts:'bottom', color:'#ec4899', label:'LLM calls', bend:150},
+    {id:'e12', from:'litellm', fs:'top', to:'c-runeval', ts:'bottom', color:'#ec4899', label:'LLM judge', bend:130},
+    {id:'e13', from:'dbstore', fs:'top', to:'c-store', ts:'bottom', color:'#94a3b8', label:'optional store', bend:130},
+    {id:'e14', from:'update-shas', fs:'bottom', to:'compass', ts:'right', color:'#17c3a2', label:'catalog re-sync (async)', dashed:true, bend:200},
+    {id:'e15', from:'emit-result', fs:'bottom', to:'trigger', ts:'bottom', color:'#22c55e', label:'re-trigger — safe no-op', bend:420, dashed:true},
+  ];
+
+  const bgLayer = document.getElementById('edgeBgLayer');
+  const fgLayer = document.getElementById('edgeFgLayer');
+  const edgeMeta = {};
+
+  function buildEdges(){
+    bgLayer.innerHTML = ''; fgLayer.innerHTML = '';
+    EDGES.forEach(e=>{
+      const p1 = anchor(e.from, e.fs);
+      const p2 = anchor(e.to, e.ts);
+      const d = pathD(p1, e.fs, p2, e.ts, e.bend);
+
+      const bg = document.createElementNS('http://www.w3.org/2000/svg','path');
+      bg.setAttribute('d', d); bg.setAttribute('class','edge-bg');
+      if(e.dashed) bg.setAttribute('stroke-dasharray','3 6');
+      bgLayer.appendChild(bg);
+
+      const fg = document.createElementNS('http://www.w3.org/2000/svg','path');
+      fg.setAttribute('d', d); fg.setAttribute('class','edge-fg'+(e.gold?' gold':''));
+      fg.setAttribute('stroke', e.color);
+      fgLayer.appendChild(fg);
+
+      let labelEl = document.getElementById('lbl-'+e.id);
+      if(e.label){
+        if(!labelEl){
+          labelEl = document.createElement('div');
+          labelEl.className = 'edge-label';
+          labelEl.id = 'lbl-'+e.id;
+          canvas.appendChild(labelEl);
+        }
+        const t = 0.52;
+        const mx = Math.pow(1-t,3)*p1.x + 3*Math.pow(1-t,2)*t*offsetBySide(p1,e.fs,e.bend||100).x + 3*(1-t)*t*t*offsetBySide(p2,e.ts,e.bend||100).x + Math.pow(t,3)*p2.x;
+        const my = Math.pow(1-t,3)*p1.y + 3*Math.pow(1-t,2)*t*offsetBySide(p1,e.fs,e.bend||100).y + 3*(1-t)*t*t*offsetBySide(p2,e.ts,e.bend||100).y + Math.pow(t,3)*p2.y;
+        labelEl.style.left = mx+'px'; labelEl.style.top = my+'px';
+        labelEl.textContent = e.label;
+      }
+
+      let p1el = document.getElementById('pt1-'+e.id);
+      let p2el = document.getElementById('pt2-'+e.id);
+      [p1el,p2el].forEach((pel,i)=>{
+        if(!pel){
+          pel = document.createElement('div');
+          pel.className = 'particle'+(i===1?' p2':'');
+          pel.id = (i===0?'pt1-':'pt2-')+e.id;
+          pel.style.background = e.color;
+          pel.style.boxShadow = `0 0 8px ${e.color}`;
+          canvas.appendChild(pel);
+        }
+        pel.style.offsetPath = `path("${d}")`;
+        pel.style.offsetRotate = '0deg';
+      });
+
+      edgeMeta[e.id] = {fg, labelEl, particles:[document.getElementById('pt1-'+e.id), document.getElementById('pt2-'+e.id)]};
+    });
+  }
+
+  /* ---------------- steps ---------------- */
+  const STEPS = [
+    { key:'trigger', keys:['trigger'], edges:[],
+      title:'Merge to main',
+      bullets:[
+        'A merge request merges into <code>main</code> on GitLab (<b>gitlab.cee.redhat.com/ai5-marketplace/agentic-plugins</b>).',
+        'Every push to <code>main</code> is a <i>candidate</i> for evaluation — but evaluation is expensive, so nothing heavy runs yet.'
+      ]},
+    { key:'konflux-snapshot', keys:['trigger','konflux'], edges:['e1'],
+      title:'Konflux builds a Snapshot',
+      bullets:[
+        'Konflux resolves the new commit into a <b>Snapshot</b> (component + commit metadata).',
+        'The single <code>aeh-fanout-orchestrator</code> IntegrationTestScenario fires on that Snapshot — replacing 12 old per-skill test scenarios.'
+      ]},
+    { key:'parse-snapshot', keys:['konflux','parse-snapshot'], edges:['e2'],
+      title:'parse-snapshot — resolve the commit SHA',
+      bullets:[
+        'First Task in the pipeline: extracts the current commit SHA (<code>git-revision</code>) from the Snapshot JSON.',
+        'Every later stage keys off this one SHA.'
+      ]},
+    { key:'check-pr-label', keys:['parse-snapshot','check-pr-label','gitlab'], edges:['e4'],
+      title:'Gate — does the merged MR carry "evaluate"?',
+      bullets:[
+        'Calls GitLab: <code>commits/:sha/merge_requests</code> to find which MR produced this commit.',
+        'Requires a <b>merged</b> MR labeled <code>evaluate</code> — evaluation is opt-in, not automatic.',
+        'Fails <b>closed</b>: no merged MR at all (e.g. a direct push) → skip. No label → skip.',
+        'Result: <code>should-evaluate</code> = true / false.'
+      ]},
+    { key:'discover', keys:['check-pr-label','discover','gitlab'], edges:['e5'],
+      title:'SHA Diff — which skills actually changed?',
+      bullets:[
+        'Clones the repo from GitLab, then walks the <b>Compass-shaped catalog tree</b> already sitting in that clone — <code>catalog-info.yaml</code> → Location targets → AiResource skill leaves.',
+        'This is a local file read, not a live call to Compass: no network hit to the Compass service happens here.',
+        'Each skill\'s <code>backstage.io/source-location</code> annotation stores its last-registered commit SHA.',
+        'Per skill: <code>git diff --quiet &lt;registered-sha&gt; &lt;current-sha&gt; -- &lt;skill-dir&gt; :!catalog-info.yaml</code>',
+        'Its own <code>catalog-info.yaml</code> is excluded from the diff — the key loop-prevention trick (see the last step).'
+      ]},
+    { key:'matrix-fanout', keys:['discover','fanout'], edges:['e7'],
+      title:'Native Tekton Matrix fan-out',
+      bullets:[
+        'One <code>aeh-skill-eval-baked</code> TaskRun per changed skill — spawned via <code>matrix.params</code>, fully in parallel, no child-pipeline spawning.',
+        'All legs share one workspace PVC, each isolated in its own <code>legs/&lt;skill&gt;/</code> subdirectory.',
+        '"Pipelines-in-Pipelines" was rejected by the cluster\'s tekton-kueue webhook — so the 7-stage AEH pipeline was baked into one Task instead.'
+      ]},
+    { key:'leg-clone-validate', keys:['fanout','c-clone','c-validate'], edges:[],
+      title:'Per leg: clone + validate',
+      bullets:[
+        'Clones the exact commit and checks out the skill\'s submission directory.',
+        'Validates <code>metadata.yaml</code> / eval config against the AEH schema — invalid submissions fail fast here.'
+      ]},
+    { key:'leg-security-quality', keys:['fanout','c-secscan','c-mdscan','c-quality','litellm'], edges:['e11'],
+      title:'Security scan · SKILL.md scan · quality review',
+      bullets:[
+        '<code>cisco-ai-skill-scanner</code> scans for prompt-injection / secrets / unsafe patterns (optional LLM semantic pass).',
+        '<code>harness-eval skill-submission-scan</code> scans the SKILL.md itself for security + quality findings.',
+        'An LLM quality review scores documentation/design against best practices — all calls go through the internal <b>LiteLLM</b> gateway.'
+      ]},
+    { key:'leg-run-eval', keys:['fanout','c-runeval','litellm'], edges:['e12'],
+      title:'Run the evaluation',
+      bullets:[
+        'AEH exercises the skill — single-run or pairwise A/B (control vs. treatment) — against the workload cluster.',
+        'An LLM judge scores the transcript against a threshold, producing <code>report.json</code> with a pass/warn/fail recommendation.'
+      ]},
+    { key:'leg-analyze-scorecard', keys:['fanout','c-analyze','compass'], edges:['e10'], gold:true,
+      title:'Analyze + Scorecard → Compass Facts push',
+      bullets:[
+        'Aggregates gate results into a certification scorecard (foundational / trusted / certified).',
+        '<b>Pushes straight into Compass</b>: <code>POST compass.stage.redhat.com/api/soundcheck/facts/</code> — every gate + certification level becomes a Soundcheck <i>fact</i> on the skill\'s Compass component page.',
+        'Opt-in per skill via <code>metadata.yaml</code>\'s <code>gate_policy.push_facts</code>; a no-op for skills that don\'t configure it.'
+      ]},
+    { key:'leg-store', keys:['fanout','c-store','dbstore'], edges:['e13'],
+      title:'Store (optional)',
+      bullets:[
+        'If configured: results → Postgres (<code>store_results.py</code>), artifacts → MinIO (<code>publish.py</code>).',
+        'Both are optional / no-op today — no DB or MinIO credentials exist in this cluster yet, but the wiring is ready.'
+      ]},
+    { key:'leg-emit', keys:['fanout','c-emit'], edges:[],
+      title:'Emit — one TEST_OUTPUT per leg',
+      bullets:[
+        'Every earlier step used <code>onError: continue</code> — a crash never fails the TaskRun.',
+        '<code>emit</code> re-checks every step\'s exit code: a real crash → <code>ERROR</code>; otherwise the genuine SUCCESS / WARNING / FAILURE verdict.',
+        'This isolation means one skill\'s bug can never break sibling legs or later orchestrator stages.'
+      ]},
+    { key:'update-shas', keys:['fanout','update-shas','gitlab','compass'], edges:['e6','e8','e14'],
+      title:'SHA Pump — register the new commit',
+      bullets:[
+        'Bumps every discovered skill\'s registered SHA (in its <code>catalog-info.yaml</code> annotation) to the current commit —',
+        '<b>except</b> skills that hit a runtime <code>ERROR</code> this run, deliberately left stale so they retry automatically next run.',
+        'One batched commit + <code>git push</code> to <code>main</code> as the <code>agentic-plugins-bot</code> service account.',
+        'Compass isn\'t called directly here — it picks up the new annotation on its own next catalog re-sync.'
+      ]},
+    { key:'emit-result', keys:['update-shas','emit-result','konflux'], edges:['e3'],
+      title:'Aggregate result → Konflux',
+      bullets:[
+        'Combines every leg\'s <code>TEST_OUTPUT</code> into one standardized Konflux test result for the Snapshot.',
+        'This is what shows up as the pass/fail check on the merge request / release gate.'
+      ]},
+    { key:'loop-guard', keys:['trigger','discover','update-shas'], edges:['e15'],
+      title:'Why this can\'t loop forever',
+      bullets:[
+        'The bot\'s own commit is itself a push to <code>main</code> — exactly the event that re-triggers this whole pipeline.',
+        'Guardrail 1: each skill\'s own <code>catalog-info.yaml</code> is excluded from the diff pathspec, so a SHA-bump-only commit can never register as a "change".',
+        'Guardrail 2: the bump registers the <b>pre-commit</b> SHA, never the bot commit\'s own SHA.',
+        'Net effect: the very next (bot-triggered) run always sees an empty <code>changed-skills[]</code> → a cheap no-op, not a runaway loop.'
+      ]},
+  ];
+
+  /* ---------------- state + render ---------------- */
+  let current = 0;
+  let playing = false;
+  let timer = null;
+  let stepMs = 6000;
+
+  const progressRow = document.getElementById('progressRow');
+  STEPS.forEach((s,i)=>{
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.title = (i+1)+'. '+s.title;
+    d.addEventListener('click', ()=>{ pause(); goTo(i); });
+    progressRow.appendChild(d);
+  });
+
+  function setActive(keys){
+    canvas.querySelectorAll('.node,.system,.chip').forEach(el=>{
+      const k = el.getAttribute('data-key');
+      if(!k) return;
+      if(keys.includes(k)){ el.classList.add('active'); el.classList.remove('dim'); }
+      else { el.classList.add('dim'); el.classList.remove('active'); }
+    });
+  }
+  function setActiveEdges(ids, goldMode){
+    Object.keys(edgeMeta).forEach(id=>{
+      const m = edgeMeta[id];
+      const on = ids.includes(id);
+      m.fg.classList.toggle('active', on);
+      if(m.labelEl) m.labelEl.classList.toggle('active', on);
+      m.particles.forEach(p=>{
+        if(!p) return;
+        if(on){
+          p.classList.remove('flowing');
+          void p.offsetWidth;
+          p.classList.add('flowing');
+        } else {
+          p.classList.remove('flowing');
+        }
+      });
+    });
+    document.getElementById('canvas').querySelectorAll('.system.compass').forEach(el=>{
+      el.classList.toggle('gold-pulse', !!goldMode);
+    });
+  }
+
+  function render(i){
+    const s = STEPS[i];
+    setActive(s.keys);
+    setActiveEdges(s.edges, s.gold);
+    document.getElementById('stepIndex').textContent = `Step ${i+1} / ${STEPS.length}`;
+    document.getElementById('stepTitle').textContent = s.title;
+    document.getElementById('stepBullets').innerHTML = s.bullets.map(b=>`<li>${b}</li>`).join('');
+    document.querySelectorAll('.dot').forEach((d,idx)=>{
+      d.classList.toggle('current', idx===i);
+      d.classList.toggle('done', idx<i);
+    });
+    lastKeys = s.keys;
+    lastEdges = s.edges;
+    if(autoFrame) frameKeys(s.keys, s.edges, true);
+  }
+
+  function goTo(i){
+    current = Math.max(0, Math.min(STEPS.length-1, i));
+    render(current);
+  }
+  function next(){ if(current>=STEPS.length-1){ goTo(0); } else { goTo(current+1); } }
+  function prev(){ goTo(current-1); }
+
+  function play(){
+    playing = true;
+    document.getElementById('playBtn').textContent = '❙❙';
+    clearInterval(timer);
+    timer = setInterval(next, stepMs);
+  }
+  function pause(){
+    playing = false;
+    document.getElementById('playBtn').textContent = '▶';
+    clearInterval(timer);
+  }
+
+  document.getElementById('playBtn').addEventListener('click', ()=> playing ? pause() : play());
+  document.getElementById('nextBtn').addEventListener('click', ()=>{ pause(); next(); });
+  document.getElementById('prevBtn').addEventListener('click', ()=>{ pause(); prev(); });
+  document.getElementById('resetBtn').addEventListener('click', ()=>{ pause(); goTo(0); });
+
+  document.getElementById('speedGrp').addEventListener('click', (e)=>{
+    const b = e.target.closest('.speedbtn');
+    if(!b) return;
+    document.querySelectorAll('.speedbtn').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    stepMs = parseInt(b.getAttribute('data-ms'),10);
+    if(playing) play();
+  });
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.code==='Space'){ e.preventDefault(); playing?pause():play(); }
+    else if(e.code==='ArrowRight'){ pause(); next(); }
+    else if(e.code==='ArrowLeft'){ pause(); prev(); }
+  });
+
+  /* ---------------- boot ---------------- */
+  function boot(){
+    fitAll(false);
+    buildEdges();
+    const params = new URLSearchParams(location.search);
+    const stepParam = parseInt(params.get('step'),10);
+    if(!isNaN(stepParam) && stepParam>=1 && stepParam<=STEPS.length){
+      goTo(stepParam-1);
+    } else {
+      render(0);
+    }
+  }
+  window.addEventListener('load', boot);
+  if(document.readyState==='complete') boot();
+})();
+</script>
+</body>
+</html>

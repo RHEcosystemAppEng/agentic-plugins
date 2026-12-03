@@ -1,0 +1,44 @@
+{
+  "description": "job-template-creator case-001: manual-setup-with-resolved-prerequisites. Ordered per-tool responses; input documents expected arguments, not a matcher.",
+  "recorded_from": "Synthetic case-specific data; tool contracts from submissions/rh-sre/mcp-servers. No live infrastructure contacted.",
+  "sequence": [
+    {
+      "tool": "inventories_list",
+      "input": {
+        "page_size": 10
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "name": "Staging Inventory",
+            "total_hosts": 1,
+            "has_active_failures": false
+          }
+        ]
+      }
+    },
+    {
+      "tool": "inventories_list",
+      "input": {
+        "page_size": 50
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "name": "Staging Inventory",
+            "total_hosts": 1,
+            "has_active_failures": false
+          }
+        ]
+      }
+    }
+  ]
+}

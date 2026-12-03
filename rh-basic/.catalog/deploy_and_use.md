@@ -14,6 +14,9 @@
   - [Cursor](https://www.cursor.com/)
   - [OpenCode](https://opencode.ai/)
 - [Lola](https://github.com/LobsterTrap/lola) CLI installed
+- Claude Code CLI or IDE extension (if using Claude Code)
+- Node.js with `npx` on PATH (Security MCP uses `npx mcp-remote`)
+- A Red Hat account ([console.redhat.com](https://console.redhat.com)) for browser SSO
 
 ### Step 1: Install the agent plugin
 
@@ -63,3 +66,8 @@ To also remove the marketplace registry:
 ```bash
 lola market rm rh-agentic-plugins
 ```
+Server definitions live in **`mcps.json`** at the pack root and use stdio `npx mcp-remote`:
+
+- `red-hat-security` -> `npx -y mcp-remote https://security-mcp.api.redhat.com/mcp`
+
+Tools that load plugin `mcp.json` (including Codex) mount this on install. If your tool does not, run `/red-hat-security-mcp-setup` to merge the same stdio entry into project or user config, then complete browser SSO on the first tool call.

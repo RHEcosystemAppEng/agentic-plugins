@@ -104,7 +104,6 @@ def validate_skill_file(skill_file: Path, result: ValidationResult) -> None:
                 continue
 
             result.checked_docs_links += 1
-            normalized = target.replace("\\", "/")
 
             # Forbid upward traversal to references.
             if normalized.startswith("../") or "/../" in normalized:
@@ -162,7 +161,7 @@ def validate_skill_file(skill_file: Path, result: ValidationResult) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Validate skill docs links (skill-local docs convention)"
+        description="Validate skill docs links (skill-local references convention)"
     )
     parser.add_argument(
         "paths",

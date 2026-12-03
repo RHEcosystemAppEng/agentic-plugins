@@ -264,7 +264,11 @@ def validate_skill(skill_path: Path) -> ValidationResult:
             if not subdir.is_dir():
                 continue
             subdir_name = subdir.name
-            if subdir_name in DEPRECATED_SUBDIRS:
+            if subdir_name == "docs":
+                result.warnings.append(
+                    "docs/ is deprecated at skill level — use references/ (agentskills.io)"
+                )
+            elif subdir_name in DEPRECATED_SUBDIRS:
                 result.warnings.append(
                     f"resources/ is deprecated — use references/, assets/, scripts/ instead"
                 )

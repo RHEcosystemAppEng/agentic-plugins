@@ -444,14 +444,18 @@ The **vm-create** skill includes automatic error diagnosis and workaround propos
 rh-virt/
 ├── README.md                    # This file
 ├── mcps.json                    # MCP server configuration
+├── docs/troubleshooting/.ai-index/  # Plugin-level search index artifact
 └── skills/
-    ├── vm-create/              # VM provisioning with auto-diagnosis
-    │   ├── SKILL.md
-    │   └── references/troubleshooting/  # VM error diagnosis and workarounds
+    ├── vm-create/
+    │   ├── SKILL.md            # VM provisioning with auto-diagnosis
+    │   └── references/troubleshooting/         # Troubleshooting docs (symlink mesh)
     ├── vm-lifecycle-manager/SKILL.md  # VM power management
     ├── vm-inventory/SKILL.md    # VM discovery and status
     ├── vm-delete/SKILL.md       # VM destruction and cleanup
-    └── vm-clone/SKILL.md        # VM cloning and duplication
+    ├── vm-clone/SKILL.md        # VM cloning and duplication
+    └── vm-rebalance/
+        ├── SKILL.md
+        └── references/troubleshooting/  # Canonical VM error diagnosis docs
 ```
 
 *Optional:* `.claude-plugin/plugin.json` — only if publishing via Claude Code’s plugin format; not required for [Lola](https://github.com/LobsterTrap/lola) install.

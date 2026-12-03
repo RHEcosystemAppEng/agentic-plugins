@@ -33,7 +33,7 @@ spec:
   agents: []
   dependsOn:
     - airesource:ai5-marketplace/rh-sre
-    - mcpserver:redhat/red-hat-lightspeed-mcp-server
+    - mcpserver:ai5-marketplace/lightspeed-mcp
   dependencyOf:
     - airesource:ai5-marketplace/cve-impact
     - airesource:ai5-marketplace/cve-validation

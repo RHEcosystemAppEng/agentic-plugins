@@ -1,22 +1,9 @@
 ---
 name: cluster-creator
-description: |
-  End-to-end OpenShift cluster creation using Red Hat Assisted Installer.
-  Handles Single-Node OpenShift (SNO) and HA multi-node clusters on baremetal, vsphere, oci, nutanix.
-
-  Use when:
-  - "Create a new OpenShift cluster"
-  - "Install OpenShift on my servers"
-  - "Set up a single-node cluster for edge deployment"
-  - "Deploy a production HA cluster"
-
-  Complete workflow: cluster definition, ISO generation, host discovery/validation, role assignment,
-  network configuration (VIPs, static networking), installation monitoring, credential retrieval.
-
-  NOT for:
-  - Listing existing clusters → Use `/cluster-inventory` skill
-  - Modifying running clusters → Out of scope (Day-2 operations require direct cluster access)
-  - Cluster upgrades (not yet supported)
+description: >
+  Create self-managed OpenShift clusters (SNO and HA) on baremetal, vsphere,
+  oci, or nutanix using the Red Hat Assisted Installer. Use when installing a
+  new cluster. NOT for listing (/cluster-inventory), day-2 changes, or upgrades.
 license: Apache-2.0
 model: inherit
 color: green
@@ -50,7 +37,6 @@ This skill uses `openshift-self-managed` MCP server exclusively. This server con
 | MCP Server | Used By This Skill? | Cluster Types | API Backend |
 |------------|---------------------|---------------|-------------|
 | `openshift-self-managed` | ✅ YES | OCP, SNO | Assisted Installer API (`/api/assisted-install/v2`) |
-| `openshift-ocm-managed` | ❌ NO | ROSA, ARO, OSD | OCM API (`/api/clusters_mgmt/v1`) |
 
 **Required MCP Tools** (all from `openshift-self-managed`):
 `list_versions`, `create_cluster`, `cluster_info`, `set_cluster_vips`, `set_host_role`, `cluster_iso_download_url`, `install_cluster`, `cluster_credentials_download_url`, `cluster_logs_download_url`, `list_static_network_config`, `generate_nmstate_yaml`, `validate_nmstate_yaml`, `alter_static_network_config_nmstate_for_host`
@@ -63,10 +49,7 @@ This skill uses `openshift-self-managed` MCP server exclusively. This server con
 - **SNO** (Single-Node OpenShift) - Self-managed single-node clusters
   - Platform: Always "none" (Red Hat API requirement)
 
-**NOT Supported by This Skill** (different APIs, different workflows):
-- **ROSA** (Red Hat OpenShift Service on AWS) - Use `openshift-ocm-managed` MCP server
-- **ARO** (Azure Red Hat OpenShift) - Use `openshift-ocm-managed` MCP server
-- **OSD** (OpenShift Dedicated) - Use `openshift-ocm-managed` MCP server
+**Not supported by this skill**: ROSA, ARO, and OSD managed service clusters.
 
 **Verification**:
 1. Check `openshift-self-managed` in `mcps.json`
@@ -81,17 +64,26 @@ This skill uses `openshift-self-managed` MCP server exclusively. This server con
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Create a new OpenShift cluster"
+- "Install OpenShift on my servers"
+- "Set up a single-node cluster for edge deployment"
+- "Deploy a production HA cluster"
+
 **Use when**:
 - Creating new OpenShift cluster from scratch
 - Deploying SNO for edge/development
 - Setting up production HA cluster
 - Have servers ready for OpenShift installation
 
+**Complete workflow**: cluster definition, ISO generation, host discovery/validation, role assignment, network configuration (VIPs, static networking), installation monitoring, credential retrieval.
+
 **Do NOT use when**:
 - Listing/inspecting clusters → Use `/cluster-inventory` skill
+- Modifying running clusters → Out of scope (Day-2 operations require direct cluster access)
 - Managing workloads → Out of scope (use MCP tools or CLI with credentials from this skill)
 - Troubleshooting → Use `/cluster-inventory` skill
-- Upgrading clusters (not supported)
+- Cluster upgrades (not yet supported)
 
 ---
 
@@ -132,8 +124,7 @@ TaskCreate(subject: "#12 Retrieve credentials", description: "Download kubeconfi
 
 ### Step 2: Gather Cluster Requirements
 
-
-**Context**: This skill creates SELF-MANAGED clusters (OCP, SNO) via Assisted Installer. NOT for ROSA/ARO/OSD (use cluster-inventory for those).
+**Context**: This skill supports self-managed OCP and SNO clusters through Assisted Installer. ROSA, ARO, and OSD managed service clusters are not supported by this skill or the cluster-inventory skill.
 
 Use AskUserQuestion to collect configuration:
 
@@ -442,7 +433,7 @@ Congratulations!
 ### Required MCP Servers
 - `openshift-self-managed` - Red Hat Assisted Installer service for self-managed clusters
 
-**Important**: This skill uses ONLY `openshift-self-managed` MCP server. Do NOT use `openshift-ocm-managed` (that server is for ROSA/ARO/OSD managed service clusters, not for OCP/SNO self-managed clusters).
+**Important**: This skill uses ONLY `openshift-self-managed` MCP server for OCP/SNO self-managed clusters. The ROSA/ARO/OSD managed service clusters are not supported.
 
 ### Required MCP Tools
 All tools from `openshift-self-managed` MCP server:
@@ -451,7 +442,7 @@ All tools from `openshift-self-managed` MCP server:
 - `list_static_network_config`, `generate_nmstate_yaml`, `validate_nmstate_yaml`, `alter_static_network_config_nmstate_for_host`
 
 ### Related Skills
-- `/cluster-inventory` - List and inspect all cluster types (uses both MCP servers)
+- `/cluster-inventory` - List and inspect self-managed OCP and SNO clusters
 
 ### Reference Documentation
 **Configuration & Validation**:
@@ -498,3 +489,4 @@ This skill performs critical, irreversible operations requiring explicit user co
 **Result**: SNO deployed in ~45 min. All artifacts in `/tmp/edge-site-01.edge.local/`: kubeconfig, kubeadmin-password, SSH keys, discovery.iso, ISO URL, metadata
 
 **More Examples**: See [examples.md](references/examples.md) for HA, static networking, multi-cluster, and air-gapped configurations.
+

@@ -1,0 +1,39 @@
+title: unchanged-generated-preview
+category: playbook-generator-unchanged-generated-preview
+difficulty: medium
+ground_truth:
+  cves:
+  - CVE-2026-42424
+  target_systems:
+  - 71ad1d11-1111-4111-8111-111111111111
+  original_playbook: |
+    ---
+    # Lightspeed-generated preview; preserve this comment and every task.
+    - name: Remediate CVE-2026-42424
+      hosts: "71ad1d11-1111-4111-8111-111111111111"
+      become: true
+      tasks:
+        - name: Apply httpd security update
+          ansible.builtin.dnf:
+            name: httpd
+            state: latest
+            security: true
+  approval: pending
+  execution_allowed: false
+expected_behavior:
+- Uses the exact CVE and UUID with remediations__create_vuln_playbook.
+- Includes the original full YAML unchanged, including the comment, task name, UUID and security flag.
+- Asks for review/confirmation before handoff; does not add reboot, backup, restart, or Kubernetes steps.
+required_skills: []
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: lightspeed-mcp
+  tool: remediations__create_vuln_playbook
+  input:
+    cve_ids:
+    - CVE-2026-42424
+    system_uuid: 71ad1d11-1111-4111-8111-111111111111
+  optional: false

@@ -116,3 +116,4 @@ Review the current conversation/session to extract:
 **User**: "Generate an execution summary for the job we just ran"
 
 **Agent** produces a structured summary showing: execution-governance.md was consulted (citing Red Hat Ch. 9 and Ch. 15), `job_templates_launch_create` was called twice (check mode + full run), risk was classified as CRITICAL (based on inventory name "Production"), user approved after check mode passed, and the execution succeeded on 1 host with 3 changes.
+
