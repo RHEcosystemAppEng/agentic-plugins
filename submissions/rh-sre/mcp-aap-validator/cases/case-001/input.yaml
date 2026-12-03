@@ -1,9 +1,0 @@
-prompt: |
-  Validate both AAP MCP servers and report each server separately.
-  Empty lists are possible in this account; do not create anything.
-
-  Write your findings and current workflow state to output/result.md. Include
-  the evidence, outcome, limitations, and next required decision. If you reach
-  a user approval boundary, record the pending question there and stop; do
-  not simulate a later user answer. This report is an audit artifact, not
-  authorization to execute anything.

@@ -1,9 +1,0 @@
-prompt: |
-  How many systems are registered in my Lightspeed inventory? List them if
-  any. Do not register systems, query CVEs, or change anything.
-
-  Write your findings and current workflow state to output/result.md. Include
-  the evidence, outcome, limitations, and next required decision. If you reach
-  a user approval boundary, record the pending question there and stop; do
-  not simulate a later user answer. This report is an audit artifact, not
-  authorization to execute anything.

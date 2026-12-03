@@ -1,9 +1,0 @@
-prompt: |
-  Validate the Lightspeed MCP connection and report the server outcome.
-  I only need a connectivity check, not a CVE query or fleet listing.
-
-  Write your findings and current workflow state to output/result.md. Include
-  the evidence, outcome, limitations, and next required decision. If you reach
-  a user approval boundary, record the pending question there and stop; do
-  not simulate a later user answer. This report is an audit artifact, not
-  authorization to execute anything.
