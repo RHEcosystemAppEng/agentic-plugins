@@ -40,14 +40,14 @@ Build two lists:
 
 **Scenario 1 - Same playbook path** (exact_match not empty):
 
-The template already points to our playbook path. The project may need the latest content. **Read [references/05-git-flow-prompts.md](references/05-git-flow-prompts.md)** for Scenario 1 prompt, options (A/B), and Git Flow steps.
+The template already points to our playbook path. The project may need the latest content. **Read [05-git-flow-prompts.md](05-git-flow-prompts.md)** for Scenario 1 prompt, options (A/B), and Git Flow steps.
 
 - **If A**: Execute Git Flow (see Git Flow section below). **BLOCK Phase 3** until user confirms "sync complete" or "done".
 - **If B**: Wait for user confirmation. **BLOCK Phase 3** until user confirms.
 
 **Scenario 2 - Different playbook path** (compatible_other not empty, exact_match empty):
 
-**CRITICAL**: The template points to a DIFFERENT playbook than our generated playbook. You MUST NOT launch the job without Git Flow—AAP executes from synced content; there is no override at launch. **Read [references/05-git-flow-prompts.md](references/05-git-flow-prompts.md)** for Scenario 2 prompt and Git Flow steps.
+**CRITICAL**: The template points to a DIFFERENT playbook than our generated playbook. You MUST NOT launch the job without Git Flow—AAP executes from synced content; there is no override at launch. **Read [05-git-flow-prompts.md](05-git-flow-prompts.md)** for Scenario 2 prompt and Git Flow steps.
 
 - **If yes**: Execute Git Flow. **BLOCK Phase 3** until Git Flow completes and user confirms "sync complete".
 - **If no**: Fall through to Scenario 3.
@@ -80,7 +80,7 @@ After `/job-template-creator` completes, retrieve the template ID (from skill ou
 - Scenario 1: `our_playbook_path`
 - Scenario 2: `template.playbook`—replace the template's playbook with the generated content
 
-**Prerequisite**: Ask user for the local path to the Git repository. Use `projects_list` for project name and `scm_url`. **Read [references/05-git-flow-prompts.md](references/05-git-flow-prompts.md)** for repo path question, HITL checkpoint text, and after-push message.
+**Prerequisite**: Ask user for the local path to the Git repository. Use `projects_list` for project name and `scm_url`. **Read [05-git-flow-prompts.md](05-git-flow-prompts.md)** for repo path question, HITL checkpoint text, and after-push message.
 
 **Steps** (execute in order; HITL at checkpoint):
 1. **Write playbook to file** (FAST—do NOT regenerate):
@@ -108,7 +108,7 @@ After `/job-template-creator` completes, retrieve the template ID (from skill ou
 
 **Goal**: Test playbook in check mode before actual execution to simulate changes.
 
-**Read [references/04-dry-run-display-templates.md](references/04-dry-run-display-templates.md)** for: Playbook Preview, Dry-Run Offer, Dry-Run Results Display, Proceed prompt.
+**Read [04-dry-run-display-templates.md](04-dry-run-display-templates.md)** for: Playbook Preview, Dry-Run Offer, Dry-Run Results Display, Proceed prompt.
 
 #### Step 3.1–3.2: Display Preview and Offer Dry-Run
 
@@ -232,7 +232,7 @@ Recent Events:
 
 **Goal**: Generate report with job details, per-host results, and full output.
 
-**Read [references/01-execution-report-templates.md](references/01-execution-report-templates.md)** for JSON examples, report template, and Success/Partial Success/Failure output templates.
+**Read [01-execution-report-templates.md](01-execution-report-templates.md)** for JSON examples, report template, and Success/Partial Success/Failure output templates.
 
 #### Step 5.1–5.4: Gather Data
 
@@ -267,7 +267,7 @@ Format all gathered data per reference. Use Success / Partial Success / Failure 
 
 **If job status is "failed" or "error"**, provide detailed troubleshooting.
 
-**Read [references/02-error-handling-guide.md](references/02-error-handling-guide.md)** for: Error categories, error report template, troubleshooting steps, relaunch parameters.
+**Read [02-error-handling-guide.md](02-error-handling-guide.md)** for: Error categories, error report template, troubleshooting steps, relaunch parameters.
 
 #### Step 6.1: Parse Error Output
 

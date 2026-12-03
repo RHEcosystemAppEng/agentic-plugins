@@ -4,7 +4,7 @@ Validate Compass catalog-info.yaml manifests and skill references layout.
 
 Structural checks (no SKILL.md semantic inference):
   - Roster parity: skills on disk vs plugin Location targets vs manifest files
-  - Plugin inverse roster and skill dependsOn plugin
+  - Plugin child roster (spec.skills, else spec.dependencyOf) and skill dependsOn plugin
   - Bidirectional dependsOn/dependencyOf for skill→skill and skill→owned-MCP
   - Plugin→owned-MCP inverse; plugin MCP dependsOn union vs skills
   - Forbidden partOf/hasPart on skill manifests; redundant plugin dependsOn system
@@ -54,6 +54,29 @@ def _refs(spec: dict, key: str) -> list[str]:
     if not isinstance(value, list):
         return []
     return [str(item) for item in value]
+
+
+def _airesource_skill_names(refs: list[str], plugin_ref: str) -> set[str]:
+    names: set[str] = set()
+    for ref in refs:
+        if ref.startswith("airesource:ai5-marketplace/") and ref != plugin_ref:
+            names.add(ref.split("/", 1)[1])
+    return names
+
+
+def plugin_child_skill_roster(plugin_spec: dict, plugin_ref: str) -> tuple[set[str], str]:
+    """Child skills listed on the plugin entity.
+
+    GitLab publication YAML uses spec.skills; GitHub Compass YAML used
+    spec.dependencyOf for the same roster. Prefer skills when present.
+    """
+    skills = _airesource_skill_names(_refs(plugin_spec, "skills"), plugin_ref)
+    if skills:
+        return skills, "skills"
+    return (
+        _airesource_skill_names(_refs(plugin_spec, "dependencyOf"), plugin_ref),
+        "dependencyOf",
+    )
 
 
 def all_plugins_with_skills() -> list[str]:
@@ -322,19 +345,18 @@ def validate_plugin(plugin: str, owned_mcps: dict[str, Path], errors: list[str])
             "but skills/<name>/SKILL.md not found"
         )
 
-    plugin_depof_skills = {
-        ref.split("/", 1)[1]
-        for ref in _refs(plugin_spec, "dependencyOf")
-        if ref.startswith("airesource:ai5-marketplace/") and ref != plugin_ref
-    }
-    for skill in sorted(disk - plugin_depof_skills):
+    plugin_child_skills, roster_field = plugin_child_skill_roster(
+        plugin_spec, plugin_ref
+    )
+    for skill in sorted(disk - plugin_child_skills):
         errors.append(
             f"{plugin}: {plugin_path.relative_to(_REPO_ROOT)} missing "
-            f"dependencyOf airesource:ai5-marketplace/{skill}"
+            f"{roster_field} airesource:ai5-marketplace/{skill}"
         )
-    for skill in sorted(plugin_depof_skills - disk):
+    for skill in sorted(plugin_child_skills - disk):
         errors.append(
-            f"{plugin}: {plugin_path.relative_to(_REPO_ROOT)} dependencyOf unknown skill '{skill}'"
+            f"{plugin}: {plugin_path.relative_to(_REPO_ROOT)} {roster_field} "
+            f"unknown skill '{skill}'"
         )
 
     if "system:default/agentic-plugins" in _refs(plugin_spec, "dependsOn"):

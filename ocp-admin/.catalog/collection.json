@@ -74,9 +74,9 @@
         "user_request": "\"Create a HyperShift hosted cluster/guest\" or \"deploy my app into a hosted OpenShift guest\""
       },
       {
-        "reason": "Inventory across managed and self-managed targets with consistent fields.",
+        "reason": "Inventory across self-managed targets with consistent fields.",
         "skill_to_use": "cluster-inventory",
-        "user_request": "\"List self-managed clusters\" or \"cluster status in Assisted Installer\""
+        "user_request": "\"List clusters\" or \"cluster status in OCM/ROSA\""
       },
       {
         "reason": "Read-only aggregation after OpenShift context verification.",
