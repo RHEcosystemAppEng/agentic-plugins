@@ -11,7 +11,8 @@ reach another pack). Keep rh-sre, rh-automation, and rh-ai-engineer in sync.
 
 Environment (first non-empty wins):
   URL:   MCP_HTTP_URL | AAP_MCP_SERVER | AI_OBSERVABILITY_MCP_URL
-  Token: MCP_HTTP_TOKEN | AAP_API_TOKEN  (optional Bearer; required for AAP)
+  Token: MCP_HTTP_TOKEN, or AAP_API_TOKEN only when targeting AAP
+         (optional Bearer; required for AAP)
 """
 from __future__ import annotations
 
@@ -61,13 +62,13 @@ def resolve_upstream() -> tuple[str, str]:
         or os.environ.get("AAP_MCP_SERVER", "").strip()
         or os.environ.get("AI_OBSERVABILITY_MCP_URL", "").strip()
     )
-    token = (
-        os.environ.get("MCP_HTTP_TOKEN", "").strip()
-        or os.environ.get("AAP_API_TOKEN", "").strip()
-    )
     using_aap = bool(os.environ.get("AAP_MCP_SERVER", "").strip()) and not os.environ.get(
         "MCP_HTTP_URL", ""
     ).strip()
+    token = (
+        os.environ.get("MCP_HTTP_TOKEN", "").strip()
+        or (os.environ.get("AAP_API_TOKEN", "").strip() if using_aap else "")
+    )
     if not url:
         raise SSRFValidationError(
             "Set MCP_HTTP_URL (or AAP_MCP_SERVER / AI_OBSERVABILITY_MCP_URL)."

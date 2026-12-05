@@ -19,7 +19,8 @@ reach another pack). Keep rh-sre, rh-automation, and rh-ai-engineer in sync.
 
 Environment (first non-empty wins):
   URL:   MCP_HTTP_URL | AAP_MCP_SERVER | AI_OBSERVABILITY_MCP_URL
-  Token: MCP_HTTP_TOKEN | AAP_API_TOKEN  (optional Bearer; required for AAP)
+  Token: MCP_HTTP_TOKEN, or AAP_API_TOKEN only when targeting AAP
+         (optional Bearer; required for AAP)
   Debug: AAP_PROXY_DEBUG_LOG  (optional path; unset means no debug file)
 """
 from __future__ import annotations
@@ -140,8 +141,10 @@ def resolve_upstream() -> tuple[str, str]:
         or _resolve_env("AAP_MCP_SERVER")
         or _resolve_env("AI_OBSERVABILITY_MCP_URL")
     )
-    token = _resolve_env("MCP_HTTP_TOKEN") or _resolve_env("AAP_API_TOKEN")
     using_aap = bool(_resolve_env("AAP_MCP_SERVER")) and not _resolve_env("MCP_HTTP_URL")
+    token = _resolve_env("MCP_HTTP_TOKEN") or (
+        _resolve_env("AAP_API_TOKEN") if using_aap else ""
+    )
     if not url:
         child = os.environ.get("AAP_MCP_SERVER", "")
         if _looks_unexpanded(child):
