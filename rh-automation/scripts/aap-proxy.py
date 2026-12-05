@@ -33,6 +33,7 @@ _METADATA_HOSTS = {
     "metadata.goog",
     "metadata.internal",
 }
+_MAX_STDIO_LINE = 16 * 1024 * 1024
 
 
 class SSRFValidationError(Exception):
@@ -203,6 +204,25 @@ def _jsonrpc_id(payload: bytes) -> object:
     return None
 
 
+async def _discard_until_newline(reader: asyncio.StreamReader) -> None:
+    """Consume stdin through the next newline after an overlong line."""
+    while True:
+        byte = await reader.read(1)
+        if not byte or byte == b"\n":
+            return
+
+
+async def _read_stdio_line(reader: asyncio.StreamReader) -> bytes | None:
+    """Read one NDJSON line. Raises ValueError after discarding an overlong line."""
+    try:
+        return await reader.readuntil(b"\n")
+    except asyncio.IncompleteReadError as exc:
+        return exc.partial or None
+    except asyncio.LimitOverrunError as exc:
+        await _discard_until_newline(reader)
+        raise ValueError("stdio message exceeds size limit") from exc
+
+
 def _write_stdout_messages(messages: list[bytes]) -> None:
     for message in messages:
         sys.stdout.buffer.write(message)
@@ -288,12 +308,17 @@ class HttpMcpProxy:
     async def start(self) -> None:
         target_url = self.validate_and_build_url()
         loop = asyncio.get_running_loop()
-        reader = asyncio.StreamReader()
+        reader = asyncio.StreamReader(limit=_MAX_STDIO_LINE)
         protocol = asyncio.StreamReaderProtocol(reader)
         await loop.connect_read_pipe(lambda: protocol, sys.stdin)
 
         while True:
-            line = await reader.readline()
+            try:
+                line = await _read_stdio_line(reader)
+            except ValueError:
+                sys.stderr.write("Proxy stdio error: message exceeds size limit\n")
+                _write_jsonrpc_error(None, "Message exceeds size limit")
+                continue
             if not line:
                 break
             payload = line.strip()

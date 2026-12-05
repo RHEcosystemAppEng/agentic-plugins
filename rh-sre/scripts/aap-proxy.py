@@ -56,6 +56,10 @@ class StdioFrameError(Exception):
     """Raised when the client sends an invalid stdio MCP frame."""
 
 
+class StdioMessageTooLarge(Exception):
+    """Raised when an NDJSON stdio line exceeds the size limit."""
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -290,17 +294,36 @@ def _parse_content_length(header_line: bytes) -> int:
     return length
 
 
+async def _discard_until_newline(reader: asyncio.StreamReader) -> None:
+    """Consume stdin through the next newline after an overlong line."""
+    while True:
+        byte = await reader.read(1)
+        if not byte or byte == b"\n":
+            return
+
+
+async def _readline_limited(reader: asyncio.StreamReader) -> bytes:
+    """Read one line. Raises StdioMessageTooLarge after discarding an overlong line."""
+    try:
+        return await reader.readuntil(b"\n")
+    except asyncio.IncompleteReadError as exc:
+        return exc.partial
+    except asyncio.LimitOverrunError as exc:
+        await _discard_until_newline(reader)
+        raise StdioMessageTooLarge("stdio message exceeds size limit") from exc
+
+
 async def read_stdio_message(reader: asyncio.StreamReader) -> tuple[bytes, str] | None:
     """Read one MCP stdio message: Content-Length frame or NDJSON line."""
     while True:
-        line = await reader.readline()
+        line = await _readline_limited(reader)
         if not line:
             return None
         stripped = line.strip()
         if stripped.lower().startswith(b"content-length:"):
             length = _parse_content_length(stripped)
             while True:
-                header = await reader.readline()
+                header = await _readline_limited(reader)
                 if not header:
                     return None
                 if header in (b"\n", b"\r\n", b"\r"):
@@ -408,7 +431,7 @@ class HttpMcpProxy:
     async def start(self) -> None:
         target_url = self.validate_and_build_url()
         loop = asyncio.get_running_loop()
-        reader = asyncio.StreamReader()
+        reader = asyncio.StreamReader(limit=_MAX_FRAME_BYTES)
         protocol = asyncio.StreamReaderProtocol(reader)
         await loop.connect_read_pipe(lambda: protocol, sys.stdin)
         _debug(f"proxy start endpoint={self.endpoint_path}")
@@ -416,6 +439,11 @@ class HttpMcpProxy:
         while True:
             try:
                 incoming = await read_stdio_message(reader)
+            except StdioMessageTooLarge as err:
+                sys.stderr.write(f"Proxy stdio error: {err}\n")
+                _debug(f"stdio too large: {err}")
+                _write_jsonrpc_error(None, "Message exceeds size limit", self.framing)
+                continue
             except StdioFrameError as err:
                 sys.stderr.write(f"Proxy stdio framing error: {err}\n")
                 _debug(f"framing error: {err}")
