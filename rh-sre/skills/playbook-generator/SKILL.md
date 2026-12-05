@@ -1,21 +1,9 @@
 ---
 name: playbook-generator
-description: |
-  **CRITICAL**: This skill ONLY GENERATES playbooks. It does NOT EXECUTE them. For execution, use /playbook-executor skill.
-
-  Generate production-ready Ansible remediation playbooks for CVE vulnerabilities with Red Hat best practices, error handling, and Kubernetes safety patterns.
-
-  Use when:
-  - "Generate a remediation playbook for CVE-X"
-  - "Create playbook for these CVEs"
-  - "Get remediation playbook from Lightspeed"
-
-  This skill calls the MCP tool (remediations__create_vuln_playbook) and returns the playbook **AS IS**. Do NOT modify, enhance, or add to the generated playbook. Any change requires explicit user validation first.
-
-  **IMPORTANT**: 
-  - ALWAYS use this skill instead of calling create_vulnerability_playbook directly
-  - NEVER execute playbooks using ansible-playbook CLI
-  - ALWAYS delegate execution to /playbook-executor skill
+description: >
+  Generate Ansible CVE remediation playbooks from Lightspeed. Use when
+  generating CVE playbooks instead of calling create_vuln_playbook directly.
+  Generation only. NOT for execution (/playbook-executor).
 model: inherit
 color: yellow
 license: Apache-2.0
@@ -30,7 +18,12 @@ This skill generates Ansible remediation playbooks for CVE vulnerabilities, appl
 
 ## When to Use This Skill
 
-**🚨 CRITICAL SCOPE LIMITATION**: This skill **ONLY GENERATES** playbooks. It does **NOT EXECUTE** them.
+**🚨 CRITICAL SCOPE LIMITATION**: This skill **ONLY GENERATES** playbooks. It does **NOT EXECUTE** them. ALWAYS use this skill instead of calling `create_vulnerability_playbook` / `create_vuln_playbook` directly.
+
+**User phrases**:
+- "Generate a remediation playbook for CVE-X"
+- "Create playbook for these CVEs"
+- "Get remediation playbook from Lightspeed"
 
 **Use this skill directly when you need**:
 - Generate a remediation playbook for a specific CVE
@@ -384,3 +377,5 @@ All MCP tools are provided by the lightspeed-mcp server configured in `mcps.json
 3. Agent invokes playbook-generator skill → Generates production-ready playbook
 4. Agent provides execution guidance → User deploys playbook
 5. Agent invokes remediation-verifier skill → Confirms success
+
+

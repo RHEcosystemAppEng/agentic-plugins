@@ -4,7 +4,8 @@ the actual tools exposed by the MCP servers defined in mcps.json.
 
 Starts each container-based MCP server via podman, performs JSON-RPC
 initialize + tools/list, then cross-references against each skill's
-allowed-tools declaration.
+allowed-tools declaration. Host builtins (Bash, Read, Write, …) are
+ignored; they are not MCP server tools.
 
 Platform: Linux and macOS only (uses select.select for non-blocking I/O).
 
@@ -32,6 +33,28 @@ JSONRPC_TIMEOUT = 30
 SERVER_START_TIMEOUT = 15
 PODMAN_PULL_TIMEOUT = 120
 DEFAULT_LOG_FILE = Path(".validate/mcp-tools.log")
+
+# Claude Code / Cursor / agentskills.io host tools are declared in
+# allowed-tools alongside MCP tools. They are not MCP server tools.
+HOST_BUILTIN_TOOLS = frozenset(
+    {
+        "AskUserQuestion",
+        "Bash",
+        "Edit",
+        "Glob",
+        "Grep",
+        "NotebookEdit",
+        "Read",
+        "Shell",
+        "Skill",
+        "SlashCommand",
+        "Task",
+        "TodoWrite",
+        "WebFetch",
+        "WebSearch",
+        "Write",
+    }
+)
 
 INIT_MSG = {
     "jsonrpc": "2.0",
@@ -426,6 +449,11 @@ def query_mcp_tools(
             proc.wait()
 
 
+def mcp_declared_tools(declared_tools: list[str]) -> list[str]:
+    """Drop host builtins so only MCP server tools are cross-checked."""
+    return [tool for tool in declared_tools if tool not in HOST_BUILTIN_TOOLS]
+
+
 def parse_frontmatter(skill_path: Path) -> tuple[str, int | None]:
     """Extract allowed-tools value and its line number from SKILL.md frontmatter."""
     in_fm = False
@@ -530,15 +558,24 @@ def validate_plugin(
             continue
 
         declared_tools = allowed_tools_str.split()
-        missing = [t for t in declared_tools if t not in all_available_tools]
+        mcp_tools = mcp_declared_tools(declared_tools)
+        if not mcp_tools:
+            result.passed += 1
+            reporter.detail(
+                f"  PASS {plugin}/{skill_name}: host builtins only "
+                f"({', '.join(declared_tools)})"
+            )
+            continue
+
+        missing = [t for t in mcp_tools if t not in all_available_tools]
 
         if not missing:
             result.passed += 1
             reporter.detail(
-                f"  PASS {plugin}/{skill_name}: all {len(declared_tools)} tools validated"
+                f"  PASS {plugin}/{skill_name}: all {len(mcp_tools)} MCP tools validated"
             )
         elif result.has_skipped_servers:
-            verified = [t for t in declared_tools if t in all_available_tools]
+            verified = [t for t in mcp_tools if t in all_available_tools]
             result.warned += 1
             rel_path = str(skill_file.relative_to(repo_root))
             for tool in missing:
@@ -553,7 +590,7 @@ def validate_plugin(
                 )
                 result.warnings.append(finding)
             reporter.detail(
-                f"  WARN {plugin}/{skill_name}: {len(verified)}/{len(declared_tools)} tools verified, "
+                f"  WARN {plugin}/{skill_name}: {len(verified)}/{len(mcp_tools)} MCP tools verified, "
                 f"{len(missing)} unverifiable (MCP server not started)"
             )
         else:

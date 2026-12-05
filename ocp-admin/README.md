@@ -86,9 +86,6 @@ Add the MCP servers to your settings file:
     "openshift-self-managed": {
       // ... copy from mcps.json
     },
-    "openshift-ocm-managed": {
-      // ... copy from mcps.json
-    }
   }
 }
 ```
@@ -97,20 +94,20 @@ Add the MCP servers to your settings file:
 
 ### 1. MCP Servers for Cluster Management
 
-This plugin requires **TWO MCP servers** for complete functionality:
+This plugin uses two MCP servers for different tasks:
 
-| MCP Server | Purpose | Cluster Types | Required For |
-|-----------|---------|---------------|--------------|
-| `openshift-self-managed` | Assisted Installer API | OCP, SNO | cluster-creator, cluster-inventory |
-| `openshift-ocm-managed` | OCM API | ROSA, ARO, OSD | cluster-inventory |
+| MCP Server | Purpose | Scope | Required For |
+|-----------|---------|-------|--------------|
+| `openshift-self-managed` | Assisted Installer API | Self-managed OCP and SNO clusters | cluster-creator, cluster-inventory |
+| `openshift-administration` | Kubernetes/OpenShift operations using the configured `KUBECONFIG` | Clusters available in that kubeconfig | cluster-report, network-policy-architect |
 
-Both servers use the same container image but with different configurations.
+The servers use different container images and credentials. `openshift-self-managed` uses `OFFLINE_TOKEN`; `openshift-administration` uses `KUBECONFIG`.
 
 ---
 
 ### 2. Get Your Red Hat Offline Token
 
-**Required for both MCP servers**:
+**Required for the `openshift-self-managed` MCP server**:
 
 1. Visit https://cloud.redhat.com/openshift/token
 2. Log in with your Red Hat account
@@ -141,6 +138,8 @@ Copy the **entire configuration** from `ocp-admin/mcps.json` to your Claude Code
 
 **Full Configuration** (copy this to your settings):
 
+`INVENTORY_URL` supplies the Assisted Service API base URL in `<scheme>://<hostname>[:port]` format, for example `https://api.openshift.com/`. The MCP server's Assisted Service client library automatically adds the URL path required by each tool.
+
 ```json
 {
   "mcpServers": {
@@ -148,49 +147,14 @@ Copy the **entire configuration** from `ocp-admin/mcps.json` to your Claude Code
       "command": "bash",
       "args": [
         "-c",
-        "U=(); \
-         [ \"$(uname -s)\" = Linux ] && U=(--userns=keep-id:uid=1001,gid=0); \
-         exec podman run \"${U[@]}\" \
-           --rm \
-           -i \
-           --network=host \
-           -e OFFLINE_TOKEN=\"${OFFLINE_TOKEN}\" \
-           -e TRANSPORT=stdio \
-           -e INVENTORY_URL=\"${INVENTORY_URL:-https://api.openshift.com/api/assisted-install/v2}\" \
-           -e PULL_SECRET_URL=\"${PULL_SECRET_URL:-https://api.openshift.com/api/accounts_mgmt/v1/access_token}\" \
-           -e OCM_URL=\"${OCM_URL:-https://api.openshift.com/api/clusters_mgmt/v1}\" \
-           quay.io/ecosystem-appeng/assisted-service-mcp@sha256:e3e84602c6ef2882dc0737e7ad0fafd16d39887dce9f4fb399c470b11158f486"
+        "U=();\n[ \"$(uname -s)\" = Linux ] && U=(--userns=keep-id:uid=1001,gid=0);\nexec podman run \"${U[@]}\" --rm -i --network=host -e OFFLINE_TOKEN=\"${OFFLINE_TOKEN}\" -e TRANSPORT=stdio -e INVENTORY_URL=\"${INVENTORY_URL:-https://api.openshift.com}\" -e PULL_SECRET_URL=\"${PULL_SECRET_URL:-https://api.openshift.com/api/accounts_mgmt/v1/access_token}\" quay.io/ecosystem-appeng/assisted-service-mcp@sha256:e3e84602c6ef2882dc0737e7ad0fafd16d39887dce9f4fb399c470b11158f486"
       ],
       "env": {
         "OFFLINE_TOKEN": "${OFFLINE_TOKEN}",
         "INVENTORY_URL": "${INVENTORY_URL}",
-        "PULL_SECRET_URL": "${PULL_SECRET_URL}",
-        "OCM_URL": "${OCM_URL}"
+        "PULL_SECRET_URL": "${PULL_SECRET_URL}"
       },
       "description": "Red Hat Assisted Installer MCP server for self-managed clusters (OCP, SNO)"
-    },
-    "openshift-ocm-managed": {
-      "command": "bash",
-      "args": [
-        "-c",
-        "U=(); \
-         [ \"$(uname -s)\" = Linux ] && U=(--userns=keep-id:uid=1001,gid=0); \
-         exec podman run \"${U[@]}\" \
-           --rm \
-           -i \
-           --network=host \
-           -e OFFLINE_TOKEN=\"${OFFLINE_TOKEN}\" \
-           -e TRANSPORT=stdio \
-           -e INVENTORY_URL=\"${INVENTORY_URL:-https://api.openshift.com/api/assisted-install/v2}\" \
-           -e PULL_SECRET_URL=\"${PULL_SECRET_URL:-https://api.openshift.com/api/accounts_mgmt/v1/access_token}\" \
-           -e OCM_URL=\"${OCM_URL:-https://api.openshift.com/api/clusters_mgmt/v1}\" \
-           quay.io/ecosystem-appeng/assisted-service-mcp@sha256:e3e84602c6ef2882dc0737e7ad0fafd16d39887dce9f4fb399c470b11158f486"
-      ],
-      "env": {
-        "OFFLINE_TOKEN": "${OFFLINE_TOKEN}",
-        "OCM_URL": "${OCM_URL}"
-      },
-      "description": "Red Hat OCM MCP server for managed service clusters (ROSA, ARO, OSD)"
     }
   }
 }
@@ -249,7 +213,7 @@ Create OpenShift clusters using the Red Hat Assisted Installer with full workflo
 - "Set up a single-node cluster for edge deployment"
 - "Deploy a production HA cluster"
 
-**MCP Server**: `openshift-installer` (Assisted Service)
+**MCP Server**: `openshift-self-managed` (Assisted Service)
 
 **What it does**:
 - Interactive cluster configuration gathering
@@ -289,29 +253,26 @@ Create OpenShift clusters using the Red Hat Assisted Installer with full workflo
 
 ### 2. **cluster-inventory** - Cluster Discovery and Status
 
-List and inspect ALL OpenShift cluster types with comprehensive status information.
+List and inspect self-managed OpenShift clusters (OCP and SNO) with status information.
 
 **Use when**:
 - "List my OpenShift clusters"
 - "Show cluster status"
 - "Get details about cluster [name]"
 - "What clusters are installing?"
-- "Show all my clusters" (self-managed and managed services)
+- "Show all my self-managed clusters"
 
-**MCP Server**: `openshift-installer` (Dual API: Assisted Service + OCM)
+**MCP Server**: `openshift-self-managed`
 
 **What it does**:
-- **Dual API Query**: Queries both Assisted Installer and OCM APIs
-- Lists self-managed clusters (OCP, SNO) from Assisted Installer
-- Lists managed service clusters (ROSA, ARO, OSD) from OCM
-- Merges and normalizes results into unified view
+- Queries the Assisted Installer API
+- Lists self-managed OCP and SNO clusters
 - Shows cluster status and installation progress
-- Provides detailed cluster events and validation errors (Assisted Installer only)
+- Provides cluster events and validation details
 - Read-only operations (safe for continuous monitoring)
 
 **Supported Cluster Types**:
 - **Self-Managed**: OCP (OpenShift Container Platform), SNO (Single-Node OpenShift)
-- **Managed Services**: ROSA (Red Hat OpenShift Service on AWS), ARO (Azure Red Hat OpenShift), OSD (OpenShift Dedicated)
 
 ### 3. **cluster-report** - Multi-Cluster Health Reporting
 
@@ -323,7 +284,7 @@ Generate consolidated health reports across multiple OpenShift clusters.
 - "List pods with issues in the fleet"
 - "What's the GPU allocation across clusters?"
 
-**MCP Server**: `openshift` (OpenShift MCP Server)
+**MCP Server**: `openshift-administration` (OpenShift MCP Server)
 
 **What it does**:
 - Aggregates metrics from multiple clusters
@@ -472,9 +433,9 @@ See [skills/cluster-report/references/multi-cluster-auth.md](skills/cluster-repo
 
 ## MCP Server Integration
 
-The plugin integrates with two MCP servers for comprehensive cluster management:
+The plugin integrates with the two MCP servers listed in [`mcps.json`](mcps.json):
 
-### **openshift-installer** - Assisted Service MCP Server
+### **openshift-self-managed** - Assisted Service MCP Server
 
 Provides access to Red Hat Assisted Installer API for cluster lifecycle operations.
 
@@ -491,39 +452,14 @@ Provides access to Red Hat Assisted Installer API for cluster lifecycle operatio
 - **Versions**: list_versions, list_operator_bundles
 - **Operators**: add_operator_bundle_to_cluster
 
-**Configuration** (in `mcps.json`):
-```json
-{
-  "mcpServers": {
-    "openshift-installer": {
-      "command": "uv",
-      "args": [
-        "--directory",
-        "/path/to/assisted-service-mcp",
-        "run",
-        "mcp",
-        "run",
-        "/path/to/assisted-service-mcp/assisted_service_mcp/src/main.py"
-      ],
-      "env": {
-        "OFFLINE_TOKEN": "${OFFLINE_TOKEN}"
-      },
-      "description": "Red Hat Assisted Installer MCP server for cluster creation and management",
-      "security": {
-        "credentials": "env-only"
-      }
-    }
-  }
-}
-```
+Use the `openshift-self-managed` entry in [`mcps.json`](mcps.json) as the configuration source of truth. It launches the image configured in `mcps.json` with Podman over stdio.
 
 **Key Configuration Notes**:
-- Uses `uv` for Python environment management (faster than pip/virtualenv)
 - Requires `OFFLINE_TOKEN` from https://cloud.redhat.com/openshift/token
 - Communicates with Red Hat Hybrid Cloud Console APIs
-- No container required (pure Python STDIO transport)
+- Supports self-managed OCP and SNO clusters
 
-### **openshift** - OpenShift MCP Server
+### **openshift-administration** - OpenShift MCP Server
 
 Provides access to Kubernetes/OpenShift cluster operations for multi-cluster management.
 
@@ -540,35 +476,12 @@ Provides access to Kubernetes/OpenShift cluster operations for multi-cluster man
 - **Namespaces**: namespaces_list, projects_list
 - **Events**: events_list
 
-**Configuration** (in `mcps.json`):
-```json
-{
-  "mcpServers": {
-    "openshift": {
-      "command": "bash",
-      "args": [
-        "-c",
-        "U=(); [ \"$(uname -s)\" = Linux ] && U=(--userns=keep-id:uid=65532,gid=65532); exec podman run \"${U[@]}\" --rm -i --network=host -v \"${KUBECONFIG}:/kubeconfig:ro,Z\" --entrypoint /app/kubernetes-mcp-server quay.io/ecosystem-appeng/openshift-mcp-server:latest --kubeconfig /kubeconfig --read-only --toolsets core,config"
-      ],
-      "env": {
-        "KUBECONFIG": "${KUBECONFIG}"
-      },
-      "description": "Red Hat OpenShift MCP server for multi-cluster administration and reporting",
-      "security": {
-        "isolation": "container",
-        "network": "local",
-        "credentials": "env-only"
-      }
-    }
-  }
-}
-```
+Use the `openshift-administration` entry in [`mcps.json`](mcps.json) as the configuration source of truth. It mounts the configured `KUBECONFIG` read-only and enables the `core` and `config` toolsets.
 
 **Key Configuration Notes**:
-- Uses Podman to run container image `quay.io/ecosystem-appeng/openshift-mcp-server:latest`
+- Uses the `openshift-mcp-server` image configured in `mcps.json` through Podman
 - `--userns=keep-id:uid=65532,gid=65532` - Rootless container security (Linux only)
 - Mounts `KUBECONFIG` as read-only with `,Z` for SELinux labeling
-- `--read-only` - Enforces read-only operations (safe for reporting)
 - `--toolsets core,config` - Enables Kubernetes core and config operations
 - `--network=host` - Required for local/remote cluster access
 
@@ -712,37 +625,26 @@ The plugin includes 17 comprehensive reference documents covering all aspects of
 
 ## Troubleshooting
 
-### MCP Server Won't Start (openshift-installer)
+### MCP Server Won't Start (`openshift-self-managed`)
 
 **Problem**: Server fails to connect or times out
 
 **Solutions**:
-1. Verify `uv` is installed: `uv --version`
-2. Check OFFLINE_TOKEN is set: `echo "OFFLINE_TOKEN is ${OFFLINE_TOKEN:+set}"`
-3. Verify path in `mcps.json` points to your local `assisted-service-mcp` clone
-4. Test manually:
-   ```bash
-   cd /path/to/assisted-service-mcp
-   OFFLINE_TOKEN="your-token" uv run assisted_service_mcp.src.main
-   ```
-5. Check network connectivity to cloud.redhat.com
+1. Verify Podman is installed: `podman --version`
+2. Check that `OFFLINE_TOKEN` is set without printing its value: `test -n "$OFFLINE_TOKEN" && echo "set" || echo "missing"`
+3. Verify the `openshift-self-managed` entry in `mcps.json` uses the configured image and passes `OFFLINE_TOKEN`
+4. Check Podman can pull the configured image and that the host can reach Red Hat APIs
 
-### MCP Server Won't Start (openshift)
+### MCP Server Won't Start (`openshift-administration`)
 
 **Problem**: Container fails to start or can't access cluster
 
 **Solutions**:
 1. Verify KUBECONFIG is set: `echo $KUBECONFIG`
 2. Test cluster access: `oc get nodes` or `kubectl get nodes`
-3. Check container image exists: `podman images | grep openshift-mcp-server`
+3. Check that the image configured in `mcps.json` is available: `podman images | grep openshift-mcp-server`
 4. Verify SELinux context on kubeconfig file (Linux): `ls -Z $KUBECONFIG`
-5. Test container manually:
-   ```bash
-   podman run --rm -i --network=host \
-     -v "${KUBECONFIG}:/kubeconfig:ro,Z" \
-     quay.io/ecosystem-appeng/openshift-mcp-server:latest \
-     --kubeconfig /kubeconfig --read-only --toolsets core,config
-   ```
+5. Verify the `openshift-administration` entry in `mcps.json` mounts the kubeconfig path correctly and uses the configured image digest.
 
 ### Cluster Creation Fails
 
@@ -775,26 +677,12 @@ The plugin includes 17 comprehensive reference documents covering all aspects of
 ocp-admin/
 ├── README.md                    # This file
 ├── mcps.json                    # MCP server configurations
+├── docs/                        # Pack-level attribution (not skill runtime docs)
+│   └── SOURCES.md
 ├── skills/
-│   ├── cluster-creator/              # End-to-end cluster deployment
-│   │   ├── SKILL.md
-│   │   └── references/               # Cluster deployment reference docs (17 files)
-│   │       ├── INDEX.md
-│   │       ├── input-validation-guide.md
-│   │       ├── providers.md
-│   │       ├── platforms.md
-│   │       ├── networking.md
-│   │       ├── static-networking-guide.md
-│   │       ├── host-requirements.md
-│   │       ├── storage.md
-│   │       ├── examples.md
-│   │       ├── credentials-management.md
-│   │       ├── multi-cluster-auth.md
-│   │       ├── day-2-operations.md
-│   │       ├── certificate-management.md
-│   │       ├── backup-restore.md
-│   │       ├── quick-reference.md
-│   │       └── troubleshooting.md
+│   ├── cluster-creator/
+│   │   ├── SKILL.md             # End-to-end cluster deployment
+│   │   └── references/          # Shared cluster reference docs
 │   ├── cluster-inventory/SKILL.md    # Cluster discovery and status
 │   ├── cluster-report/SKILL.md       # Multi-cluster health reporting
 │   ├── container-cve-validator/      # Container image CVE validation
@@ -834,7 +722,7 @@ ocp-admin/
 - **Script-based security validation** - Python helper scripts for CVE/SBOM/VEX data fetching (no MCP servers)
 - **Environment-based auth** - OFFLINE_TOKEN (Assisted Installer) + KUBECONFIG (cluster ops)
 - **Human-in-the-loop** - User approval required before critical operations
-- **Comprehensive documentation** - 17 reference docs covering all aspects
+- **Comprehensive documentation** - Skill-level `references/` docs covering cluster creation, operations, and security
 - **Production-ready** - Real examples, validation, error handling
 
 ---

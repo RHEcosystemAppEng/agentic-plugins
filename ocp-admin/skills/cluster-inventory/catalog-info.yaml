@@ -5,8 +5,7 @@ metadata:
   namespace: ai5-marketplace
   title: OpenShift Cluster Inventory
   description: >
-    List and inspect OpenShift clusters across self-managed (OCP, SNO)
-    and managed service (ROSA, ARO, OSD) deployments.
+    List and inspect OpenShift clusters across self-managed (OCP, SNO) deployments.
     Read-only operations. Does NOT modify clusters.
   labels:
     distribution: external

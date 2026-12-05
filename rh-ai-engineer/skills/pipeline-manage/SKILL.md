@@ -302,3 +302,4 @@ See [skill-conventions.md](references/skill-conventions.md) for general HITL and
 **User**: "Set up the pipeline server in my ml-training project and run a data preprocessing pipeline"
 
 **Skill response**: Validates project, sets up pipeline server with S3 data connection after confirmation, monitors readiness, then gathers pipeline YAML, presents run config for confirmation, submits PipelineRun, and monitors step-level progress.
+

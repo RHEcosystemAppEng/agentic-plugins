@@ -100,11 +100,21 @@ def validate_skill_file(skill_file: Path, result: ValidationResult) -> None:
                 continue
 
             target = raw_target.split("#", 1)[0].strip()
-            if ".md" not in target or "references/" not in target:
+            normalized = target.replace("\\", "/")
+            if normalized.startswith("./"):
+                normalized = normalized[2:]
+            is_skill_doc = "docs/" in normalized or "references/" in normalized
+            if ".md" not in target or not is_skill_doc:
                 continue
 
             result.checked_docs_links += 1
-            normalized = target.replace("\\", "/")
+
+            # Forbid leftover skill-local docs/ paths after the references/ migration.
+            if "docs/" in normalized and "references/" not in normalized:
+                result.errors.append(
+                    f"{skill_file}:{line_no}: skill-local docs belong in 'references/...', got '{raw_target}'"
+                )
+                continue
 
             # Forbid upward traversal to references.
             if normalized.startswith("../") or "/../" in normalized:
@@ -162,7 +172,7 @@ def validate_skill_file(skill_file: Path, result: ValidationResult) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Validate skill docs links (skill-local docs convention)"
+        description="Validate skill docs links (skill-local references convention)"
     )
     parser.add_argument(
         "paths",

@@ -38,19 +38,19 @@ OpenShift comes in multiple deployment models, each optimized for specific use c
 - **ROSA (Red Hat OpenShift Service on AWS)** - AWS-native managed service
 - **ARO (Azure Red Hat OpenShift)** - Azure-native managed service
 
-**API Access by Platform Type**:
+**API access for cluster inventory (this plugin)**:
 
-The `cluster-inventory` skill uses different Red Hat APIs depending on the platform type:
+The `cluster-inventory` skill lists only self-managed clusters through the Assisted Installer API:
 
-| Platform Type | Management Model | API Endpoint | API Path |
-|--------------|------------------|--------------|----------|
-| **OCP** | Self-managed | Assisted Installer | `/api/assisted-install/v2` |
-| **SNO** | Self-managed | Assisted Installer | `/api/assisted-install/v2` |
-| **ROSA** | Managed Service | OCM (Clusters Management) | `/api/clusters_mgmt/v1` |
-| **ARO** | Managed Service | OCM (Clusters Management) | `/api/clusters_mgmt/v1` |
-| **OSD** | Managed Service | OCM (Clusters Management) | `/api/clusters_mgmt/v1` |
+| Platform Type | Inventoried by this plugin? | API (when in scope) |
+|--------------|----------------------------|---------------------|
+| **OCP** | Yes | Assisted Installer — `/api/assisted-install/v2` |
+| **SNO** | Yes | Assisted Installer — `/api/assisted-install/v2` |
+| **ROSA** | No — use Red Hat console | Managed service (out of scope) |
+| **ARO** | No — use Red Hat console | Managed service (out of scope) |
+| **OSD** | No — use Red Hat console | Managed service (out of scope) |
 
-**Note**: The `cluster-inventory` skill automatically queries BOTH APIs and merges results to provide a unified view of all your OpenShift clusters regardless of type.
+**Note**: ROSA, ARO, and OSD remain valid OpenShift products for comparison elsewhere in this document; they are not listed or troubleshot through this plugin's inventory skill.
 
 ---
 

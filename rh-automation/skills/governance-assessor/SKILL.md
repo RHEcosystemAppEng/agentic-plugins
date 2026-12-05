@@ -154,3 +154,4 @@ Before creating or modifying any AAP resource:
 1. **Before any remediation actions**: Display planned change, wait for approval
 2. **Never auto-create resources**: Always present the assessment first, let user decide what to fix
 3. **Offer skip/abort options**: User may want to see the report without acting on it
+
