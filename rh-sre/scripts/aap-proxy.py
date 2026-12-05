@@ -10,8 +10,9 @@ Accepts both newline-delimited JSON (Claude/Cursor) and MCP Content-Length
 frames (Codex). Replies using the same framing as the inbound message.
 
 If a client copies mcp.json env as the literal ``${AAP_MCP_SERVER}`` (Codex
-plugin spawn), this process treats that as unset and recovers the real
-value from parent ``/proc/<pid>/environ`` when readable (Linux).
+plugin spawn), this process recovers the real value from parent
+``/proc/<pid>/environ`` when readable (Linux). Absent variables are not
+filled from ancestors — only an explicit ``${NAME}`` placeholder is.
 
 Each plugin pack must ship its own copy under scripts/ (PLUGIN_ROOT cannot
 reach another pack). Keep rh-sre, rh-automation, and rh-ai-engineer in sync.
@@ -111,8 +112,9 @@ def _env_from_parents(name: str) -> str:
 
 
 def _resolve_env(name: str) -> str:
+    """Use the child value. Recover from /proc only for a literal ``${NAME}``."""
     value = os.environ.get(name, "").strip()
-    if value and not _looks_unexpanded(value):
+    if not _looks_unexpanded(value):
         return value
     recovered = _env_from_parents(name)
     if recovered:
