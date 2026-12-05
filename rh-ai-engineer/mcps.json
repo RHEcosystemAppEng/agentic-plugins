@@ -32,6 +32,7 @@
         "mcp"
       ],
       "env": {
+        "MCP_HTTP_URL": "${AI_OBSERVABILITY_MCP_URL}",
         "AI_OBSERVABILITY_MCP_URL": "${AI_OBSERVABILITY_MCP_URL}"
       }
     },
