@@ -248,7 +248,7 @@ Format all gathered data per reference. Use Success / Partial Success / Failure 
 
 #### Step 5.6: Validate Job Log for CVE Handling (MANDATORY)
 
-**Goal**: Look in job stdout for evidence that the playbook targeted the CVE(s). CVE text or package-update mentions in stdout are evidence, not proof of remediation.
+**Goal**: Look in job stdout for evidence that the playbook targeted the CVE(s). CVE text, package-update mentions, and task `ok`/`changed` are evidence that the job ran, not proof the CVE is gone.
 
 **Input**: Target CVE ID(s) from invocation (e.g. CVE-2025-49794). Job status from `jobs_retrieve`. Per-host summaries from `jobs_job_host_summaries_list`. Job stdout from `jobs_stdout_retrieve` (already gathered in Step 5.4).
 
@@ -257,17 +257,18 @@ Format all gathered data per reference. Use Success / Partial Success / Failure 
 - Package update tasks for affected packages (dnf/yum install/update, package module)
 - Remediation-related task names (e.g. "Update package", "Restart service", "remediation")
 
-**Do not treat as confirmation**:
+**Do not treat as confirmation of the CVE**:
 - CVE ID or package names that appear only in task names, extra_vars, or playbook metadata
 - Matches from failed, skipped, or unreachable tasks
 - Any stdout match when the job status is not `successful`
+- Successful job status, or remediation tasks reporting `ok`/`changed`. Package updates use `state: latest`, which is `ok` when no newer package is in the repo even if the installed version is still vulnerable. CVE confirmation is `/remediation-verifier` (installed version vs fixed version).
 
 **Report** (add to execution report):
-- **✓ Remediation confirmed** — job status is `successful` AND host summaries / task results show the remediation tasks completed (changed or ok, not skipped/failed). Stdout CVE or package-update text may be cited as supporting evidence only.
+- **Job succeeded (not CVE-confirmed)** — job status is `successful` AND host summaries / task results show the remediation tasks completed (changed or ok, not skipped/failed). This means the playbook ran; it does not mean the host has the fixed package. Stdout CVE or package-update text may be cited as supporting evidence only. Direct the user to `/remediation-verifier` to confirm the CVE is gone.
 - **Evidence only — not confirmed** — CVE ID or package-update text found in stdout, but the job failed, relevant tasks were skipped, or results do not verify the change. Do not claim the CVE was addressed; recommend `/remediation-verifier`.
 - **⚠️ Job log did not show clear evidence of CVE handling** — No CVE ID or package updates found; recommend manual verification or `/remediation-verifier`
 
-**Batch**: For multiple CVEs, validate each. Report per-CVE confirmation, evidence-only, or warning.
+**Batch**: For multiple CVEs, validate each. Report per-CVE job-succeeded, evidence-only, or warning. Never report CVE-confirmed from this step.
 
 ### Phase 6: Error Handling
 

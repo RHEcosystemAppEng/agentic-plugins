@@ -96,13 +96,15 @@ Read this reference when generating Phase 5 execution reports or output template
 </details>
 
 ## Job Log CVE Validation (Step 5.6)
-✓ Job log confirms CVE-XXXX-YYYY was addressed
+✓ Job succeeded for CVE-XXXX-YYYY (playbook ran; not CVE-confirmed). Run `/remediation-verifier` to confirm the fixed package is installed.
 
-*(Or: ⚠️ Job log did not show clear evidence of CVE handling—verify manually or use remediation-verifier)*
+*(Or: Evidence only — not confirmed. Do not claim the CVE was addressed; recommend `/remediation-verifier`.)*
+
+*(Or: ⚠️ Job log did not show clear evidence of CVE handling—verify manually or use `/remediation-verifier`)*
 
 ## Next Steps
-1. ✅ All systems successfully remediated
-2. ☐ Verify remediation with remediation-verifier skill
+1. ✅ All systems: playbook job succeeded (CVE not yet confirmed)
+2. ☐ Verify remediation with `/remediation-verifier`
 3. ☐ Update vulnerability tracking system
 4. ☐ Schedule follow-up verification in 24-48 hours
 
