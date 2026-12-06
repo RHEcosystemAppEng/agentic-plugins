@@ -2,7 +2,7 @@
 name: image-inspect
 description: Fetch container image labels, validate registry ownership, resolve tag/digest via SBOM, and report the SBOM artifact reference for a Red Hat container image.
 license: Apache-2.0
-user_invocable: true
+user-invocable: true
 model: inherit
 color: cyan
 ---

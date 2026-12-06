@@ -7,7 +7,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools:
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # Validate Environment Skill

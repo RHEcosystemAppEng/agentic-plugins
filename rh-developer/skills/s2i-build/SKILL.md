@@ -7,7 +7,7 @@ color: green
 license: Apache-2.0
 allowed-tools: resources_list resources_create_or_update pods_log
 metadata:
-   user_invocable: "true"
+   user-invocable: "true"
 ---
 
 # /s2i-build Skill

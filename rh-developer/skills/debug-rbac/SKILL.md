@@ -16,7 +16,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: resources_get resources_list events_list pods_list pods_log
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # /debug-rbac Skill

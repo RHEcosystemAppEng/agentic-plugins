@@ -4,7 +4,7 @@
     "red-hat-security": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://security-mcp.api.redhat.com/mcp"]
+      "args": ["-y", "mcp-remote@0.17.4", "https://security-mcp.api.redhat.com/mcp"]
     }
   }
 }

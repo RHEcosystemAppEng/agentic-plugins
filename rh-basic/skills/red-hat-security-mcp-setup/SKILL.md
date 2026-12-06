@@ -2,7 +2,7 @@
 name: red-hat-security-mcp-setup
 description: Add the Red Hat Security MCP server at the project or user level for the current tool. Configures the HTTP transport endpoint and explains the Red Hat Customer Portal SSO browser login flow.
 license: Apache-2.0
-user_invocable: true
+user-invocable: true
 model: inherit
 color: blue
 allowed-tools:

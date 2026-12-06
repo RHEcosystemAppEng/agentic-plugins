@@ -16,7 +16,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: resources_get resources_list events_list pods_list pods_list_in_namespace pods_log prometheus_query prometheus_query_range alertmanager_alerts
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # /incident-triage Skill
