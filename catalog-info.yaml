@@ -10,6 +10,8 @@ metadata:
   annotations:
     agentic-plugins.redhat.com/version: "1.0"
     agentic-plugins.redhat.com/repo: "agentic-plugins"
+    agentic.redhat.com/markets: "redhat-only,ecosystem"
+    agentic.redhat.com/source: "redhat"
 spec:
   targets:
     # Repository-level system

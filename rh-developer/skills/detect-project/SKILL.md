@@ -7,7 +7,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: get_file_contents
 metadata:
-   user_invocable: "true"
+   user-invocable: "true"
 ---
 
 # /detect-project Skill

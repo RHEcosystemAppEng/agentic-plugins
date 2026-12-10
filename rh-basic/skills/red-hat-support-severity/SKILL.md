@@ -2,7 +2,7 @@
 name: red-hat-support-severity
 description: Help determine the correct severity level for a Red Hat support ticket, explain SLAs, and guide what information to include.
 license: Apache-2.0
-user_invocable: true
+user-invocable: true
 model: inherit
 color: cyan
 allowed-tools: get_cve_by_id
@@ -80,3 +80,4 @@ SLAs are measured from case submission. For Sev 1/2, following up with a phone c
 ```
 
 Write for a sysadmin who needs to act now. If CVE lookup returns a severity, state it briefly ("Red Hat rates this CVE as Critical") and explain how it factored into the recommendation. Do not reproduce the full CVE explainer output.
+

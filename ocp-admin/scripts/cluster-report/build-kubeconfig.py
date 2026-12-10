@@ -296,9 +296,10 @@ def run_build(args):
             errors.append(f"{name}: set-cluster failed: {e.stderr.decode().strip()}")
             continue
 
+        reporter_user = name + "-reporter"
         try:
             subprocess.run(
-                [kube_cmd, "config", "set-credentials", f"{name}-reporter", "--token", token],
+                [kube_cmd, "config", "set-credentials", reporter_user, "--token", token],
                 check=True, capture_output=True, env=env
             )
         except subprocess.CalledProcessError as e:
@@ -308,7 +309,7 @@ def run_build(args):
         try:
             subprocess.run(
                 [kube_cmd, "config", "set-context", name,
-                 "--cluster", name, "--user", f"{name}-reporter"],
+                 "--cluster", name, "--user", reporter_user],
                 check=True, capture_output=True, env=env
             )
         except subprocess.CalledProcessError as e:

@@ -11,7 +11,7 @@
 
 ### Environment setup
 
-All HTTP MCP endpoints in **`mcps.json`** derive from the same host and bearer token. **Names must match `mcps.json` exactly.**
+The six AAP servers in **`mcps.json`** are local stdio proxies (`python3 ${PLUGIN_ROOT}/scripts/aap-proxy.py --target aap`) to one controller. **Names must match `mcps.json` exactly.** Requires `python3` on `PATH` and an MCP client that expands `${PLUGIN_ROOT}`.
 
 ```bash
 export AAP_MCP_SERVER="your-aap-controller-hostname.example.com"
@@ -42,4 +42,4 @@ lola install -f rh-automation -a cursor
 
 ### MCP configuration
 
-Six **HTTP** MCP servers are listed under **`mcpServers`** in **`mcps.json`** (job, inventory, configuration, security-compliance, system-monitoring, user-management). Each uses **`https://${AAP_MCP_SERVER}/...`** and **`Bearer ${AAP_API_TOKEN}`**. Skills wrap these endpoints—do not call them directly from the assistant.
+Six stdio MCP servers are listed under **`mcpServers`** in **`mcps.json`** (job, inventory, configuration, security-compliance, system-monitoring, user-management). Each runs **`aap-proxy.py --target aap`**, which calls **`https://${AAP_MCP_SERVER}/...`** with **`AAP_API_TOKEN`**. The client entry has no Bearer header. Skills wrap these servers—do not call them directly from the assistant.

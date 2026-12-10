@@ -1,6 +1,8 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "lightspeed-mcp": {
+      "type": "stdio",
       "command": "podman",
       "args": [
         "run",
@@ -15,29 +17,35 @@
       "env": {
         "LIGHTSPEED_CLIENT_ID": "${LIGHTSPEED_CLIENT_ID}",
         "LIGHTSPEED_CLIENT_SECRET": "${LIGHTSPEED_CLIENT_SECRET}"
-      },
-      "description": "Red Hat Lightspeed MCP server for CVE data and remediation playbook generation (accessible only through remediation agent and skills)",
-      "security": {
-        "isolation": "container",
-        "network": "local",
-        "credentials": "env-only"
       }
     },
     "aap-mcp-job-management": {
-      "type": "http",
-      "url": "https://${AAP_MCP_SERVER}/job_management/mcp",
-      "headers": {
-        "Authorization": "Bearer ${AAP_API_TOKEN}"
-      },
-      "description": "Ansible Automation Platform (AAP) job management MCP server for managing job templates, job executions, and workflows"
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
+        "job_management/mcp"
+      ],
+      "env": {
+        "AAP_MCP_SERVER": "${AAP_MCP_SERVER}",
+        "AAP_API_TOKEN": "${AAP_API_TOKEN}"
+      }
     },
     "aap-mcp-inventory-management": {
-      "type": "http",
-      "url": "https://${AAP_MCP_SERVER}/inventory_management/mcp",
-      "headers": {
-        "Authorization": "Bearer ${AAP_API_TOKEN}"
-      },
-      "description": "Ansible Automation Platform (AAP) inventory management MCP server for managing inventories, hosts, and groups"
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
+        "inventory_management/mcp"
+      ],
+      "env": {
+        "AAP_MCP_SERVER": "${AAP_MCP_SERVER}",
+        "AAP_API_TOKEN": "${AAP_API_TOKEN}"
+      }
     }
   }
 }

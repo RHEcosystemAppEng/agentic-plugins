@@ -34,4 +34,4 @@ spec:
     - airesource:ai5-marketplace/<plugin>
     # Add mcpserver: and airesource: (other skills) only when SKILL.md uses them
   dependencyOf: []
-  # dependencyOf: list orchestration skills that dependsOn this skill (COMPASS-1288)
+  # dependencyOf: orchestrator skills that dependsOn this skill (COMPASS-1288). Not the owning plugin.

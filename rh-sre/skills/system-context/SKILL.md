@@ -1,19 +1,10 @@
 ---
 name: system-context
-description: |
-  **CRITICAL**: This skill must be used for system inventory and context gathering. DO NOT use raw MCP tools like get_cve_systems or get_host_details directly.
-
-  Gather system inventory and deployment context for CVE-affected systems, including RHEL version detection, environment classification, and deployment analysis.
-
-  Use when:
-  - "What systems are affected by CVE-X?"
-  - "Gather system context for remediation planning"
-  - "Analyze deployment architecture for CVE"
-  - "Detect RHEL versions across affected systems"
-
-  This skill orchestrates MCP tools (get_cve_systems, get_host_details) for system analysis.
-
-  **IMPORTANT**: ALWAYS use this skill instead of calling get_cve_systems or get_host_details directly for system context gathering.
+description: >
+  Gather inventory and deployment context for CVE-affected systems (RHEL
+  version, environment, architecture). Use when gathering CVE system context
+  instead of calling get_cve_systems or get_host_details directly. NOT for
+  remediating systems (/remediation).
 model: inherit
 color: blue
 license: Apache-2.0
@@ -28,6 +19,12 @@ This skill gathers comprehensive system inventory and deployment context for CVE
 
 ## When to Use This Skill
 
+**CRITICAL**: Use this skill for system inventory and context gathering. Do NOT call `get_cve_systems` or `get_host_details` directly.
+
+**User phrases**:
+- "What systems are affected by CVE-X?" / "Gather system context for remediation planning"
+- "Analyze deployment architecture for CVE" / "Detect RHEL versions across affected systems"
+
 **Use this skill directly when you need**:
 - Understand which systems are affected by a CVE
 - Analyze deployment architecture (Kubernetes, bare metal, VMs)
@@ -35,10 +32,9 @@ This skill gathers comprehensive system inventory and deployment context for CVE
 - Classify systems by environment (dev/staging/prod)
 - Gather context before remediation planning
 
-**Use the `/remediation` skill when you need**:
-- End-to-end CVE remediation workflow
-- Integrated analysis → context → playbook → execution
-- Automated remediation strategy determination
+**Do NOT use when**:
+- End-to-end CVE remediation → Use `/remediation` (it invokes this skill)
+- Calling `get_cve_systems` or `get_host_details` without this skill
 
 **How they work together**: The `/remediation` skill uses this skill's output to determine remediation strategy (batch vs individual, Kubernetes pod eviction requirements, maintenance window needs, etc.).
 
@@ -496,3 +492,5 @@ To improve system classification:
 6. **Consider batch size** - Balance speed vs risk (5-10 systems per batch recommended)
 7. **Plan for rollback** - Always have a backup strategy (snapshots, maintenance windows)
 8. **Use pagination for large fleets** - If get_cve_systems returns 100+ systems, use limit/offset parameters
+
+

@@ -16,7 +16,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: resources_get resources_list events_list pods_list
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # /debug-scc Skill
@@ -456,3 +456,4 @@ Select an option:
 **User**: My deployment `security-scanner` in namespace `tools` has 0 available replicas. Events say "unable to validate against any security context constraint". Can you help?
 
 **Skill response**: The skill identifies the deployment, finds FailedCreate events on the ReplicaSet, parses the SCC rejection messages to find that `runAsUser: 0` and `capabilities.add: [NET_ADMIN]` violate `restricted-v2`. It checks the ServiceAccount's SCC bindings, determines it only has access to restricted SCCs, and presents three options: patch the securityContext to remove violations, grant an `anyuid` SCC binding, or rollback to the previous revision.
+
