@@ -6,6 +6,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "job_management/mcp"
       ],
       "env": {
@@ -18,6 +20,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "inventory_management/mcp"
       ],
       "env": {
@@ -30,6 +34,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "configuration/mcp"
       ],
       "env": {
@@ -42,6 +48,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "security_compliance/mcp"
       ],
       "env": {
@@ -54,6 +62,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "system_monitoring/mcp"
       ],
       "env": {
@@ -66,6 +76,8 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
         "user_management/mcp"
       ],
       "env": {

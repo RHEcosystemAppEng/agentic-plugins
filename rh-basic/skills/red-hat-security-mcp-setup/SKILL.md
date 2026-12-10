@@ -68,56 +68,15 @@ skill's `skills/` folder).
 | Codex | `com.openai.codex` | *(not used — see Step 1)* | `~/.codex/config.toml` |
 | Other / unknown | *(plugin root)* | `<project>/.mcp.json` | `~/.mcp.json` |
 
-Ask the user to choose one:
-
-- **Project-level** — only the current workspace gets the server.
-- **User-level** — every workspace opened with the current tool gets the
-  server.
-
-## Step 2 — Detect the current tool and resolve the target file
-
-1. State which agentic tool you are: You already know this from your system context (e.g., "I am Claude Code", "I am Cursor", etc.). State it explicitly.
-2. Look up the target file path in the table below based on:
-   - The tool you identified in substep 1
-   - The installation level the user chose in Step 1 (project or user)
-
-┌─────────────────┬───────────────────────────┬────────────────────────────┬─────────────────────┐
-│  Current tool   │   Vendor namespace dir    │    Project-level target    │  User-level target  │
-├─────────────────┼───────────────────────────┼────────────────────────────┼─────────────────────┤
-│ Claude Code     │ com.anthropic.claude-code │ <project>/.mcp.json        │ ~/.claude/.mcp.json │
-├─────────────────┼───────────────────────────┼────────────────────────────┼─────────────────────┤
-│ Cursor          │ com.cursor.editor         │ <project>/.cursor/mcp.json │ ~/.cursor/mcp.json  │
-├─────────────────┼───────────────────────────┼────────────────────────────┼─────────────────────┤
-│ Other / unknown │ (plugin root)             │ <project>/.mcp.json        │ ~/.mcp.json         │
-└─────────────────┴───────────────────────────┴────────────────────────────┴─────────────────────┘
-
-3. Resolve <project> to an absolute path: If the target path contains <project>, determine the git repository root:
-git rev-parse --show-toplevel 2>/dev/null || pwd
-   Note: <project> means the git repository root (where .git/ lives), not your current working directory. The || pwd fallback only applies if you're not inside a git repository at all.
-
-This makes it crystal clear that:
-- <project> = git repository root
-- Current working directory is irrelevant if you're in a git repo
-- pwd is only used when there's no git repo
-
 If the current tool isn't in the table, use the "Other / unknown" row and tell the user the target location is a best-effort default they should verify for their tool.
 
-4. Let `$MCP_FILE` be this fully resolved absolute path. This is the file
-   you will read/write in Step 4.
+Resolve `<project>` to an absolute path when the target contains it. `<project>` is the git repository root, not the current working directory. `pwd` applies only when the workspace is not a git repository:
 
-## Step 3 — Locate the source server config
-
-`$PLUGIN_ROOT` is the root directory of this plugin. Derive it from the
-path of this skill file: navigate two directories up from `SKILL.md`.
-
-Structure:
-```
-PROJ=$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
+```bash
+git rev-parse --show-toplevel 2>/dev/null || pwd
 ```
 
-If the current tool isn't in the table, use the "Other / unknown" row and
-tell the user the target location is a best-effort default they should
-verify for their tool.
+Let `$MCP_FILE` be this fully resolved absolute path. This is the file you will read/write in Step 4.
 
 ## Step 3 — Locate the source server config
 

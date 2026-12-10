@@ -73,7 +73,7 @@ Read this reference when generating Phase 5 execution reports or output template
 | prod-web-02 | 8 | 3 | 0 | 0 | ✅ Success |
 | prod-web-03 | 8 | 3 | 0 | 0 | ✅ Success |
 
-**Summary**: 3 of 3 hosts successfully remediated
+**Summary**: Playbook job succeeded on 3 of 3 hosts; CVE remediation pending `/remediation-verifier`
 
 ## Task Timeline
 1. ✅ Gather Facts (2s)
@@ -122,7 +122,7 @@ Read this reference when generating Phase 5 execution reports or output template
 
 Job ID: 1235
 Duration: 5m 23s
-Systems Remediated: 3 of 3
+Playbook Succeeded: 3 of 3
 
 View full report above for details.
 
@@ -141,7 +141,7 @@ AAP URL: https://aap.example.com/#/jobs/playbook/1235
 
 Job ID: 1235
 Duration: 2m 45s
-Systems Remediated: 2 of 3
+Playbook Succeeded: 2 of 3
 Failed Systems: prod-web-03
 
 See error details above for troubleshooting steps.
@@ -161,7 +161,7 @@ AAP URL: https://aap.example.com/#/jobs/playbook/1235
 
 Job ID: 1235
 Duration: 1m 15s
-Systems Remediated: 0 of 3
+Playbook Succeeded: 0 of 3
 
 Critical errors prevented execution.
 See error details above for troubleshooting.

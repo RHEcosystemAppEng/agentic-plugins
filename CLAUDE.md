@@ -87,7 +87,9 @@ catalog-info.yaml (root Location)
 
 #### Entity Relationships
 
-Use `dependsOn` / `dependencyOf` for custom kinds (`AiResource`, `MCPServer`); do not use `partOf` / `hasPart` on those kinds. Compass does not auto-generate inverse relations (COMPASS-1288) — declare both sides on every edge.
+Plugin membership is `spec.skills` plus a matching `spec.includes` entry (`entityRef` and `type: skill`). Each skill `dependsOn` its plugin. Do not list child skills on the plugin's `dependencyOf`.
+
+Compass does not auto-generate inverse relations for the other edges (COMPASS-1288) — declare both sides. Use `dependsOn` / `dependencyOf` for skill→skill, skill→owned MCP, and plugin→owned MCP. Do not use `partOf` / `hasPart` on `AiResource` or `MCPServer`.
 
 Full relationship matrix, bidirectional policy, entity ref formats, and file touch lists: [`.claude/skills/compass-manifest-maintenance/references/relationship-rules.md`](.claude/skills/compass-manifest-maintenance/references/relationship-rules.md). Use the **compass-manifest-maintenance** skill when adding or updating manifests. CI enforces structural rules via `scripts/validate_compass_manifests.py` (`make validate-compass-manifests`).
 
@@ -140,10 +142,10 @@ spec:
     - mcpserver:ai5-marketplace/<server-name>
 ```
 
-Then update **both sides** of every relationship:
+Then update the other side of each relationship:
 1. Add the file as a target in the plugin's `catalog-info.yaml` Location
-2. Add the skill to the plugin's `dependencyOf` list in `<plugin>-plugin.yaml`
-3. Add the skill to each referenced MCP server's `dependencyOf` list in `mcps/<server>.yaml`
+2. Add the skill to `spec.skills` and `spec.includes` in `<plugin>-plugin.yaml` (not the plugin's `dependencyOf`)
+3. Add the skill to each referenced owned MCP server's `dependencyOf` list in `mcps/<server>.yaml`
 4. If the skill depends on other skills, add `dependencyOf` entries in those skills' manifests
 
 ## Contributing
@@ -290,7 +292,7 @@ last_updated: YYYY-MM-DD
    - Dependencies declaration
 4. Include concrete examples and complete error handling
 5. Update the plugin's `AGENTS.md` intent routing table to include the new skill
-6. Run **compass-manifest-maintenance** (`.claude/skills/compass-manifest-maintenance/`) to create or update Compass manifests — skill `catalog-info.yaml`, plugin Location targets, plugin/MCP inverse `dependencyOf` (see "Adding Compass Manifests for a New Skill")
+6. Run **compass-manifest-maintenance** (`.claude/skills/compass-manifest-maintenance/`) to create or update Compass manifests — skill `catalog-info.yaml`, plugin Location targets, plugin `spec.skills` / `spec.includes`, and inverse `dependencyOf` for skill→skill and skill→owned MCP (see "Adding Compass Manifests for a New Skill")
 7. Run `make validate-compass-manifests` (or full `make validate`)
 8. Test with `Skill` tool invocation
 9. Validate with `uv run python scripts/validate_skills_tier1.py <plugin>/skills/<skill-name>/SKILL.md`

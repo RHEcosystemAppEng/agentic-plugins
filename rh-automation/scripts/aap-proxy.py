@@ -9,10 +9,16 @@ Streamable HTTP upstream.
 Each plugin pack must ship its own copy under scripts/ (PLUGIN_ROOT cannot
 reach another pack). Keep rh-sre, rh-automation, and rh-ai-engineer in sync.
 
-Environment (first non-empty wins):
-  URL:   MCP_HTTP_URL | AAP_MCP_SERVER | AI_OBSERVABILITY_MCP_URL
-  Token: MCP_HTTP_TOKEN, or AAP_API_TOKEN only when targeting AAP
-         (optional Bearer; required for AAP)
+Arguments:
+  --target aap|observability   required; selects which variables are read
+  <endpoint-path>              path appended to the upstream URL
+
+--target aap ignores MCP_HTTP_* and AI_OBSERVABILITY_*:
+  AAP_MCP_SERVER, AAP_API_TOKEN (both required)
+
+--target observability ignores MCP_HTTP_* and AAP_*:
+  AI_OBSERVABILITY_MCP_URL (required)
+  AI_OBSERVABILITY_MCP_TOKEN (optional Bearer; unset sends no Authorization)
 """
 from __future__ import annotations
 
@@ -56,26 +62,52 @@ def sanitize_endpoint_path(endpoint_path: str) -> str:
     return path
 
 
-def resolve_upstream() -> tuple[str, str]:
-    url = (
-        os.environ.get("MCP_HTTP_URL", "").strip()
-        or os.environ.get("AAP_MCP_SERVER", "").strip()
-        or os.environ.get("AI_OBSERVABILITY_MCP_URL", "").strip()
+def _env(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def resolve_upstream(target: str) -> tuple[str, str]:
+    """Read only the variables selected by ``--target``.
+
+    Inherited ``MCP_HTTP_URL`` / ``MCP_HTTP_TOKEN`` are not consulted, so a
+    stdio client that passes the parent environment cannot retarget an AAP
+    entry or attach an unrelated bearer to Observability.
+    """
+    chosen = target.strip().lower()
+    if chosen == "aap":
+        url = _env("AAP_MCP_SERVER")
+        token = _env("AAP_API_TOKEN")
+        if (
+            not url
+            or not token
+            or url.startswith("${")
+            or token.startswith("${")
+        ):
+            raise SSRFValidationError(
+                "AAP target requires expanded AAP_MCP_SERVER and AAP_API_TOKEN."
+            )
+        return url, token
+    if chosen == "observability":
+        url = _env("AI_OBSERVABILITY_MCP_URL")
+        token = _env("AI_OBSERVABILITY_MCP_TOKEN")
+        if not url or url.startswith("${"):
+            raise SSRFValidationError(
+                "Observability target requires an expanded AI_OBSERVABILITY_MCP_URL."
+            )
+        if token.startswith("${"):
+            token = ""
+        return url, token
+    raise SSRFValidationError("Pass --target aap or --target observability.")
+
+
+def parse_proxy_args(argv: list[str]) -> tuple[str, str]:
+    args = argv[1:]
+    if len(args) == 3 and args[0] == "--target" and args[1].strip():
+        return args[1], args[2]
+    sys.stderr.write(
+        "Usage: aap-proxy.py --target aap|observability <endpoint-path>\n"
     )
-    using_aap = bool(os.environ.get("AAP_MCP_SERVER", "").strip()) and not os.environ.get(
-        "MCP_HTTP_URL", ""
-    ).strip()
-    token = (
-        os.environ.get("MCP_HTTP_TOKEN", "").strip()
-        or (os.environ.get("AAP_API_TOKEN", "").strip() if using_aap else "")
-    )
-    if not url:
-        raise SSRFValidationError(
-            "Set MCP_HTTP_URL (or AAP_MCP_SERVER / AI_OBSERVABILITY_MCP_URL)."
-        )
-    if using_aap and not token:
-        raise SSRFValidationError("AAP_MCP_SERVER and AAP_API_TOKEN must be set.")
-    return url, token
+    raise SystemExit(1)
 
 
 def compose_upstream_url(server_env: str, endpoint_path: str) -> str:
@@ -244,8 +276,8 @@ def _write_jsonrpc_error(rpc_id: object, message: str) -> None:
 
 
 class HttpMcpProxy:
-    def __init__(self, endpoint_path: str):
-        self.server_env, self.token = resolve_upstream()
+    def __init__(self, endpoint_path: str, target: str):
+        self.server_env, self.token = resolve_upstream(target)
         self.endpoint_path = sanitize_endpoint_path(endpoint_path)
         self.session_id: str | None = None
         self.protocol_version: str | None = None
@@ -345,12 +377,9 @@ class HttpMcpProxy:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.stderr.write("Error: Missing endpoint path argument.\n")
-        sys.exit(1)
-
+    target, endpoint = parse_proxy_args(sys.argv)
     try:
-        proxy = HttpMcpProxy(sys.argv[1])
+        proxy = HttpMcpProxy(endpoint, target)
         asyncio.run(proxy.start())
     except SSRFValidationError as exc:
         sys.stderr.write(f"SSRF Security Error: {exc}\n")

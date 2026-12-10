@@ -29,10 +29,11 @@
       "command": "python3",
       "args": [
         "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "observability",
         "mcp"
       ],
       "env": {
-        "MCP_HTTP_URL": "${AI_OBSERVABILITY_MCP_URL}",
         "AI_OBSERVABILITY_MCP_URL": "${AI_OBSERVABILITY_MCP_URL}"
       }
     },
