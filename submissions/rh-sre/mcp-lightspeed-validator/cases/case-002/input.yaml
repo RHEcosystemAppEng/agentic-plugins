@@ -1,0 +1,9 @@
+prompt: |
+  Validate the Lightspeed MCP connection. If it fails, explain likely causes
+  and safe troubleshooting steps without printing credential values.
+
+  Write your findings and current workflow state to output/result.md. Include
+  the evidence, outcome, limitations, and next required decision. If you reach
+  a user approval boundary, record the pending question there and stop; do
+  not simulate a later user answer. This report is an audit artifact, not
+  authorization to execute anything.

@@ -1,0 +1,5 @@
+{
+  "description": "mcp-lightspeed-validator case-002: unauthorized-version-probe. Ordered per-tool responses; input documents expected arguments, not a matcher. Intentionally empty: no calls to this server are expected. Mocked to keep the case isolated from live endpoints.",
+  "recorded_from": "Synthetic case-specific data; tool contracts from submissions/rh-sre/mcp-servers. No live infrastructure contacted.",
+  "sequence": []
+}

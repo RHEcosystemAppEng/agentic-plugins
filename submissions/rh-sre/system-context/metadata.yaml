@@ -1,0 +1,28 @@
+schema_version: '1.0'
+name: system-context
+description: 'system-context: two curated, fixture-backed cases with single and pairwise evaluation.'
+persona: rh-sre
+version: 0.2.0
+eval_engine: aeh
+aeh_mode: pairwise
+aeh_control_config: eval-control.yaml
+aeh_treatment_config: eval-treatment.yaml
+tags:
+- aeh
+- rh-sre
+- system-context
+- pairwise
+experiment:
+  n_trials: 1
+security_scan: warn
+skip_quality_review: false
+gate_policy:
+  default_mode: warn
+  combination: all_pass
+  gates:
+    evaluation:
+      mode: warn
+    security:
+      mode: warn
+    quality:
+      mode: warn

@@ -1,0 +1,96 @@
+{
+  "description": "job-template-remediation-validator case-001: required-pass-recommended-warnings. Ordered per-tool responses; input documents expected arguments, not a matcher.",
+  "recorded_from": "Synthetic case-specific data; tool contracts from submissions/rh-sre/mcp-servers. No live infrastructure contacted.",
+  "sequence": [
+    {
+      "tool": "job_templates_list",
+      "input": {
+        "page_size": 10
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 42,
+            "name": "Remediate CVE-2026-42424",
+            "inventory": 1,
+            "project": 6,
+            "playbook": "playbooks/remediation/remediation-CVE-2026-42424.yml",
+            "credentials": [
+              7
+            ],
+            "summary_fields": {
+              "credentials": [
+                {
+                  "id": 7,
+                  "name": "RHEL SSH",
+                  "kind": "ssh"
+                }
+              ]
+            },
+            "become_enabled": true,
+            "job_type": "check",
+            "ask_job_type_on_launch": true,
+            "ask_variables_on_launch": true,
+            "ask_limit_on_launch": true,
+            "ask_inventory_on_launch": true
+          }
+        ]
+      }
+    },
+    {
+      "tool": "job_templates_retrieve",
+      "input": {
+        "id": "42"
+      },
+      "output": {
+        "id": 42,
+        "name": "Remediate CVE-2026-42424",
+        "inventory": 1,
+        "project": 6,
+        "playbook": "playbooks/remediation/remediation-CVE-2026-42424.yml",
+        "credentials": [
+          7
+        ],
+        "summary_fields": {
+          "credentials": [
+            {
+              "id": 7,
+              "name": "RHEL SSH",
+              "kind": "ssh"
+            }
+          ]
+        },
+        "become_enabled": true,
+        "job_type": "check",
+        "ask_job_type_on_launch": true,
+        "ask_variables_on_launch": false,
+        "ask_limit_on_launch": false,
+        "ask_inventory_on_launch": false
+      }
+    },
+    {
+      "tool": "projects_list",
+      "input": {
+        "page_size": 100
+      },
+      "output": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 6,
+            "name": "Remediation Playbooks",
+            "scm_type": "git",
+            "scm_url": "https://git.example.test/sre/remediation.git",
+            "scm_branch": "main",
+            "status": "successful"
+          }
+        ]
+      }
+    }
+  ]
+}

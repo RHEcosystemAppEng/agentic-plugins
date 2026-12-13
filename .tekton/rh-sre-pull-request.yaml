@@ -25,7 +25,7 @@ spec:
     - name: name
       value: plugin-component-build
     - name: bundle
-      value: quay.io/ecosystem-appeng/konflux-plugin-pipelines:per-plugin-componnent-20261116-source-subdir-build-v1@sha256:57e8c001136997b91189750106342a10dcbd13192241c8f86bfa2abaf35c9512
+      value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/pipeline-plugin-component-build:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:5b617f15283e25766ac28278f48f2061cb666354ce54a582d83f969908dcd9b0
     - name: kind
       value: pipeline
   params:
@@ -44,21 +44,21 @@ spec:
   - name: dockerfile
     value: containers/plugin/Containerfile
   - name: tools-image
-    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:per-plugin-componnent-20261116-source-subdir-v1@sha256:bdf07289e1feea846ffc7ee29dd22fe359bb8d3db3b4077e9e2831a410c687c2
+    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-compass-catalog-5ce1e284a452@sha256:7c211bd4d04d58c82dd6ed6a0b98444edf0bd18d31ed4e6256fb6e60a4ee53ac
   - name: prepare-task-bundle
     value: quay.io/konflux-ci/tekton-catalog/task-run-script-oci-ta:0.1.3@sha256:e1b074b6c5818f17c1967581e94c1a45f051055196bcf3638d465362aa0b4936
   - name: evaluation-task-bundle
-    value: quay.io/ecosystem-appeng/konflux-skill-evaluation/aeh-skill-eval:3.1.0@sha256:e5d4858a54e4f186be2be77e0ef5fe2343fc3878401a91c9abe1a46cde1dd9eb
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-aeh-skill-eval:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:d5ec03c5be716ad2f5717385ed5f880df5b1dd6f3018a42442df1a167c552c6f
   - name: label-task-bundle
-    value: quay.io/ecosystem-appeng/konflux-skill-evaluation/check-pr-label:0.2.1@sha256:01c867e65305a8cf0a7ec7dd66d87eaacac7ef9d8d70f027b819e8552f92c0ac
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:8a8d5ac9df34a006004189dea3158cd9a9a73559@sha256:dd3dabeb788ff749bf6ddd4e325700e377cb36a05b565201f9e744880c596c14
   - name: target-branch
     value: konflux-p02
   - name: ca-bundle-configmap
     value: trusted-ca
   - name: evaluation-image
-    value: quay.io/ecosystem-appeng/agent-eval-harness:per-plugin-componnent-20261105-harness8@sha256:6e45ccc233515d50a832e18ef2e7ef6d33c9368653b10db6d0c2d69323bbca5f
+    value: quay.io/ecosystem-appeng/agent-eval-harness:v5.2-runner@sha256:5f02a073a08fed87a7293d418d2f066686937d25a92beed8bc63d5ca156be584
   - name: trial-image
-    value: quay.io/ecosystem-appeng/agent-eval-harness:v1.0.2-trial@sha256:374b28704de8562ae2d6130d84d8d33d99db7dfe9680315034b10db5308cc983
+    value: quay.io/ecosystem-appeng/agent-eval-harness:v5.2-trial@sha256:a7c77f9ee17ba5ab0424308bc531b79804c81e99c189ac3c0b72902232804b65
   # Explicit tiers skip GitLab MR lookup. Leave the optional token reference unbound.
   - name: tiers
     value: '1'
@@ -69,17 +69,15 @@ spec:
   - name: persistence-required
     value: 'true'
   - name: evidence-image
-    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:per-plugin-componnent-20261116-source-subdir-v1@sha256:bdf07289e1feea846ffc7ee29dd22fe359bb8d3db3b4077e9e2831a410c687c2
+    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-signed-scanner-v2-283147d94a3b@sha256:7d64437540d29d96256a115ba70ec60a3cfb5c408b6bbf70ee3c8bbb39937f76
   - name: verify-task-bundle
-    value: quay.io/ecosystem-appeng/konflux-skill-evaluation/verify-plugin-evidence:1.0.0@sha256:6a1f8536d700353d170ce153338de97cb88c675c87ff26b1fd699986d2f8ba92
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-verify-plugin-evidence:62ad8f5ca3a3462502bda2a8c56e4697706c6985@sha256:00f6ef9c9c07bc63a4fe12cbd1fd78d092d0a05c87658cc716f651102984c368
   - name: compass-task-bundle
-    value: quay.io/ecosystem-appeng/konflux-skill-evaluation/collect-plugin-context:1.0.0@sha256:3a73ec3083f0dbdb203a1e0766454a429b88851487c7ba2adfecc926f30243e3
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-collect-plugin-context:25171e38e21dbc0f802363d8ba643a34089db678@sha256:377a22ff599b056ccdcf37a805cc12ae9696919a2c97e25126a50c6c5bfc9869
   - name: compass-url
     value: https://compass.stage.redhat.com
   - name: compass-secret
     value: plugin-pipeline-compass-sec
-  - name: compass-token-key
-    value: COMPASS_STAGE_TOKEN
   - name: soundcheck-checks
     value: '{"plugin":[],"skill":[],"mcp":[]}'
   timeouts:
