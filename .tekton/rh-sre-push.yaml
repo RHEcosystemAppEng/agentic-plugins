@@ -69,7 +69,7 @@ spec:
   - name: aeh-judge-model-override
     value: openai:/rits/thinkingmachines/Inkling-2-Small
   - name: n-concurrent
-    value: '10'
+    value: '4'
   - name: llm-secret
     value: rh-sre-enmaas-credentials
   - name: workload-credentials-secret
