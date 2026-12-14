@@ -237,7 +237,6 @@ judges:
     return not errors, "; ".join(errors) if errors else "Observed calls match the case scope, arguments, sequence and approval boundary"
 - name: task_accuracy
   type: llm
-  reasoning_effort: medium
   score_range:
   - 0
   - 1
