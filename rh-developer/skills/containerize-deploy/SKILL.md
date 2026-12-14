@@ -7,7 +7,7 @@ color: green
 license: Apache-2.0
 allowed-tools: resources_list resources_get resources_create_or_update pods_list pods_list_in_namespace pods_log events_list get_file_contents helm_list helm_install inventory__find_host_by_name vulnerability__get_system_cves planning__get_rhel_lifecycle
 metadata:
-   user_invocable: "true"
+   user-invocable: "true"
 ---
 
 # /containerize-deploy Skill
@@ -477,3 +477,4 @@ Present a summary including:
 - [references/rhel-deployment.md](references/rhel-deployment.md) - RHEL host deployment
 - [references/debugging-patterns.md](references/debugging-patterns.md) - Common error patterns and troubleshooting
 - [references/prerequisites.md](references/prerequisites.md) - All required tools by skill
+

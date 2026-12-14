@@ -424,3 +424,4 @@ See [skill-conventions.md](references/skill-conventions.md) for general HITL and
 - After correlation (Step 2f): confirm before drilling into correlated signals
 - **NEVER** expose raw Prometheus/Tempo credentials or internal cluster endpoints in output
 - **NEVER** execute unbounded PromQL queries (no time limit, extremely wide label selectors) without confirming with the user
+

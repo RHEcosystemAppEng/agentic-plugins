@@ -418,17 +418,17 @@ The plugin integrates with three MCP servers (configured in `mcps.json`):
 - Job template management (list, retrieve, launch)
 - Job execution tracking and monitoring
 - Workflow job management
-- Requires: `AAP_MCP_SERVER`, `AAP_API_TOKEN`
+- Requires: `AAP_MCP_SERVER`, `AAP_API_TOKEN`, `python3` on `PATH`, and an MCP client that expands `${PLUGIN_ROOT}`
 
-**Type**: HTTP MCP server
+**Type**: Local stdio proxy (`python3 ${PLUGIN_ROOT}/scripts/aap-proxy.py --target aap`) to the AAP Streamable HTTP endpoint. The client does not set a Bearer header.
 
 ### 3. **aap-mcp-inventory-management** - AAP Inventory Management
 - Inventory and host management
 - Group and variable management
 - System discovery and targeting
-- Requires: `AAP_MCP_SERVER`, `AAP_API_TOKEN`
+- Requires: `AAP_MCP_SERVER`, `AAP_API_TOKEN`, `python3` on `PATH`, and an MCP client that expands `${PLUGIN_ROOT}`
 
-**Type**: HTTP MCP server
+**Type**: Local stdio proxy (`python3 ${PLUGIN_ROOT}/scripts/aap-proxy.py --target aap`) to the AAP Streamable HTTP endpoint. The client does not set a Bearer header.
 
 ## Sample Workflows
 
@@ -474,13 +474,9 @@ User: "Create and execute remediation playbooks for CVE-X, CVE-Y, CVE-Z
 
 ## Security Model
 
-All MCP servers run locally in containers for security:
-
-- **Isolation**: Each MCP server in separate container
-- **No Remote Services**: All execution on local machine
-- **Credential Handling**: Environment variables only, no persistence
-- **Minimal Privileges**: Containers run with minimal required permissions
-- **Volume Mounts**: SELinux-labeled (`:Z`) for secure file access
+- **Lightspeed**: runs locally in a container. Credentials are environment variables only.
+- **AAP**: a local `python3` process (`scripts/aap-proxy.py`) speaks stdio to the assistant and calls the remote AAP MCP URL. `AAP_API_TOKEN` stays in the proxy environment. `mcps.json` does not put a Bearer header on the client entry.
+- **Credential Handling**: `${ENV_VAR}` placeholders only. Do not persist tokens in the repo.
 
 ## Configuration
 
@@ -501,15 +497,31 @@ MCP servers are configured in `mcps.json`:
       }
     },
     "aap-mcp-job-management": {
-      "url": "https://${AAP_MCP_SERVER}/job_management/mcp",
-      "headers": {
-        "Authorization": "Bearer ${AAP_API_TOKEN}"
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
+        "job_management/mcp"
+      ],
+      "env": {
+        "AAP_MCP_SERVER": "${AAP_MCP_SERVER}",
+        "AAP_API_TOKEN": "${AAP_API_TOKEN}"
       }
     },
     "aap-mcp-inventory-management": {
-      "url": "https://${AAP_MCP_SERVER}/inventory_management/mcp",
-      "headers": {
-        "Authorization": "Bearer ${AAP_API_TOKEN}"
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/aap-proxy.py",
+        "--target",
+        "aap",
+        "inventory_management/mcp"
+      ],
+      "env": {
+        "AAP_MCP_SERVER": "${AAP_MCP_SERVER}",
+        "AAP_API_TOKEN": "${AAP_API_TOKEN}"
       }
     }
   }
@@ -517,9 +529,9 @@ MCP servers are configured in `mcps.json`:
 ```
 
 **Key Configuration Notes**:
-- HTTP MCP servers for AAP use URL-based connections with Bearer token authentication
+- AAP entries are local stdio proxies. `--target aap` reads only `AAP_MCP_SERVER` and `AAP_API_TOKEN`. An inherited `MCP_HTTP_URL` or `MCP_HTTP_TOKEN` is ignored.
+- Requires `python3` on `PATH` and an MCP client that expands `${PLUGIN_ROOT}`.
 - `AAP_MCP_SERVER` must point to the MCP endpoint of the AAP server (the MCP gateway URL), not the main AAP Web UI
-- Environment variables (`AAP_MCP_SERVER`, `AAP_API_TOKEN`) injected at runtime
 - Container-based server (lightspeed-mcp) uses Podman with environment variable injection
 
 ## Troubleshooting

@@ -181,3 +181,4 @@ Sort events by `counter` and produce a chronological failure narrative:
 5. Retrieves host summaries → 1 host with failures=1
 6. Classifies: Code Error (Pattern 2: Module Failure - Package Operations)
 7. Reports structured analysis with timeline, classification, and next steps
+

@@ -73,7 +73,7 @@ Read this reference when generating Phase 5 execution reports or output template
 | prod-web-02 | 8 | 3 | 0 | 0 | ✅ Success |
 | prod-web-03 | 8 | 3 | 0 | 0 | ✅ Success |
 
-**Summary**: 3 of 3 hosts successfully remediated
+**Summary**: Playbook job succeeded on 3 of 3 hosts; CVE remediation pending `/remediation-verifier`
 
 ## Task Timeline
 1. ✅ Gather Facts (2s)
@@ -96,13 +96,15 @@ Read this reference when generating Phase 5 execution reports or output template
 </details>
 
 ## Job Log CVE Validation (Step 5.6)
-✓ Job log confirms CVE-XXXX-YYYY was addressed
+✓ Job succeeded for CVE-XXXX-YYYY (playbook ran; not CVE-confirmed). Run `/remediation-verifier` to confirm the fixed package is installed.
 
-*(Or: ⚠️ Job log did not show clear evidence of CVE handling—verify manually or use remediation-verifier)*
+*(Or: Evidence only — not confirmed. Do not claim the CVE was addressed; recommend `/remediation-verifier`.)*
+
+*(Or: ⚠️ Job log did not show clear evidence of CVE handling—verify manually or use `/remediation-verifier`)*
 
 ## Next Steps
-1. ✅ All systems successfully remediated
-2. ☐ Verify remediation with remediation-verifier skill
+1. ✅ All systems: playbook job succeeded (CVE not yet confirmed)
+2. ☐ Verify remediation with `/remediation-verifier`
 3. ☐ Update vulnerability tracking system
 4. ☐ Schedule follow-up verification in 24-48 hours
 
@@ -120,7 +122,7 @@ Read this reference when generating Phase 5 execution reports or output template
 
 Job ID: 1235
 Duration: 5m 23s
-Systems Remediated: 3 of 3
+Playbook Succeeded: 3 of 3
 
 View full report above for details.
 
@@ -139,7 +141,7 @@ AAP URL: https://aap.example.com/#/jobs/playbook/1235
 
 Job ID: 1235
 Duration: 2m 45s
-Systems Remediated: 2 of 3
+Playbook Succeeded: 2 of 3
 Failed Systems: prod-web-03
 
 See error details above for troubleshooting steps.
@@ -159,7 +161,7 @@ AAP URL: https://aap.example.com/#/jobs/playbook/1235
 
 Job ID: 1235
 Duration: 1m 15s
-Systems Remediated: 0 of 3
+Playbook Succeeded: 0 of 3
 
 Critical errors prevented execution.
 See error details above for troubleshooting.

@@ -446,3 +446,4 @@ See [skill-conventions.md](references/skill-conventions.md) for general HITL and
 - Before deleting associated PVC (Step 6): separate confirmation with permanent data loss warning
 - **NEVER** auto-delete workbenches or storage
 - **NEVER** stop a running workbench without confirmation (user may have unsaved notebook work)
+

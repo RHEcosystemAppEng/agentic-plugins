@@ -108,7 +108,7 @@ cat ~/.ssh/id_ed25519.pub
 
 **Valid Example**:
 ```
-ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl user@example.com
+ssh-ed25519 <base64-public-key-data> user@example.com
 ```
 
 **Invalid Examples**:

@@ -14,6 +14,7 @@ help:
 	@echo "  validate-skill-design         - Validate all skills (use PLUGIN=rh-sre for a specific plugin)"
 	@echo "  validate-skill-design-changed - Validate only changed skills (staged + unstaged, for local dev)"
 	@echo "  validate-mcp-tools            - Validate allowed-tools against live MCP servers (requires podman)"
+	@echo "  validate-compass-lifecycle    - Validate plugin/skill Compass lifecycle ceiling (scanner + pytest)"
 	@echo "  validate-spelling             - Run codespell spell check on all files"
 	@echo "  validate-scripts              - Run ruff lint on skill scripts (<plugin>/skills/*/scripts/*.py)"
 	@echo "  package                       - Package skills into ZIPs (output: dist/)"
@@ -67,7 +68,7 @@ validate: check-uv
 	echo "=== Validating Compass lifecycle ceiling (skill <= plugin lifecycle)..."; \
 	uv run python scripts/validate_lifecycle_ceiling.py || EXIT=1; \
 	echo "=== Running lifecycle ceiling unit tests..."; \
-	uv run python scripts/test_validate_lifecycle_ceiling.py || EXIT=1; \
+	uv run pytest scripts/test_validate_lifecycle_ceiling.py -q || EXIT=1; \
 	echo "=== Validating MCP tool references (skips gracefully without podman)..."; \
 	uv run python scripts/validate_mcp_tools.py --summary-only --log-file .validate/mcp-tools.log || EXIT=1; \
 	echo "=== Validating skill design principles..."; \
@@ -99,7 +100,7 @@ validate-structure: check-uv
 	echo "=== Validating Compass lifecycle ceiling (skill <= plugin lifecycle)..."; \
 	uv run python scripts/validate_lifecycle_ceiling.py || EXIT=1; \
 	echo "=== Running lifecycle ceiling unit tests..."; \
-	uv run python scripts/test_validate_lifecycle_ceiling.py || EXIT=1; \
+	uv run pytest scripts/test_validate_lifecycle_ceiling.py -q || EXIT=1; \
 	echo "=== Validating MCP tool references (skips gracefully without podman)..."; \
 	uv run python scripts/validate_mcp_tools.py --summary-only --log-file .validate/mcp-tools.log || EXIT=1; \
 	echo "=== Validation complete!"; \
@@ -116,7 +117,7 @@ validate-compass-manifests: check-uv
 
 validate-lifecycle-ceiling: check-uv
 	@uv run python scripts/validate_lifecycle_ceiling.py
-	@uv run python scripts/test_validate_lifecycle_ceiling.py
+	@uv run pytest scripts/test_validate_lifecycle_ceiling.py -q
 
 validate-skill-design: check-uv
 	@if [ -n "$(PACK)" ]; then \
@@ -136,6 +137,10 @@ validate-mcp-tools: check-uv
 	@echo "Validating MCP tool references against live servers..."
 	@uv run python scripts/validate_mcp_tools.py $(if $(PLUGIN),$(PLUGIN))
 	@echo "MCP tool validation complete!"
+
+validate-compass-lifecycle: check-uv
+	@uv run python scripts/validate_lifecycle_ceiling.py
+	@uv run pytest scripts/test_validate_lifecycle_ceiling.py -q
 
 validate-spelling: check-uv
 	@echo "Running spell check with codespell..."

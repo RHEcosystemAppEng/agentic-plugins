@@ -14,6 +14,7 @@ dev = [
     "codespell>=2.3.0",
     "pre-commit>=4.0.0",
     "ruff>=0.17.3",
+    "pytest>=8.0",
 ]
 
 [tool.ruff]

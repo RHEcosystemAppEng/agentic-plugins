@@ -7,7 +7,7 @@ color: green
 license: Apache-2.0
 allowed-tools: helm_list helm_install pods_list_in_namespace resources_create_or_update
 metadata:
-   user_invocable: "true"
+   user-invocable: "true"
 ---
 
 # /helm-deploy Skill

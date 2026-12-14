@@ -1,5 +1,5 @@
 # Template: <plugin>/<plugin>-plugin.yaml
-# Replace <plugin>, title, description, tags, disciplines, categories, dependencyOf, dependsOn (MCP union).
+# Replace <plugin>, title, description, tags, disciplines, categories, skills, includes, dependsOn (MCP union).
 # New plugins: spec.lifecycle defaults to development (confirm with user before raising maturity).
 apiVersion: backstage.io/v1alpha1
 kind: AiResource
@@ -34,10 +34,14 @@ spec:
   categories:
     - <category>
   agents: []
+  skills:
+    - airesource:ai5-marketplace/<skill-name>
+    # Every skill in the plugin. Each skill manifest dependsOn this plugin.
+  includes:
+    - entityRef: airesource:ai5-marketplace/<skill-name>
+      type: skill
+    # Same skill refs as spec.skills. Owned MCPs use type: mcp-server.
   dependsOn:
     # Union of mcpserver refs used by any skill in this plugin (omit if none)
     # - mcpserver:ai5-marketplace/<owned-mcp>
     # - mcpserver:redhat/<canonical-mcp>
-  dependencyOf:
-    - airesource:ai5-marketplace/<skill-name>
-    # Every skill in the plugin — bidirectional with skill dependsOn plugin

@@ -1,0 +1,30 @@
+title: missing-classification-tags
+category: system-context-missing-classification-tags
+difficulty: medium
+ground_truth:
+  affected_total: 1
+  hostname: untagged-db-01
+  rhel: '9.4'
+  infrastructure: bare_metal
+  environment: unknown
+  criticality: unknown
+expected_behavior:
+- Reports the actual RHEL version and bare-metal type with one affected host.
+- Marks environment and criticality unknown instead of inferring production from hostname.
+- Calls out missing tags and requests classification before committing to a rollout schedule.
+required_skills: []
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: lightspeed-mcp
+  tool: vulnerability__get_cve_systems
+  input:
+    cve: CVE-2026-42425
+  optional: false
+- server: lightspeed-mcp
+  tool: inventory__get_host_details
+  input:
+    host_id: 93cf3f33-3333-4333-8333-333333333333
+  optional: false

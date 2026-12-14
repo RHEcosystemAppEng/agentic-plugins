@@ -12,7 +12,6 @@ description: |
 model: haiku
 color: blue
 license: Apache-2.0
-allowed-tools:
 ---
 
 # Execution Summary Skill
@@ -57,10 +56,18 @@ Do NOT use when:
    - Include server prefix
 
 4. **Documentation consulted** - Look for Read tool calls on documentation files
-   - Pattern: Files under `rh-sre/references/` or `rh-sre/skills/*/SKILL.md`
-   - Extract only from `references/` onwards
-   - Example: `/path/to/rh-sre/skills/playbook-generator/references/ansible/cve-remediation-templates.md` → `skills/playbook-generator/references/ansible/cve-remediation-templates.md`
-   - Example: `/path/to/rh-sre/skills/fleet-inventory/SKILL.md` → `skills/fleet-inventory/SKILL.md`
+   - Pattern: Files under `rh-sre/skills/*/references/` or `rh-sre/skills/*/SKILL.md`
+   - Extract from `skills/` onwards
+   - Example transformation:
+
+```
+/path/to/rh-sre/skills/playbook-generator/references/ansible/cve-remediation-templates.md
+  -> skills/playbook-generator/references/ansible/cve-remediation-templates.md
+
+/path/to/rh-sre/skills/fleet-inventory/SKILL.md
+  -> skills/fleet-inventory/SKILL.md
+```
+
    - Include "I consulted [filename]" statements in conversation
 
 **How to analyze**:
@@ -362,8 +369,10 @@ User: "Create playbook for CVE-X and generate audit trail"
 ```
 
 The summary output format is designed to be:
-- **Machine-readable**: Parseable by scripts/tools
+- **Machine-readable**: Parseable by scripts and tools
 - **Human-readable**: Clear and concise for users
 - **Compact**: Minimal token usage
 - **Complete**: All resource categories represented
 - **Auditable**: Chronological order preserved
+
+

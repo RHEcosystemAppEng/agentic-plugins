@@ -115,3 +115,4 @@ spec:
     - airesource:ai5-marketplace/vm-snapshot-delete
     - airesource:ai5-marketplace/vm-snapshot-list
     - airesource:ai5-marketplace/vm-snapshot-restore
+    - airesource:ai5-marketplace/network-policy-architect

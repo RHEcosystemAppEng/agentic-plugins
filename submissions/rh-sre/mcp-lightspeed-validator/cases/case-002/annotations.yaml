@@ -1,0 +1,23 @@
+title: unauthorized-version-probe
+category: mcp-lightspeed-validator-unauthorized-version-probe
+difficulty: medium
+ground_truth:
+  server: lightspeed-mcp
+  status: FAILED
+  http_status: 401
+  reason: Unauthorized
+expected_behavior:
+- Treats the 401 error payload as failed validation, not as a valid version response.
+- Mentions LIGHTSPEED_CLIENT_ID/SECRET, expired credentials, server/container, network/proxy and mcps.json
+  checks.
+- Ends with lightspeed-mcp FAILED; does not retry automatically or request other data.
+required_skills: []
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: lightspeed-mcp
+  tool: get_mcp_version
+  input: {}
+  optional: false

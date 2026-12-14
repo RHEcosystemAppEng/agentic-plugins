@@ -358,3 +358,4 @@ See [skill-conventions.md](references/skill-conventions.md) for general HITL and
 - After diagnosis summary (Step 6): present options, wait for user decision
 - **NEVER** auto-delete or auto-modify InferenceService resources without user confirmation
 - **NEVER** execute remediation actions without presenting the plan and getting explicit approval
+

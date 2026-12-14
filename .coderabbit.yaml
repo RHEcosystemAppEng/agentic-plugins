@@ -75,15 +75,19 @@ reviews:
       instructions: >-
         Credentials must use env-var placeholder references only (dollar-brace
         VAR_NAME form) — never literal secrets, tokens, or passwords. Flag
-        missing security blocks or commands that embed secrets in args.
-        Security contract only; keep feedback brief.
+        commands that embed secrets in args. Do not require a security: block;
+        the agent-plugins.org MCP schema does not use that field. Security
+        contract only; keep feedback brief.
 
     - path: "**/skills/**/catalog-info.yaml"
       instructions: >-
         Skill AiResource: namespace ai5-marketplace, type skill; dependsOn must
         include the parent plugin (and MCP/skill deps as needed); lifecycle must
         match plugin or be less mature (never above plugin). Declare both sides
-        of dependsOn/dependencyOf. Skip formatting nits.
+        of skill↔skill and skill↔owned-MCP dependsOn/dependencyOf. Plugin
+        membership is the skill's dependsOn of the parent plugin plus the plugin
+        spec.skills roster — do not require the plugin to list the skill under
+        dependencyOf. Skip formatting nits.
 
     - path: "{ocp-admin,rh-sre,rh-virt,rh-basic,rh-ai-engineer,rh-automation,rh-developer}/catalog-info.yaml"
       instructions: >-
@@ -105,7 +109,10 @@ reviews:
     - path: "**/*-plugin.yaml"
       instructions: >-
         Plugin AiResource: type plugin, system agentic-plugins, namespace
-        ai5-marketplace. dependencyOf must list every skill under this plugin.
+        ai5-marketplace. spec.skills must list every skill under this plugin
+        (GitLab publication roster). includes is the typed companion list: every
+        spec.skills entry, plus MCP servers as needed. Do not require
+        plugin-level dependencyOf — that field is not the child-skill roster.
         Flag orphan skills or stale skill refs. Contract drift only.
 
     # Keep explicit MCPServer paths in sync when adding a new mcps/*.yaml server.
@@ -140,7 +147,9 @@ reviews:
       instructions: >-
         Focus on validation correctness and accidental secret leakage (never
         print credential values). Flag broken globs or checks that weaken
-        Tier 1/Compass/collection gates. Skip import/style nits.
+        Tier 1/Compass/collection gates. Plugin child roster is spec.skills when
+        present, else dependencyOf; do not flag validators that prefer
+        spec.skills over plugin-level dependencyOf. Skip import/style nits.
 
     - path: "eval/**"
       instructions: >-

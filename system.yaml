@@ -27,3 +27,4 @@ spec:
     - mcpserver:ai5-marketplace/ansible-automation-platform
     - mcpserver:ai5-marketplace/assisted-installer
     - mcpserver:ai5-marketplace/openshift-mcp-server
+    - mcpserver:ai5-marketplace/lightspeed-mcp

@@ -262,3 +262,4 @@ Per Red Hat's *Security Best Practices* (Ch. 15, Sec. 15.1.4): "Remove user acce
 9. **Adapts**: Checks previous run events → finds shell/command tasks → elevates check mode warning
 10. Scans extra_vars → no secrets found
 11. Reports: "Risk Level: CRITICAL (confirmed). Operational context: last run failed, no failure notifications configured, playbook uses 2 shell tasks that check mode will skip. Recommend investigating last failure before proceeding."
+

@@ -16,7 +16,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: resources_get resources_list events_list pods_list pods_log
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # /debug-rbac Skill
@@ -448,3 +448,4 @@ Select an option:
 **User**: My deployment `metrics-collector` in namespace `demo-rbac` shows 0/1 available. The pod is running but not ready. Logs show "FORBIDDEN: pods is forbidden". What's wrong?
 
 **Skill response**: The skill checks the pod status (Running but not Ready), examines logs to find FORBIDDEN errors on `list pods`, identifies the ServiceAccount (`metrics-collector`), lists RoleBindings in the namespace and finds none granting the required permissions. It presents a diagnosis showing the missing RoleBinding as root cause, detects a regression pattern if prior remediation attempts were undone, and offers two fix options: create a minimal custom Role+RoleBinding, or bind the broader `view` ClusterRole.
+

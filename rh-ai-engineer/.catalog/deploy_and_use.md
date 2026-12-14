@@ -25,7 +25,7 @@ The **`rhoai`** server maps **`RHOAI_MCP_KUBECONFIG_PATH`** to **`${KUBECONFIG}`
 
 **`RHOAI_MCP_TRANSPORT`** is set to **`stdio`** in **`mcps.json`** (fixed for this plugin). You do not need to export or override it unless you maintain a forked **`mcps.json`**.
 
-**AI Observability MCP (optional HTTP MCP):**
+**AI Observability MCP (optional).** `mcps.json` runs a local stdio proxy (`python3 ${PLUGIN_ROOT}/scripts/aap-proxy.py --target observability`). Requires `python3` on `PATH` and a client that expands `${PLUGIN_ROOT}`. The proxy reads `AI_OBSERVABILITY_MCP_URL` only and does not send an inherited `MCP_HTTP_TOKEN`.
 
 ```bash
 export AI_OBSERVABILITY_MCP_URL="https://your-ai-observability-route.openshift-ai.svc.cluster.local:8080"

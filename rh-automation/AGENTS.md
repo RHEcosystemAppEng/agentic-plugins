@@ -46,7 +46,7 @@ After completing a skill, suggest relevant next-step skills (for example, after 
 
 ## MCP Servers
 
-Six HTTP MCP servers may be available in local runtimes. Skills wrap these — do not call their tools directly.
+Six AAP MCP servers are local stdio proxies (`aap-proxy.py --target aap`) and may be available in local runtimes. Skills wrap these — do not call their tools directly.
 
 - **aap-mcp-job-management** (Required for jobs and execution) — Job templates, launches, events, statuses, workflows, approvals.
 - **aap-mcp-inventory-management** (Required for inventory-scoped work) — Inventories, hosts, groups, host facts (`ansible_facts`).

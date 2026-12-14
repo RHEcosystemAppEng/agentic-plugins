@@ -244,3 +244,4 @@ See [skill-conventions.md](references/skill-conventions.md) for general HITL and
 **User**: "Register a new model called sentiment-analyzer and create version v1.0 with weights stored at s3://ml-models/sentiment/v1"
 
 **Skill response**: Gathers metadata, presents registration table for confirmation, creates RegisteredModel CR, then gathers version details, presents version config for confirmation, creates ModelVersion and ModelArtifact CRs, reports success.
+

@@ -150,3 +150,4 @@ The execution-risk-analyzer skill reads [execution-governance.md](references/aap
 2. **Between rollout phases** (CRITICAL risk): Present phase results, wait for approval
 3. **Before rollback**: Present failure summary, let user choose rollback strategy
 4. **Never skip check mode** for CRITICAL risk, even if user says "urgent"
+

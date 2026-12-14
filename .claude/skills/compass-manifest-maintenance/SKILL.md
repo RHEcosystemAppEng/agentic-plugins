@@ -5,7 +5,7 @@ description: |
   - Adding or updating a skill and its Compass manifest
   - Registering an existing plugin in Compass (manifests only; not creating a new agent plugin)
   - MCP usage or orchestration changed in SKILL.md
-  - Auditing bidirectional dependsOn/dependencyOf drift against repo Compass conventions
+  - Auditing the plugin spec.skills roster and dependsOn/dependencyOf drift against repo Compass conventions
 
   File-based only: Read/Glob/Grep/Bash. For `.catalog/` marketplace metadata use create-collection.
 
@@ -86,12 +86,12 @@ test -f CLAUDE.md && echo "✓ repo root" || echo "✗ wrong directory"
    - `lifecycle:` value from step 4 (typically matches the plugin)
    - `owner: group:redhat/ai5-marketplace`
    - `backstage.io/source-location` → GitHub `main` branch SKILL.md URL
-   - `dependencyOf`: list orchestrators that `dependsOn` this skill (scan plugin or update when editing orchestrator)
+   - `dependencyOf`: list orchestrator skills that `dependsOn` this skill (not the owning plugin)
 
-6. **Update inverse manifests** ([relationship-rules.md](references/relationship-rules.md)):
+6. **Update the other side of each relationship** ([relationship-rules.md](references/relationship-rules.md)):
    - `<plugin>/catalog-info.yaml` — `./skills/<skill-name>/catalog-info.yaml` in `spec.targets`
-   - `<plugin>/<plugin>-plugin.yaml` — `dependencyOf: airesource:ai5-marketplace/<skill-name>`
-   - Each `mcpserver:` in skill `dependsOn` → matching `mcps/*.yaml` `dependencyOf`
+   - `<plugin>/<plugin>-plugin.yaml` — add `airesource:ai5-marketplace/<skill-name>` to `spec.skills` and a matching `spec.includes` entry (`type: skill`). Do not add it to the plugin's `dependencyOf`
+   - Each owned `mcpserver:` in skill `dependsOn` → matching `mcps/*.yaml` `dependencyOf`
    - Each skill in skill `dependsOn` → that skill's `dependencyOf` includes orchestrator
 
 7. **Reconcile plugin MCP deps** — plugin `dependsOn` = union of all `mcpserver:` refs across plugin skill manifests.
@@ -124,7 +124,7 @@ Run `uv run python scripts/validate_compass_manifests.py` (or `make validate-com
 | Check | Rule |
 |-------|------|
 | Roster parity | Every `skills/*/SKILL.md` has `catalog-info.yaml` and plugin Location target |
-| Inverse parity | Plugin `dependencyOf` = full skill set; each skill `dependsOn` includes plugin |
+| Plugin roster | Plugin `spec.skills` = full skill set (each entry also in `spec.includes`); each skill `dependsOn` includes the plugin |
 | MCP inverse | Each skill `mcpserver:` in `dependsOn` → MCP `dependencyOf` includes skill |
 | Skill inverse | Each skill→skill `dependsOn` → target `dependencyOf` includes source |
 | Dangling refs | Every ref resolves to on-disk manifest or documented canonical MCP |
@@ -143,7 +143,7 @@ Report violations with file path and fix per workflow §1. Do not weaken checks.
 
 **Error Handling:**
 - If skill on disk has no manifest → create from `assets/skill-catalog-info.yaml` and add Location target.
-- If inverse `dependencyOf` missing on plugin or MCP → update per [relationship-rules.md](references/relationship-rules.md).
+- If a skill is missing from plugin `spec.skills` / `spec.includes`, or inverse `dependencyOf` is missing on an owned MCP or a depended-on skill → update per [relationship-rules.md](references/relationship-rules.md).
 - If MCP ref cannot be resolved → grep plugin manifests; do not invent new `mcpserver:` refs.
 - If `skills/<name>/docs/` exists or markdown links use `docs/...` → rename/merge to `references/`, flatten any `references/references/`, update link paths, **delete** `docs/`, fix symlinks; re-run `validate_compass_manifests.py`.
 
@@ -152,9 +152,9 @@ Report violations with file path and fix per workflow §1. Do not weaken checks.
 - [ ] Skill `spec.lifecycle` matches plugin default or a less mature value (never above the plugin).
 - [ ] Manifest conventions: `agents: []`, `labels.distribution: external`, `namespace: ai5-marketplace`, `owner: group:redhat/ai5-marketplace`.
 - [ ] MCP deps derived from `SKILL.md` usage, not copied from sibling skills.
-- [ ] Every new `dependsOn` has matching `dependencyOf` on the target entity.
+- [ ] Every new skill→skill or skill→owned-MCP `dependsOn` has matching `dependencyOf` on the target entity.
 - [ ] Plugin Location lists every skill manifest path.
-- [ ] Plugin `dependencyOf` lists every skill in the plugin.
+- [ ] Plugin `spec.skills` and `spec.includes` list every skill in the plugin. The plugin `dependencyOf` list does not.
 - [ ] No `partOf`/`hasPart` on custom kinds.
 - [ ] Skill documentation uses `references/` only — no leftover `docs/` directory, no `references/references/` nesting; links use `references/...` or `./references/...`.
 
@@ -181,7 +181,8 @@ None — uses Read, Glob, Grep, Bash.
 
 ## Common Issues
 
-- **COMPASS-1288 drift** — updated skill `dependsOn` but forgot plugin or MCP `dependencyOf`.
+- **Roster drift** — skill `dependsOn` the plugin, but the plugin `spec.skills` / `spec.includes` list was not updated.
+- **COMPASS-1288 drift** — updated skill `dependsOn` but forgot the owned MCP or depended-on skill `dependencyOf`.
 - **Blanket MCP deps** — declaring every MCP in `mcps.json` instead of per-skill `allowed-tools` usage.
 - **Orchestration gaps** — `remediation`-style skills missing skill→skill edges or inverse `dependencyOf` on depended skills.
 - **Canonical vs owned** — Lightspeed and Security use `mcpserver:redhat/...`; do not register duplicates in `mcps/`.

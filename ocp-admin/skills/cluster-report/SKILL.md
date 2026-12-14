@@ -1,22 +1,14 @@
 ---
 name: cluster-report
-description: |
-  Generate a consolidated health report across multiple OpenShift clusters.
-  Verifies each kubeconfig context is a genuine OpenShift cluster before
-  reporting. Non-OpenShift contexts are skipped by default.
-  Collects node resources (CPU, memory, GPUs), namespace counts, and pod
-  status into a single comparison view.
-  Use when:
-  - "Show me a report across all clusters"
-  - "Compare cluster health"
-  - "Multi-cluster status overview"
-  - "How are my clusters doing?"
-  - "Include all clusters including non-OpenShift" (override default filter)
-  NOT for single-cluster deep-dives or troubleshooting specific pods.
+description: >
+  Generate a consolidated health report across multiple OpenShift clusters:
+  node CPU/memory/GPUs, namespace counts, and pod status. Skips non-OpenShift
+  kubeconfig contexts by default. Use when comparing fleet health. NOT for
+  single-cluster deep-dives.
 license: Apache-2.0
 model: inherit
 color: cyan
-allowed-tools: configuration_contexts_list resources_get nodes_top resources_list namespaces_list pods_list
+allowed-tools: Bash configuration_contexts_list resources_get nodes_top resources_list namespaces_list pods_list
 metadata:
   mcp_server: openshift-administration
   mcp_tools_priority: true
@@ -47,7 +39,6 @@ This skill uses `openshift-administration` MCP server exclusively. This server p
 |------------|---------------------|---------|---------------|
 | `openshift-administration` | ✅ YES | Multi-cluster reporting, resource queries via KUBECONFIG | OpenShift, Kubernetes |
 | `openshift-self-managed` | ❌ NO (used by cluster-creator) | Cluster creation via Assisted Installer | OCP, SNO |
-| `openshift-ocm-managed` | ❌ NO (used by cluster-inventory) | Managed service cluster listing | ROSA, ARO, OSD |
 
 **Required MCP Tools** (all from `openshift-administration` server):
 - `configuration_contexts_list` — list all kubeconfig contexts and server URLs
@@ -82,13 +73,21 @@ This skill uses `openshift-administration` MCP server exclusively. This server p
 
 ## When to Use This Skill
 
+**User phrases**:
+- "Show me a report across all clusters"
+- "Compare cluster health"
+- "Multi-cluster status overview"
+- "How are my clusters doing?"
+- "Include all clusters including non-OpenShift" (overrides the default filter)
+
 **Use when**:
 - Comparing resource utilization across clusters
 - Getting a fleet-wide health overview
 - Preparing capacity planning reports
 
 **Do NOT use when**:
-- Debugging a specific pod or workload (use `/debug-pod`)
+- Single-cluster deep-dives → Use `/cluster-inventory` instead
+- Debugging a specific pod or workload → Use `/debug-pod` instead
 
 ## Workflow
 
@@ -359,7 +358,7 @@ Would you like to:
 ### Required MCP Servers
 - `openshift-administration` - Multi-cluster administration and reporting
 
-**Important**: This skill uses ONLY `openshift-administration` MCP server for querying existing cluster resources via KUBECONFIG. The cluster creation/inventory servers (`openshift-self-managed`, `openshift-ocm-managed`) are not needed for this skill as it operates on already-configured clusters.
+**Important**: This skill uses ONLY `openshift-administration` MCP server for querying existing cluster resources via KUBECONFIG. The cluster creation/inventory servers (`openshift-self-managed`) are not needed for this skill as it operates on already-configured clusters.
 
 ### Required MCP Tools
 - `configuration_contexts_list` (from openshift-administration) — list all kubeconfig contexts and server URLs
@@ -441,3 +440,4 @@ Would you like to:
 8. Write manifest; dev-k8s has `cluster_type: "kubernetes"`, `openshift_version: null`
 9. Run pipeline, render report
 10. dev-k8s shown as "K8s" in version column
+

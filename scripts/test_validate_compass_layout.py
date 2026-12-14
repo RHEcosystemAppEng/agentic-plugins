@@ -27,6 +27,7 @@ compass = _load_module("validate_compass_manifests", "validate_compass_manifests
 docs_tree = _load_module("validate_docs_tree_links", "validate_docs_tree_links.py")
 skill_links = _load_module("validate_skill_doc_links", "validate_skill_doc_links.py")
 tier1 = _load_module("validate_skills_tier1", "validate_skills_tier1.py")
+mcp_tools = _load_module("validate_mcp_tools", "validate_mcp_tools.py")
 
 
 def _minimal_skill_md(name: str) -> str:
@@ -213,7 +214,60 @@ class TestDocsTreeLinks(unittest.TestCase):
             self.assertIn("docs/INDEX.md", errors[0])
 
 
+class TestPluginChildRoster(unittest.TestCase):
+    def test_prefers_skills_over_dependency_of(self) -> None:
+        plugin_ref = "airesource:ai5-marketplace/demo-plugin"
+        names, field = compass.plugin_child_skill_roster(
+            {
+                "skills": [
+                    "airesource:ai5-marketplace/cluster-report",
+                    "airesource:ai5-marketplace/demo-plugin",
+                ],
+                "dependencyOf": ["airesource:ai5-marketplace/stale-skill"],
+            },
+            plugin_ref,
+        )
+        self.assertEqual(field, "skills")
+        self.assertEqual(names, {"cluster-report"})
+
+    def test_falls_back_to_dependency_of(self) -> None:
+        plugin_ref = "airesource:ai5-marketplace/demo-plugin"
+        names, field = compass.plugin_child_skill_roster(
+            {"dependencyOf": ["airesource:ai5-marketplace/cluster-report"]},
+            plugin_ref,
+        )
+        self.assertEqual(field, "dependencyOf")
+        self.assertEqual(names, {"cluster-report"})
+
+
+class TestMcpHostBuiltins(unittest.TestCase):
+    def test_bash_is_ignored_as_host_builtin(self) -> None:
+        self.assertIn("Bash", mcp_tools.HOST_BUILTIN_TOOLS)
+        self.assertEqual(
+            mcp_tools.mcp_declared_tools(["Bash", "pods_list", "Read"]),
+            ["pods_list"],
+        )
+
+
 class TestSkillDocLinks(unittest.TestCase):
+    def test_leftover_docs_markdown_link_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            skill_dir = Path(tmp) / "demo-plugin" / "skills" / "demo-skill"
+            skill_dir.mkdir(parents=True)
+            skill_md = skill_dir / "SKILL.md"
+            skill_md.write_text(
+                "# Skill\n\nSee [stale](docs/stale.md).\n",
+                encoding="utf-8",
+            )
+
+            result = skill_links.ValidationResult(scanned_files=1)
+            skill_links.validate_skill_file(skill_md, result)
+
+            self.assertTrue(
+                any("docs/" in err for err in result.errors),
+                msg=f"expected leftover docs/ error, got: {result.errors}",
+            )
+
     def test_symlink_chain_detected_without_premature_resolve(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             plugin = Path(tmp) / "demo-plugin"

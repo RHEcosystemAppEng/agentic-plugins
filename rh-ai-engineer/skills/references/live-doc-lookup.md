@@ -15,7 +15,7 @@ This document defines the protocol for fetching external documentation at runtim
 
 The agent MUST trigger a live doc lookup when ANY of these conditions are true:
 
-1. **Unknown model**: The user requests deployment of a model not listed in [known-model-profiles.md](known-model-profiles.md)
+1. **Unknown model**: The user requests deployment of a model not listed in [known-model-profiles.md](../../model-deploy/references/known-model-profiles.md)
 2. **Uncertain hardware requirements**: The agent is not confident about GPU type, VRAM, or GPU count for a model
 3. **Unfamiliar runtime or feature**: The user mentions a serving runtime configuration the agent is uncertain about
 4. **Unrecognized deployment error**: A deployment fails with an error message the agent cannot diagnose from its training data

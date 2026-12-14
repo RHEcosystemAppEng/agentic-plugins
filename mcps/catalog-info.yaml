@@ -14,3 +14,4 @@ spec:
     - ./openshift-mcp-server.yaml
     - ./assisted-installer.yaml
     - ./ansible-automation-platform.yaml
+    - ./lightspeed-mcp.yaml

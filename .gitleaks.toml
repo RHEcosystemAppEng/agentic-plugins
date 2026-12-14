@@ -51,6 +51,14 @@ regexes = [
     # Example/dummy markers
     '''(example|sample|dummy|placeholder|not.?real|test)''',
 
+    # SHA-256 fingerprints of upstream AAP schema sources; these are not API keys.
+    # src/openapi-loader.ts
+    '''d65287ee1609bff43fa3dbb96e28536d1ad2cb54684b156afc7b9ecf1b73f803''',
+    # data/eda-openapi.json
+    '''ba5220c4599bd65d253a537d618c7e410f5ad82e66379b45b89a884313fe5cbd''',
+    # data/galaxy-openapi.json
+    '''05079ff1cb201e174cbf596c160f4a55bf49d68894018a58d418ed9d84a489d8''',
+
     # Masked values
     '''(\*\*\*|xxx|REDACTED)''',
 ]

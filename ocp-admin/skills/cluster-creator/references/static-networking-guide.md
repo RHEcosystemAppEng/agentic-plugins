@@ -669,7 +669,7 @@ Host 1:
 - **RHEL Networking Guide**: https://access.redhat.com/documentation/en-us/red_hat_enterprise_linux/9/html/configuring_and_managing_networking/
 - **OpenShift Networking**: https://docs.openshift.com/container-platform/latest/networking/
 - **IEEE 802.3ad (LACP)**: https://www.ieee802.org/3/hssg/public/apr07/frazier_01_0407.pdf
-- **troubleshooting.md**: See `ocp-admin/references/troubleshooting.md` for cluster-specific issues
+- **troubleshooting.md**: See `skills/cluster-creator/references/troubleshooting.md` for cluster-specific issues
 
 ---
 

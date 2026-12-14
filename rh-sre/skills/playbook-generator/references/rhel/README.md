@@ -37,4 +37,3 @@ This directory contains Red Hat Enterprise Linux-specific guidance for CVE remed
 
 - Official Red Hat RHEL 9 docs: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9
 - Package management guide: https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html-single/managing_software_with_the_dnf_tool/index
-- Source attribution: [../SOURCES.md](../SOURCES.md)

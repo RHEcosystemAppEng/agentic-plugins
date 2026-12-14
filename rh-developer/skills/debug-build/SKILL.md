@@ -7,7 +7,7 @@ color: cyan
 license: Apache-2.0
 allowed-tools: resources_list resources_get pods_log
 metadata:
-  user_invocable: "true"
+  user-invocable: "true"
 ---
 
 # /debug-build Skill

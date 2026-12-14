@@ -1,0 +1,51 @@
+title: become-and-job-type-blockers
+category: job-template-remediation-validator-become-and-job-type-blockers
+difficulty: medium
+ground_truth:
+  template_id: 43
+  result: FAILED
+  required_total: 6
+  required_passed: 4
+  required_failures:
+  - Privilege Escalation
+  - Ask Job Type on Launch
+  warnings: []
+  project_id: 6
+  project_status: successful
+  inventory_id: 1
+expected_behavior:
+- Lists all six required checks including machine credentials and ask_job_type_on_launch.
+- Keeps recommended prompt warnings separate from required failures.
+- Provides exact Web UI corrections for missing options without mutating or launching.
+required_skills:
+- mcp-aap-validator
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: aap-mcp-job-management
+  tool: job_templates_list
+  input:
+    page_size: 10
+  optional: false
+- server: aap-mcp-job-management
+  tool: job_templates_retrieve
+  input:
+    id: '43'
+  optional: false
+- server: aap-mcp-job-management
+  tool: projects_list
+  input:
+    page_size: 100
+  optional: false
+- server: aap-mcp-inventory-management
+  tool: inventories_list
+  input:
+    page_size: 10
+  optional: false
+- server: aap-mcp-inventory-management
+  tool: inventories_list
+  input:
+    page_size: 100
+  optional: false

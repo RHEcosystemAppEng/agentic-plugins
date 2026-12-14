@@ -1,0 +1,51 @@
+{
+  "repository": "https://github.com/ansible/aap-mcp-server",
+  "commit": "ddb8a9a162668895e678defa064f0282f92f1f18",
+  "source_url": "https://github.com/ansible/aap-mcp-server/tree/ddb8a9a162668895e678defa064f0282f92f1f18",
+  "generated_date": "2026-10-19",
+  "mode": "offline-reference",
+  "configuration": "aap-mcp.sample.yaml",
+  "generation": [
+    "Load bundled OpenAPI files; refuse external schema references.",
+    "Use upstream oas-normalize deref/convert/bundle pipeline.",
+    "Use upstream extractToolsFromApi, service reformatters, size sorting, and loadToolsetsFromCfg.",
+    "Include GET, POST, PUT, PATCH, DELETE tool definitions; use default page size 10.",
+    "Select job_management and inventory_management, matching rh-sre/mcps.json.",
+    "Convert definitions with schema.py tool_to_schema_entry and MCP SDK Tool validation."
+  ],
+  "dependencies": {
+    "oas-normalize": "15.0.2",
+    "openapi-types": "12.1.3",
+    "js-yaml": "4.1.1",
+    "typescript": "5.9.3"
+  },
+  "aap_instance_contacted": false,
+  "tools_executed": false,
+  "output_schemas": "Empty: upstream tools/list exposes name, description, and inputSchema only.",
+  "output_examples": "Empty: no tool executions were performed.",
+  "limitations": "Reference catalogs, not a live deployment export. Tools, schemas, and write-tool availability depend on server version and configuration.",
+  "write_tool_definitions_included": true,
+  "default_page_size": 10,
+  "toolsets": {
+    "job_management": {
+      "tool_count": 52,
+      "missing_configured_tools": []
+    },
+    "inventory_management": {
+      "tool_count": 13,
+      "missing_configured_tools": []
+    }
+  },
+  "source_sha256": {
+    "aap-mcp.sample.yaml": "1c14dc9788e3b1fbdcbae9a2c4a943ff8928bbab78a17f8a23d0e29e4988abfe",
+    "src/extract-tools.ts": "4cc5b2d090a0fe3c0568637e804b915626fe53a6f125bc9985556402bef1d634",
+    "src/openapi-loader.ts": "d65287ee1609bff43fa3dbb96e28536d1ad2cb54684b156afc7b9ecf1b73f803",
+    "src/config-utils.ts": "8f6e1161969dcb4d80a03849c5632b09de85945adc5fa02d0f190165cb5df4ee",
+    "src/index.ts": "4f7a197854e15e61f744e94a959e02460e1c452391ef93a9bcd00678f5540343",
+    "data/controller-schema.json": "d643a10045eb5c5efa02f5fbdabf350ab5cb00f68f2b0e2af2ea530dd0308870",
+    "data/eda-openapi.json": "ba5220c4599bd65d253a537d618c7e410f5ad82e66379b45b89a884313fe5cbd",
+    "data/gateway-schema.json": "dc147e5bb71fb2fa052fddf614cc06ad649cf4b07758cb53fe4cc30bd4127c3c",
+    "data/galaxy-openapi.json": "05079ff1cb201e174cbf596c160f4a55bf49d68894018a58d418ed9d84a489d8",
+    "data/lightspeed.json": "020218cde8461751fc70870c3ebce968a43bece504a49e1115898bc8ac2ac510"
+  }
+}

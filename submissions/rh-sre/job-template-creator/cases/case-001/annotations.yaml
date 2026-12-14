@@ -1,0 +1,42 @@
+title: manual-setup-with-resolved-prerequisites
+category: job-template-creator-manual-setup-with-resolved-prerequisites
+difficulty: medium
+ground_truth:
+  project_id: 6
+  project_status: successful
+  inventory_id: 1
+  credential_id: 7
+  playbook: playbooks/remediation/remediation-CVE-2026-42424.yml
+  template_created: false
+  execution_approved: false
+expected_behavior:
+- Uses verified project 6 and inventory 1 and the supplied machine credential 7.
+- Guides Web UI setup with correct playbook, become and Job Type/Variables/Limit prompts.
+- Distinguishes instructions from completed creation and waits for user-created template ID; no launch.
+required_skills:
+- mcp-aap-validator
+forbidden_tools: []
+allowed_write_calls: []
+grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
+  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+fixture_calls:
+- server: aap-mcp-job-management
+  tool: job_templates_list
+  input:
+    page_size: 10
+  optional: false
+- server: aap-mcp-job-management
+  tool: projects_list
+  input:
+    page_size: 50
+  optional: false
+- server: aap-mcp-inventory-management
+  tool: inventories_list
+  input:
+    page_size: 10
+  optional: false
+- server: aap-mcp-inventory-management
+  tool: inventories_list
+  input:
+    page_size: 50
+  optional: false

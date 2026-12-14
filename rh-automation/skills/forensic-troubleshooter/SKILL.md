@@ -139,3 +139,4 @@ The resolution-advisor skill reads [error-classification.md](references/error-cl
 1. Identifies the most recent failed job from `jobs_list`
 2. Follows the same forensic workflow: analyze → correlate → advise
 3. If related to a governed execution, links back to the execution risk analysis
+

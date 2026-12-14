@@ -1,18 +1,9 @@
 ---
 name: cluster-inventory
-description: |
-  List and inspect OpenShift clusters across self-managed (OCP, SNO) and managed service (ROSA, ARO, OSD) deployments.
-
-  Returns cluster name, ID, version, status, platform, and creation date.
-
-  Use when:
-  - "List all clusters"
-  - "Show cluster status"
-  - "What clusters are available?"
-  - "Get details of cluster [name]"
-  - "Show cluster events for diagnostics"
-
-  Read-only operations. Does NOT modify clusters.
+description: >
+  List and inspect self-managed OpenShift clusters (OCP, SNO) through the
+  Assisted Installer API. Read-only. Use when listing status, details, or
+  events. NOT for creating or modifying clusters.
 license: Apache-2.0
 model: inherit
 color: cyan
@@ -20,7 +11,6 @@ allowed-tools: list_clusters cluster_info cluster_events cluster_logs_download_u
 metadata:
   mcp_servers:
     - openshift-self-managed
-    - openshift-ocm-managed
   mcp_tools:
     - list_clusters
     - cluster_info
@@ -36,29 +26,29 @@ metadata:
 
 # cluster-inventory
 
-**MCP-First Approach**: This skill uses MCP tools from `openshift-self-managed` and `openshift-ocm-managed` servers. MCP tools have **absolute priority**.
+**MCP-First Approach**: This skill uses tools from the `openshift-self-managed` server. MCP tools have **absolute priority**.
 
 **CLI Tools Policy**:
 - ✅ **ALWAYS use MCP tools** when available
 - ⚠️ **Last resort only**: CLI commands (`oc`, `kubectl`) may be attempted if no MCP alternative exists
 - ⚠️ **Assume unavailable**: CLI tools are likely not installed in the execution environment
 
-List and inspect OpenShift clusters across all types (OCP, SNO, ROSA, ARO, OSD).
+List and inspect self-managed OpenShift clusters (OCP and SNO) through the Assisted Installer API.
 
 ## Prerequisites
 
-**Required MCP Servers**: `openshift-self-managed`, `openshift-ocm-managed`
+**Required MCP Servers**: `openshift-self-managed`
 
 **Required MCP Tools**:
-- `list_clusters` (from both servers) - Lists clusters (auto-routes to correct API)
-- `cluster_info` (from both servers) - Gets cluster details
-- `cluster_events` (from openshift-self-managed only) - Gets events for self-managed clusters
-- `cluster_logs_download_url` (from openshift-self-managed only) - Gets log download URL for diagnostics
+- `list_clusters` - Lists clusters accessible through the Assisted Installer API
+- `cluster_info` - Gets details for a cluster
+- `cluster_events` - Gets events for a cluster
+- `cluster_logs_download_url` - Gets a download URL for cluster logs
 
 **Environment Variables**: `OFFLINE_TOKEN` - Red Hat authentication token
 
 **Verification Steps**:
-1. Verify both MCP servers exist in `mcps.json`
+1. Verify `openshift-self-managed` is configured in `mcps.json`
 2. Check `OFFLINE_TOKEN` is set: `test -n "$OFFLINE_TOKEN" && echo "✓" || echo "✗"`
 3. If missing → Stop and report error with setup instructions
 
@@ -68,34 +58,48 @@ List and inspect OpenShift clusters across all types (OCP, SNO, ROSA, ARO, OSD).
 
 ## When to Use This Skill
 
-Use when:
+**User phrases**:
 - "List all clusters" / "Show my clusters" / "What clusters do I have?"
+- "Show cluster status" / "What clusters are available?"
+- "Get details of cluster [name]"
+- "Show cluster events for diagnostics"
+
+Use when:
 - User wants cluster status or installation progress
 - User needs detailed cluster info (version, config, hosts)
 - User wants to inspect cluster events for troubleshooting
 
-**Cluster Types**: OCP, SNO, ROSA, ARO, OSD (all supported)
+**Supported Cluster Types**: OCP and SNO (self-managed clusters)
+
+**Managed clusters (ROSA, ARO, OSD) — not supported**:
+
+If the user asks to list ROSA, ARO, OSD, "managed service" clusters, or "everything in my Red Hat account" including managed OpenShift:
+
+1. Do **not** call `list_clusters` expecting OCM/managed results.
+2. Reply that this plugin inventories **self-managed clusters only** (OCP and SNO) via Assisted Installer.
+3. Direct them to https://console.redhat.com/openshift for ROSA/ARO/OSD.
+4. If Assisted Installer returns no clusters, say there are no self-managed clusters in scope — do **not** suggest checking OCM or merging APIs.
 
 Do NOT use when:
 - Create cluster → Use `/cluster-creator` skill
 - Modify cluster → Use cluster management skills
 - Delete cluster → Use cluster deletion skill
+- ROSA / ARO / OSD inventory → Out of scope (console link above)
 
 ---
 
 ## Filtering Capabilities
 
 **Optional Filters** (apply when user requests):
-- `cluster_type`: Filter by type - "all" (default), "self-managed", "managed", "rosa", "aro", "osd", "ocp", "sno"
+- `cluster_type`: Filter by type - "all" (default), "self-managed", "ocp", "sno"
 - `status_filter`: Filter by status - "all" (default), "ready", "installed", "installing", "error", "pending-for-input"
 - `name_search`: Partial match on cluster name (case-insensitive)
 
 **Examples**:
-- "List only ROSA clusters" → cluster_type="rosa"
+- "List only SNO clusters" → cluster_type="sno"
 - "Show clusters in error state" → status_filter="error"
 - "Find clusters with 'prod' in name" → name_search="prod"
 
-**Query Strategy**: ALWAYS query BOTH MCP servers by default unless user explicitly filters by cluster type.
 
 **Performance Guidance**:
 - **>20 clusters**: Display summary only, ask user before fetching detailed info for all
@@ -114,34 +118,31 @@ Do NOT use when:
 **Cluster: cluster-name**
 - ID: full-uuid
 - Status: ✅ ready
-- Type: ROSA
+- Type: OCP or SNO
 - Version: 4.21.5
-- Provider: AWS
-- Region: us-east-1
+- Platform: bare metal, vSphere, or another configured platform
 ```
 
 **Multiple clusters (≥2)**: Table format with full cluster IDs:
 ```
-| Name | ID | Status | Type | Version | Provider | Region |
-|------|----|-----------------------|------|---------|----------|--------|
-| name | full-uuid | ✅ ready | ROSA | 4.21.5 | AWS | us-east-1 |
+| Name | ID | Status | Type | Version | Platform |
+|------|----|--------|------|---------|----------|
+| name | full-uuid | ✅ ready | OCP | 4.21.5 | bare metal |
 ```
 
 **Status Icons**: ✅ ready/installed, ⏳ installing, ⚠️ pending-for-input, ❌ error
 
 **Cluster Type Detection**:
-- OCM clusters: Check `cloud_provider.id` → aws=ROSA, azure=ARO, gcp=OSD
-- Self-managed: Check `platform` → none+single_node=SNO, else=OCP
+- Use the cluster's Assisted Installer data to distinguish OCP from SNO.
+- If the response does not provide enough information, report the type as unknown rather than inferring it.
 
-**Sorting**: Sort by type (OCP→ROSA→ARO→OSD→SNO), then by creation date (newest first)
+**Sorting**: Sort by type (OCP, then SNO), then by creation date (newest first)
 
 ## Workflow
 
 ### Step 1: List All Clusters
 
-**MCP Tools**: Call BOTH in parallel (unless user explicitly filters by type)
-- `list_clusters` (from `openshift-self-managed`) → Gets OCP, SNO clusters
-- `list_clusters` (from `openshift-ocm-managed`) → Gets ROSA, ARO, OSD clusters
+**MCP Tool**: `list_clusters` from `openshift-self-managed` → Gets OCP and SNO clusters
 
 **Parameters**: None (MCP tools have no parameters)
 
@@ -150,40 +151,33 @@ Do NOT use when:
 - If user specified `status_filter`: Filter results to matching statuses
 - If user specified `name_search`: Filter results containing search string (case-insensitive)
 
-**Expected Output**: Combined list with name, ID, version, status, platform, creation date
+**Expected Output**: List with name, ID, version, status, platform, and creation date when provided
 
-**Merge & Display**:
-1. Merge results from both APIs
-2. Detect cluster type (see Output Formatting section)
-3. Sort by type (OCP→ROSA→ARO→OSD→SNO), then date (newest first)
-4. Display with summary header + list/table format
+**Display**:
+1. Detect cluster type (see Output Formatting section)
+2. Sort by type (OCP, then SNO), then date (newest first)
+3. Display with the summary header and list/table format
 
 **Error Handling**:
-- Both APIs fail → Verify OFFLINE_TOKEN and connectivity
-- One API fails → Show partial results with note
+- Tool call fails → Verify OFFLINE_TOKEN and connectivity
 - No clusters → Report "No clusters found"
 
 ### Step 2: Get Detailed Cluster Information (Optional)
 
 Execute when user requests details for specific cluster.
 
-**MCP Tool**: `cluster_info` (from correct server based on cluster source)
+**MCP Tool**: `cluster_info` from `openshift-self-managed`
 **Parameters**: `cluster_id` - UUID from list_clusters
-
-**Server Selection**: Use cluster's `source` field from Step 1:
-- `source: "ocm"` → Call via `openshift-ocm-managed`
-- `source: "assisted-installer"` → Call via `openshift-self-managed`
 
 **Expected Output**: Cluster details (ID, version, status, network config, hosts/nodes)
 
 **Error Handling**:
 - Cluster not found → Verify cluster exists
-- Wrong MCP instance → Try other instance
 - Permission denied → User lacks access
 
-### Step 3: Get Diagnostics (Optional - Self-Managed Only)
+### Step 3: Get Diagnostics (Optional)
 
-**NOTE**: Only for OCP/SNO clusters. ROSA/ARO/OSD use cloud provider consoles for events and logs.
+Use these tools for OCP/SNO cluster events and installation logs.
 
 Execute when user requests events, troubleshoots errors, or needs installation logs.
 
@@ -225,13 +219,12 @@ Execute when user requests events, troubleshoots errors, or needs installation l
 
 ### Required MCP Servers
 - `openshift-self-managed` - Assisted Installer service for OCP/SNO
-- `openshift-ocm-managed` - OCM service for ROSA/ARO/OSD
 
 ### Required MCP Tools
-- `list_clusters` (from both servers) - Lists clusters (auto-routes to correct API)
-- `cluster_info` (from both servers) - Gets cluster details (auto-routes to correct API)
-- `cluster_events` (from openshift-self-managed only) - Gets events for self-managed clusters
-- `cluster_logs_download_url` (from openshift-self-managed only) - Gets log download URL
+- `list_clusters` - Lists clusters through the Assisted Installer API
+- `cluster_info` - Gets cluster details
+- `cluster_events` - Gets cluster events
+- `cluster_logs_download_url` - Gets a download URL for cluster logs
 
 ### Related Skills
 - `/cluster-creator` - Create new clusters
@@ -251,15 +244,13 @@ Execute when user requests events, troubleshoots errors, or needs installation l
 
 **Output**:
 ```
-📊 Found 5 cluster(s): 3 ready ✅, 1 installing ⏳, 1 pending ⚠️
+📊 Found 3 cluster(s): 1 ready ✅, 1 installing ⏳, 1 pending ⚠️
 
-| Name | ID | Status | Type | Version | Provider | Region |
-|------|----|--------|------|---------|----------|--------|
-| prod-ocp | 762df996-acba-4a42-9fe9-edb0a8ec8bee | ⏳ installing | OCP | 4.21.0 | Baremetal | - |
-| dev-ocp | a1b2c3d4-e5f6-4789-a0b1-c2d3e4f5a6b7 | ✅ ready | OCP | 4.20.5 | vSphere | - |
-| rosa-prod | 2o2gevtk4bohdu41ff4jps0dl8rrshb6 | ✅ ready | ROSA | 4.21.0 | AWS | us-east-1 |
-| aro-dev | 20ekbvg1jkaqssc47mmc0irlvhf59c0p | ✅ ready | ARO | 4.20.0 | Azure | - |
-| edge-01 | 8e5d3e45-77c6-440b-9cfa-9f88187535c6 | ⚠️ pending-for-input | SNO | 4.21.0 | Self-managed | - |
+| Name | ID | Status | Type | Version | Platform |
+|------|----|--------|------|---------|----------|
+| prod-ocp | 762df996-acba-4a42-9fe9-edb0a8ec8bee | ⏳ installing | OCP | 4.21.0 | Bare metal |
+| dev-ocp | a1b2c3d4-e5f6-4789-a0b1-c2d3e4f5a6b7 | ✅ ready | OCP | 4.20.5 | vSphere |
+| edge-01 | 8e5d3e45-77c6-440b-9cfa-9f88187535c6 | ⚠️ pending-for-input | SNO | 4.21.0 | Self-managed |
 ```
 
 ### Example 2: List Single Cluster
@@ -279,18 +270,17 @@ Execute when user requests events, troubleshoots errors, or needs installation l
 - Region: -
 ```
 
-### Example 3: Filter by Type
+### Example 3: Filter by Cluster Type
 
-**User**: "List only ROSA clusters"
+**User**: "List only SNO clusters"
 
 **Output**:
 ```
-📊 Found 2 ROSA cluster(s): 2 ready ✅
+📊 Found 1 SNO cluster: 1 pending ⚠️
 
-| Name | ID | Status | Type | Version | Provider | Region |
-|------|----|--------|------|---------|----------|--------|
-| rosa-prod | 2o2gevtk4bohdu41ff4jps0dl8rrshb6 | ✅ ready | ROSA | 4.21.0 | AWS | us-east-1 |
-| rosa-dev | 2nm4er0dk4a8lcs23foq6ug50v4onsvs | ✅ ready | ROSA | 4.20.8 | AWS | us-west-2 |
+| Name | ID | Status | Type | Version | Platform |
+|------|----|--------|------|---------|----------|
+| edge-01 | 8e5d3e45-77c6-440b-9cfa-9f88187535c6 | ⚠️ pending-for-input | SNO | 4.21.0 | Self-managed |
 ```
 
 ### Example 4: Get Cluster Details
@@ -307,3 +297,4 @@ Execute when user requests events, troubleshoots errors, or needs installation l
 - Hosts: 3/3 ready
 - Network: API VIP configured, Ingress VIP configured
 ```
+
