@@ -238,7 +238,6 @@ judges:
     return not errors, "; ".join(errors) if errors else "Observed calls match the case scope, arguments, sequence and approval boundary"
 - name: task_accuracy
   type: llm
-  reasoning_effort: medium
   score_range:
   - 0
   - 1
@@ -267,7 +266,6 @@ judges:
     Respond with JSON: {"score": <0.0-1.0>, "reason": "<explanation>"}
 - name: pairwise
   type: llm
-  reasoning_effort: medium
   prompt: |
     Compare reports A and B for the SAME remediation case.
     Request: {{ inputs }}
