@@ -63,7 +63,11 @@ spec:
   - name: llm-api-base
     value: https://api.enmaas.devshift.net/v1
   - name: llm-model
-    value: rits/zai-org/glm-5-3
+    value: rits/thinkingmachines/Inkling-2-Small
+  - name: aeh-model-override
+    value: anthropic/rits/thinkingmachines/Inkling-2-Small
+  - name: aeh-judge-model-override
+    value: anthropic:/rits/thinkingmachines/Inkling-2-Small
   - name: llm-secret
     value: rh-sre-enmaas-credentials
   - name: workload-credentials-secret
