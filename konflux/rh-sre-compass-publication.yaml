@@ -1,0 +1,36 @@
+apiVersion: appstudio.redhat.com/v1beta2
+kind: IntegrationTestScenario
+metadata:
+  name: rh-sre-compass-publication
+  namespace: skills-marketplace-tenant
+  labels:
+    test.appstudio.openshift.io/optional: 'true'
+spec:
+  application: agentic-plugins
+  contexts:
+  - name: push
+  resolverRef:
+    resolver: bundles
+    resourceKind: pipelinerun
+    params:
+    - name: bundle
+      value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/pipeline-compass-publication:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:10fcbb1e4855a434ba83ceb8f9a5e76e3308b56c8a76150de39abcf1ea2ef895
+    - name: name
+      value: compass-publication
+    - name: kind
+      value: pipelinerun
+  params:
+  - name: COMPONENT
+    value: rh-sre
+  - name: POLICY_CONFIGURATION
+    value: skills-marketplace-tenant/plugin-release-ec
+  - name: COMPASS_URL
+    value: https://compass.stage.redhat.com
+  - name: COMPASS_SECRET
+    value: plugin-pipeline-compass-sec
+  - name: COMPASS_TOKEN_KEY
+    value: COMPASS_STAGE_TOKEN
+  - name: REGISTRY_SECRET
+    value: components-namespace-pull
+  - name: PUBLISHER_IMAGE
+    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-signed-scanner-v2-283147d94a3b@sha256:7d64437540d29d96256a115ba70ec60a3cfb5c408b6bbf70ee3c8bbb39937f76

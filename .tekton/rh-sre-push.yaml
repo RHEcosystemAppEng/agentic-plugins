@@ -7,6 +7,7 @@ metadata:
     appstudio.openshift.io/application: agentic-plugins
     appstudio.openshift.io/component: rh-sre
     pipelines.appstudio.openshift.io/type: build
+    custom.appstudio.openshift.io/compass-publish: 'true'
   annotations:
     pipelinesascode.tekton.dev/on-cel-expression: event == 'push' && target_branch == 'konflux-p02' && ("rh-sre/**".pathChanged()
       || "submissions/rh-sre/**".pathChanged() || ".tekton/rh-sre-push.yaml".pathChanged() || ".tekton/rh-sre-pull-request.yaml".pathChanged()
