@@ -8,7 +8,7 @@ metadata:
     appstudio.openshift.io/component: rh-sre
     pipelines.appstudio.openshift.io/type: build
   annotations:
-    pipelinesascode.tekton.dev/on-cel-expression: event == 'pull_request' && target_branch == 'konflux-p02' && ("rh-sre/**".pathChanged()
+    pipelinesascode.tekton.dev/on-cel-expression: event == 'pull_request' && target_branch == 'main' && ("rh-sre/**".pathChanged()
       || "submissions/rh-sre/**".pathChanged() || ".tekton/rh-sre-push.yaml".pathChanged() || ".tekton/rh-sre-pull-request.yaml".pathChanged()
       || "scripts/**".pathChanged() || "containers/plugin/**".pathChanged() || "konflux/**".pathChanged() || "system.yaml".pathChanged()
       || "catalog-info.yaml".pathChanged() || "policy/**".pathChanged())
@@ -52,7 +52,7 @@ spec:
   - name: label-task-bundle
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:8a8d5ac9df34a006004189dea3158cd9a9a73559@sha256:dd3dabeb788ff749bf6ddd4e325700e377cb36a05b565201f9e744880c596c14
   - name: target-branch
-    value: konflux-p02
+    value: main
   - name: ca-bundle-configmap
     value: trusted-ca
   - name: evaluation-image
