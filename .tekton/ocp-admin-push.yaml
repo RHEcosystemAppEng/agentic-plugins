@@ -67,7 +67,7 @@ spec:
   - name: n-concurrent
     value: '4'
   - name: llm-secret
-    value: ocp-admin-enmaas-credentials
+    value: rh-sre-enmaas-credentials
   - name: workload-credentials-secret
     value: rh-sre-enmaas-credentials
   - name: aeh-kubeconfig-secret
