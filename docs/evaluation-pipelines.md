@@ -6,6 +6,8 @@ Start with the build for the exact commit you care about. The [PR](../.tekton/rh
 
 A **PipelineRun** is one execution of the build. A **TaskRun** records an individual task, such as evaluating skills, and the steps it executed. To follow a result into Compass, [start with the publication checks](#how-do-my-facts-reach-compass).
 
+**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. The rh-sre files still use separate preparation and evidence images. [New setups can use one approved digest](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
+
 ## Locate the run
 
 Use the [OpenShift CLI (`oc`)](https://github.com/openshift/oc) and [jq](https://jqlang.org/) with read access to the developer namespace. Confirm the context first. This example lists the most recent rh-sre builds and their source revisions.
@@ -100,7 +102,7 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 
 A **fact** is an observation about one skill, such as whether its structure passed validation. Compass SoundCheck uses facts to evaluate checks for that skill’s catalog entry.
 
-**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
+**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
 
 For a plugin with publication enabled, follow one fact through these steps.
 
