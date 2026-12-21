@@ -50,7 +50,7 @@ spec:
   - name: evaluation-task-bundle
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-aeh-skill-eval:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:d5ec03c5be716ad2f5717385ed5f880df5b1dd6f3018a42442df1a167c552c6f
   - name: label-task-bundle
-    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:8a8d5ac9df34a006004189dea3158cd9a9a73559@sha256:dd3dabeb788ff749bf6ddd4e325700e377cb36a05b565201f9e744880c596c14
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:on-pr-f0bde806dc6d43edb0bf1caba7d0e16c75bcee6f@sha256:c38436c4951d9de4f3718e5a936f2e89d13fb57e4baad5f792a6e5799cfc922c
   - name: target-branch
     value: main
   - name: ca-bundle-configmap
