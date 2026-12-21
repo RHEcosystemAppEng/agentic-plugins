@@ -6,7 +6,7 @@ Start with the build for the exact commit you care about. The [PR](../.tekton/rh
 
 A **PipelineRun** is one execution of the build. A **TaskRun** records an individual task, such as evaluating skills, and the steps it executed. To follow a result into Compass, [start with the publication checks](#how-do-my-facts-reach-compass).
 
-**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. The rh-sre files still use separate preparation and evidence images. [New setups can use one approved digest](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
+**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. Both rh-sre builds and the Compass scenario template use [the same tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
 
 ## Locate the run
 

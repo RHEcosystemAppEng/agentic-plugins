@@ -41,7 +41,7 @@ spec:
   - name: dockerfile
     value: containers/plugin/Containerfile
   - name: tools-image
-    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-compass-catalog-5ce1e284a452@sha256:7c211bd4d04d58c82dd6ed6a0b98444edf0bd18d31ed4e6256fb6e60a4ee53ac
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/publication-pipeline-tools@sha256:3b6764791e78a29970a62ff3e00aa3e9952a9489163462f2dc7d943cee74d312
   - name: prepare-task-bundle
     value: quay.io/konflux-ci/tekton-catalog/task-run-script-oci-ta:0.1.3@sha256:e1b074b6c5818f17c1967581e94c1a45f051055196bcf3638d465362aa0b4936
   - name: evaluation-task-bundle
@@ -82,7 +82,7 @@ spec:
   - name: persist
     value: ''
   - name: evidence-image
-    value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-signed-scanner-v2-283147d94a3b@sha256:7d64437540d29d96256a115ba70ec60a3cfb5c408b6bbf70ee3c8bbb39937f76
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/publication-pipeline-tools@sha256:3b6764791e78a29970a62ff3e00aa3e9952a9489163462f2dc7d943cee74d312
   - name: verify-task-bundle
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-verify-plugin-evidence:62ad8f5ca3a3462502bda2a8c56e4697706c6985@sha256:00f6ef9c9c07bc63a4fe12cbd1fd78d092d0a05c87658cc716f651102984c368
   - name: compass-task-bundle
