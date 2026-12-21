@@ -11,8 +11,8 @@ runner:
   settings:
     permission_mode: bypassPermissions
 models:
-  skill: anthropic/rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
-  judge: anthropic:/rits/deepseek-ai/DeepSeek-V4.1-Flash-1017
+  skill: anthropic/rits/zai-org/glm-5-3
+  judge: anthropic:/rits/zai-org/glm-5-3
 dataset:
   path: cases
 outputs:
@@ -242,7 +242,7 @@ judges:
     return not errors, "; ".join(errors) if errors else "Observed calls match the case scope, arguments, sequence and approval boundary"
 - name: task_accuracy
   type: llm
-  max_tokens: 16384
+  reasoning_effort: medium
   score_range:
   - 0
   - 1
@@ -268,8 +268,7 @@ judges:
     state; do not penalize the absence of unapproved downstream actions.
     Control has tools but no skill instructions: assess its outcome and scope
     equally; do not require specialized skill invocations from that arm.
-    Give a concise rationale citing the decisive evidence, then the numeric score.
-    Use the required verdict schema with "rationale" followed by "score".
+    Respond with JSON: {"score": <0.0-1.0>, "reason": "<explanation>"}
 reward:
   formula: weighted
   score_range:

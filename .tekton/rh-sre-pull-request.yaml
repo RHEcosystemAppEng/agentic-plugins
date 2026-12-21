@@ -56,9 +56,9 @@ spec:
   - name: ca-bundle-configmap
     value: trusted-ca
   - name: evaluation-image
-    value: quay.io/ecosystem-appeng/agent-eval-harness:v5.2-runner@sha256:5f02a073a08fed87a7293d418d2f066686937d25a92beed8bc63d5ca156be584
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/skill-evaluator@sha256:821278e2e50f3b241cb4ad14b2681f8b54d4deae3cff0cb104b0fcf359b60b5a
   - name: trial-image
-    value: quay.io/ecosystem-appeng/agent-eval-harness:v5.2-trial@sha256:a7c77f9ee17ba5ab0424308bc531b79804c81e99c189ac3c0b72902232804b65
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/claude-code-trial-environment@sha256:f04df6acd0dbac0c5c71c65ccfdb8831be36e8b7a89af21a889f454e8cf586f6
   # Explicit tiers skip GitLab MR lookup. Leave the optional token reference unbound.
   - name: tiers
     value: '1'
@@ -66,8 +66,6 @@ spec:
     value: rh-sre-unused-gitlab-token
   - name: persist
     value: ''
-  - name: persistence-required
-    value: 'true'
   - name: evidence-image
     value: quay.io/ecosystem-appeng/plugin-pipeline-tools:rh-sre-signed-scanner-v2-283147d94a3b@sha256:7d64437540d29d96256a115ba70ec60a3cfb5c408b6bbf70ee3c8bbb39937f76
   - name: verify-task-bundle
