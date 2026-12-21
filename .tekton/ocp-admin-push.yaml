@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1
 kind: PipelineRun
 metadata:
   name: ocp-admin-on-push
-  namespace: ai5-marketplace-tenant
+  namespace: skills-marketplace-tenant
   labels:
     appstudio.openshift.io/application: agentic-plugins
     appstudio.openshift.io/component: ocp-admin
@@ -33,7 +33,7 @@ spec:
   - name: revision
     value: '{{revision}}'
   - name: output-image
-    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/agentic-plugins/ocp-admin:{{revision}}
+    value: quay.io/redhat-user-workloads/skills-marketplace-tenant/agentic-plugins/ocp-admin:{{revision}}
   - name: plugin-id
     value: ocp-admin
   - name: source-subdir
