@@ -99,19 +99,21 @@ for file in .tekton/rh-sre-pull-request.yaml .tekton/rh-sre-push.yaml; do
 done
 ```
 
-The [0.3.0 selector](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/8a8d5ac9df34a006004189dea3158cd9a9a73559/task/check-pr-label/check-pr-label.yaml)
-and [0.4.1 Task](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/480108e80a760c86a7ef6734c50dd4eaf4201063/task/check-pr-label/check-pr-label.yaml)
-both accept the plugin inputs and return `tiers`. Version 0.4.1 also supports
-a generic `has-label` result. The Pipeline maps its `git-url` to the Task's
-`source-url`. Passing `git-url` or `target-label` to the Task directly would
-select the generic interface and leave the plugin without its tier result.
+Both events pin the same [check-pr-label 0.4.1 Task](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/f0bde806dc6d43edb0bf1caba7d0e16c75bcee6f/task/check-pr-label/check-pr-label.yaml)
+from [catalog PR #40](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/pull/40).
+The PR build requests Tier 1 and skips label lookup. The push uses `auto`.
+Apply `evaluate` before merge, then check the push result `EVALUATION_TIERS`
+for `1,2` at the merge SHA.
 
-For a temporary bundle test, confirm the exact reference with the policy
-owner. Change only `label-task-bundle` in the PR file. This exercises explicit
-Tier 1. Test `auto` separately with a known merged revision. Before merging,
-restore the approved reference or use the approved post-merge bundle in both
-files. Keep `on-pr-` bundles out of merged definitions. A successful PR
-build alone does not exercise the merged-label lookup.
+The Pipeline maps its `git-url` to the Task's `source-url`. Passing `git-url`
+or `target-label` to the Task directly would select the generic `has-label`
+interface and leave the plugin without its `tiers` result.
+
+The `on-pr-` tag identifies the build that produced the bundle. The digest
+fixes its contents. Registry retention still determines availability. If
+resolution fails, check the exact reference with `tkn bundle list` and
+confirm registry access. For a replacement, verify the Task interface and
+policy approval for the new reference, then update both files together.
 
 ## Troubleshoot by symptom
 
