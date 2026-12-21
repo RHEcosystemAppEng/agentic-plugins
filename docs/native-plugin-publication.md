@@ -128,7 +128,7 @@ The treatment and single-mode files inherit the control settings. Change the sha
 
 ## Request Tier 2
 
-These steps assume both build definitions are in place. For a new plugin, [register the Component and test a PR](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md) first. Check [model credentials and trial pod permissions](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/workload-setup.md) before merging. If the same push should send facts to Compass, [install the publication scenario](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/compass-publication.md) first.
+These steps assume both build definitions are in place. For a new plugin, [register the Component and test a PR](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/onboarding.md) first. Check [model credentials and trial pod permissions](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/workload-setup.md) before merging. If the same push should send facts to Compass, [install the publication scenario](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/compass-publication.md) first.
 
 1. Open a GitHub PR against `main`. The scoped PR build runs Tier 1. A change under `rh-sre/` or `submissions/rh-sre/` selects the plugin. The [event expression](../.tekton/rh-sre-pull-request.yaml) lists shared paths. Changes confined to the top-level `docs/` directory do not match. Markdown under `rh-sre/` does match.
 2. Add the exact label `evaluate` **before merge** to request behavioral trials. If you lack label access, ask a maintainer. The PR build still runs Tier 1.
@@ -137,7 +137,7 @@ These steps assume both build definitions are in place. For a new plugin, [regis
 
 ## Onboard another plugin
 
-**Already in Compass?** [Follow the Konflux setup guide](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md) for downloadable manifests, official Konflux instructions and the first evaluation. Use this checklist to prepare the handoff. For new skills, start with the [contribution guide](../CONTRIBUTING.md#manual-contribution).
+**Already in Compass?** [Follow the Konflux setup guide](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/onboarding.md) for downloadable manifests, official Konflux instructions and the first evaluation. Use this checklist to prepare the handoff. For new skills, start with the [contribution guide](../CONTRIBUTING.md#manual-contribution).
 
 Send the tenant operator your repository URL, target branch, source directory (`.` for this layout), plugin ID, version, intended markets and skill list. Agree on who will register the Component and review the first push.
 
@@ -147,11 +147,11 @@ On the plugin entity, set a numeric `agentic-plugins.redhat.com/version` such as
 |---|---|
 | Source identity | [Root catalog](../catalog-info.yaml), [system](../system.yaml), [plugin Location](../rh-sre/catalog-info.yaml), [plugin entity](../rh-sre/rh-sre-plugin.yaml), [instructions](../rh-sre/AGENTS.md) and [MCP declarations](../rh-sre/mcps.json). Register referenced entities in Compass. |
 | Skills | Pair each [SKILL.md](../rh-sre/skills/cve-validation/SKILL.md) with its [entity](../rh-sre/skills/cve-validation/catalog-info.yaml) and a same-named [submission](../submissions/rh-sre/cve-validation/). |
-| Build | Provide a Component and ImageRepository, Pipelines as Code registration, build service account, clone and registry access, CA trust, shared storage and the [content Containerfile](../containers/plugin/Containerfile). |
+| Build | Confirm the Component’s image destination, Pipelines as Code registration, build service account, clone and registry access, CA trust, shared storage and the [content Containerfile](../containers/plugin/Containerfile). |
 | Credentials | Build namespace needs Compass read access, the review/judge Secret (`api-key`) and the workload kubeconfig Secret (`kubeconfig`). The workload namespace needs provider SDK keys such as `ANTHROPIC_API_KEY`. These Secrets can have the same name in different clusters. |
 | Policy | Agree on approved source, candidate repository, producer and image digests, markets and evidence checks with the managed team before enabling builds. |
 
-For a managed tenant, use the [internal developer runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#onboard-your-plugin) to preview a new Component. For GitHub, follow the [consumer wiring checks](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md). The renderer emits GitLab settings and `-pull_request.yaml`. Keep one GitHub PR file named `-pull-request.yaml` and check its path filters. For CLI 0.8 set `evaluation_persist: ''` in the developer configuration. Check both generated invocations for `persist: ''`.
+For a managed tenant, use the [internal developer runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#onboard-your-plugin) to preview a new Component. For GitHub, follow the [consumer wiring checks](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/b31df1ef10c285ee151a2e72ad81e977c13a3d82/docs/onboarding.md). The renderer emits GitLab settings and `-pull_request.yaml`. Keep one GitHub PR file named `-pull-request.yaml` and check its path filters. For CLI 0.8 set `evaluation_persist: ''` in the developer configuration. Check both generated invocations for `persist: ''`.
 
 Confirm a matching PR evaluates the expected inventory at Tier 1, then [check the merge push](evaluation-pipelines.md#read-the-results-in-order). Compare the source revision, packaged IDs, candidate digest and policy feedback with the operator.
 
