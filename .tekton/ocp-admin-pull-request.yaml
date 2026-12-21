@@ -1,0 +1,110 @@
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: ocp-admin-on-pull-request
+  namespace: ai5-marketplace-tenant
+  labels:
+    appstudio.openshift.io/application: agentic-plugins
+    appstudio.openshift.io/component: ocp-admin
+    pipelines.appstudio.openshift.io/type: build
+  annotations:
+    pipelinesascode.tekton.dev/on-cel-expression: event == 'pull_request' && target_branch == 'main' && ("ocp-admin/**".pathChanged()
+      || "submissions/ocp-admin/**".pathChanged() || ".tekton/ocp-admin-push.yaml".pathChanged() || ".tekton/ocp-admin-pull-request.yaml".pathChanged()
+      || "scripts/**".pathChanged() || "containers/plugin/**".pathChanged() || "konflux/**".pathChanged() || "system.yaml".pathChanged()
+      || "catalog-info.yaml".pathChanged() || "policy/**".pathChanged())
+    pipelinesascode.tekton.dev/cancel-in-progress: 'true'
+    pipelinesascode.tekton.dev/max-keep-runs: '3'
+    build.appstudio.openshift.io/repo: https://github.com/RHEcosystemAppEng/agentic-plugins?rev={{revision}}
+    build.appstudio.redhat.com/commit_sha: '{{revision}}'
+    build.appstudio.redhat.com/pull_request_number: '{{pull_request_number}}'
+    build.appstudio.redhat.com/target_branch: '{{target_branch}}'
+spec:
+  pipelineRef:
+    resolver: bundles
+    params:
+    - name: name
+      value: plugin-component-build
+    - name: bundle
+      value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/pipeline-plugin-component-build:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:5b617f15283e25766ac28278f48f2061cb666354ce54a582d83f969908dcd9b0
+    - name: kind
+      value: pipeline
+  params:
+  - name: git-url
+    value: '{{source_url}}'
+  - name: revision
+    value: '{{revision}}'
+  - name: output-image
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/agentic-plugins/ocp-admin:on-pr-{{revision}}
+  - name: image-expires-after
+    value: 5d
+  - name: plugin-id
+    value: ocp-admin
+  - name: source-subdir
+    value: .
+  - name: dockerfile
+    value: containers/plugin/Containerfile
+  - name: tools-image
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/publication-pipeline-tools@sha256:3b6764791e78a29970a62ff3e00aa3e9952a9489163462f2dc7d943cee74d312
+  - name: prepare-task-bundle
+    value: quay.io/konflux-ci/tekton-catalog/task-run-script-oci-ta:0.1.3@sha256:e1b074b6c5818f17c1967581e94c1a45f051055196bcf3638d465362aa0b4936
+  - name: evaluation-task-bundle
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-aeh-skill-eval:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:d5ec03c5be716ad2f5717385ed5f880df5b1dd6f3018a42442df1a167c552c6f
+  - name: label-task-bundle
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:286a9d8f2b490841da9f75e8f3a2d4b19e7e5bde@sha256:8656e8bc054c09be6858b586b24c9dc45d23c01699765d00de606bd425c4db9c
+  - name: target-branch
+    value: main
+  - name: ca-bundle-configmap
+    value: trusted-ca
+  - name: evaluation-image
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/skill-evaluator@sha256:821278e2e50f3b241cb4ad14b2681f8b54d4deae3cff0cb104b0fcf359b60b5a
+  - name: trial-image
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/claude-code-trial-environment@sha256:f04df6acd0dbac0c5c71c65ccfdb8831be36e8b7a89af21a889f454e8cf586f6
+  # Tier 1 skips label lookup. The GitLab token reference stays unbound.
+  - name: tiers
+    value: '1'
+  - name: llm-secret
+    value: ocp-admin-unused-enmaas-credentials
+  - name: aeh-kubeconfig-secret
+    value: ocp-admin-unused-kubeconfig
+  - name: workload-namespace
+    value: ocp-admin-evaluation
+  - name: workload-credentials-secret
+    value: ocp-admin-unused-workload-credentials
+  - name: skill-review
+    value: 'false'
+  - name: submission-review
+    value: 'off'
+  - name: gitlab-token-secret
+    value: ocp-admin-unused-gitlab-token
+  - name: persist
+    value: ''
+  - name: evidence-image
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/publication-pipeline-tools@sha256:3b6764791e78a29970a62ff3e00aa3e9952a9489163462f2dc7d943cee74d312
+  - name: verify-task-bundle
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-verify-plugin-evidence:62ad8f5ca3a3462502bda2a8c56e4697706c6985@sha256:00f6ef9c9c07bc63a4fe12cbd1fd78d092d0a05c87658cc716f651102984c368
+  - name: compass-task-bundle
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-collect-plugin-context:25171e38e21dbc0f802363d8ba643a34089db678@sha256:377a22ff599b056ccdcf37a805cc12ae9696919a2c97e25126a50c6c5bfc9869
+  - name: compass-url
+    value: https://compass.stage.redhat.com
+  - name: compass-secret
+    value: plugin-pipeline-compass-sec
+  - name: soundcheck-checks
+    value: '{"plugin":[],"skill":[],"mcp":[]}'
+  timeouts:
+    pipeline: 24h
+    tasks: 23h
+    finally: 1h
+  taskRunTemplate:
+    serviceAccountName: build-pipeline-ocp-admin
+  workspaces:
+  - name: git-auth
+    secret:
+      secretName: '{{ git_auth_secret }}'
+  - name: shared-workspace
+    volumeClaimTemplate:
+      spec:
+        accessModes:
+        - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
