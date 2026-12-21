@@ -1,10 +1,31 @@
 # Create a Tier 2 pairwise submission
 
-A pairwise submission answers a question about your skill. Given the same user request, does an agent produce a better result with the skill loaded? You supply the cases, the evidence the grader should expect, and two evaluation configurations. The control answers the request directly. The treatment has the skill available. The harness grades each result and compares the two saved artifacts for each case.
+Does the agent give better advice when it can use your skill? You’ll test this with one support request and compare two answers. Each run is called an **arm**. The **control** answers without the skill. The **treatment** has the skill available.
 
-The example uses the existing `rh-basic/red-hat-support-severity` skill and needs no MCP service. To adapt it for your plugin, work from the **source root** containing both the plugin directory and `submissions/`. For a nested repository, change into its configured `source-subdir` first. [Example skill](../rh-basic/skills/red-hat-support-severity/SKILL.md)
+[Agent Eval Harness (AEH) v1.73.0](https://github.com/fullsend-ai/agent-eval-harness/tree/v1.73.0) runs both arms. A **judge** grades each saved answer against your criteria. A second judge compares the two answers and can prefer either one or declare a tie.
 
-Use the [CLI and runtime setup](native-plugin-publication.md#run-from-a-workstation) before validating inherited profiles.
+## What you’ll create
+
+Start in the folder containing `rh-basic/` and `submissions/`. In a nested repository, this is the configured `source-subdir`. The [support severity skill](../rh-basic/skills/red-hat-support-severity/SKILL.md) already exists. You’ll add **six YAML files** under `submissions/`.
+
+```text
+.
+├── rh-basic/skills/red-hat-support-severity/
+│   └── SKILL.md                 existing skill
+└── submissions/rh-basic/red-hat-support-severity/
+    ├── metadata.yaml            step 1 · name and evaluation mode
+    ├── cases/
+    │   └── case-001/
+    │       ├── input.yaml       step 2 · request both agents see
+    │       └── annotations.yaml step 2 · answer key for the judges
+    ├── eval-control.yaml        step 3 · shared settings and baseline
+    ├── eval.yaml                step 3 · enable the skill for a single run
+    └── eval-treatment.yaml      step 3 · enable the pairwise comparison
+```
+
+The agent writes `output/result.md` during each run. You don’t create or commit that file. This example needs no external tools, so you can skip [step 4](#4-add-mock-tools-when-needed) and go straight to [validation](#5-validate-and-run). Install the [abeval command and runtime](native-plugin-publication.md#run-from-a-workstation) before validating.
+
+Already have a submission? [Add a case](#2-write-one-user-request-and-its-grading-evidence) and keep the existing configuration.
 
 ## 1. Create the submission directory
 
@@ -26,6 +47,8 @@ aeh_mode: pairwise
 ```
 
 ## 2. Write one user request and its grading evidence
+
+**Adding a regression case?** Keep the existing profiles and create a new, unused directory under `cases/` alongside the current cases. Use the next available ID in place of `case-001`. Reuse the existing annotation keys, output paths and fixture format so the judges can read the new case. Then [validate the submission](#5-validate-and-run).
 
 Give both arms a concrete deliverable, including the path to write. Put the facts that the agent can see in `input.yaml`. Put the expected decision and evidence used to grade it in the sibling `annotations.yaml`. Reserve the expected answer for the grader.
 
@@ -55,7 +78,11 @@ evidence_to_collect:
 
 ## 3. Share one profile across modes
 
-Use the same cases, model, effort and task rubric for both arms. Put those settings in the control. A treatment can extend the control and add the skill plus the comparison judge. AEH 1.73 resolves `extends` and merges named judges. Use `!replace` for a list that must replace the inherited list. CLI 0.8 expects the YAML profiles and case directories shown here.
+A **profile** is a YAML file that tells the harness how to run and grade a test. Keep the cases, model, effort and grading criteria the same so you can isolate the effect of the skill.
+
+Read the three files in order. Each `extends` line starts with the previous file’s settings. AEH [merges judges by name and supports `!replace`](https://github.com/fullsend-ai/agent-eval-harness/blob/v1.73.0/website/reference/config/extends.md) to replace a list instead of combining it with the inherited one. Here the treatment keeps the accuracy judge and adds the comparison judge.
+
+The harness fills in the expressions inside double braces at run time. Leave them in the YAML. The [judge reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/submission-formats.md#writing-judges-and-deterministic-checks) explains what each judge receives.
 
 ### `eval-control.yaml`
 
@@ -129,7 +156,9 @@ The rh-sre submissions use a second valid layout. Both [single](../submissions/r
 
 ## 4. Add mock tools when needed
 
-Follow [system-context](../submissions/rh-sre/system-context/). Both arms have the same mock tools and case data. The treatment loads the full plugin, including sibling skills. The control uses the generated `../../../rh-sre-mcp-only` directory. Leave that directory out of Git.
+Use this step if the skill calls tools through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). A mock tool returns a response you supply in a file, called a **fixture**, so the test can run without contacting the real service.
+
+Follow [system-context](../submissions/rh-sre/system-context/) and the [fixture reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/submission-formats.md#mcp-fixtures). Both arms have the same mock tools and case data. The treatment loads the full plugin, including sibling skills. The control uses the generated `../../../rh-sre-mcp-only` directory. Leave that directory out of Git.
 
 | File | What to provide |
 |---|---|
@@ -142,16 +171,20 @@ Each tool advances its own response sequence. Fixture `input` documents intended
 
 ## 5. Validate and run
 
-Run these commands at the repository root after saving the files above. The [installation guide](native-plugin-publication.md#run-from-a-workstation) covers the CLI and AEH runtime.
+Run from the source root after saving the files above. Set the names below to match your submission. The [installation guide](native-plugin-publication.md#run-from-a-workstation) covers the CLI and AEH runtime.
 
 ```sh
+PLUGIN=rh-basic
+SKILL=red-hat-support-severity
+SUB="submissions/$PLUGIN/$SKILL"
+SKILL_ID="$PLUGIN/$SKILL"
 abeval validate skill "$PLUGIN/skills/$SKILL"
 abeval validate submission "$SUB" --aeh-mode pairwise
 abeval validate submission "$SUB" --aeh-mode single
-abeval plan --source . --skill-id "$PLUGIN/$SKILL" --tiers 1,2
+abeval plan --source . --skill-id "$SKILL_ID" --tiers 1,2
 ```
 
-Look for `valid: true` and the expected phases. Follow the [live trial steps](native-plugin-publication.md#live-trials) using your own `SKILL_ID`. The tutorial uses rh-basic for local authoring. Only rh-sre has the two checked-in Konflux PipelineRuns. A different plugin needs its own [Component](native-plugin-publication.md#onboard-another-plugin).
+Look for `valid: true` and the expected phases. Follow the [live trial steps](native-plugin-publication.md#live-trials) with `SKILL_ID=rh-basic/red-hat-support-severity` for this example. The tutorial uses rh-basic for local authoring. Only rh-sre has the two checked-in Konflux PipelineRuns. A different plugin needs its own [Component](native-plugin-publication.md#onboard-another-plugin).
 
 ## Interpret the scores
 
@@ -171,6 +204,6 @@ Two examples show why win rate alone can mislead.
 | 2 | 1 / 1 / 0 | 50% | 0/2 | 0/2 | 0 pp |
 | 6 | 3 / 3 / 0 | 50% | 4/6 | 6/6 | +33.3 pp |
 
-A judge can prefer a clearer report even if both arms made an extra tool call that failed a required check. The CLI accepts a complete all-tie comparison under its preference rule. A configured minimum reward still applies. [CVE validation](../submissions/rh-sre/cve-validation/metadata.yaml) sets a 0.50 preference threshold and a 0.80 minimum mean reward in warning mode. [System context](../submissions/rh-sre/system-context/metadata.yaml) uses the default preference threshold without a reward floor. Check the individual AEH thresholds, CLI recommendation and blocking policy separately.
+A judge can prefer a clearer report even if both arms made an extra tool call that failed a required check. The CLI accepts a complete all-tie comparison under its preference rule. A configured minimum reward still applies. [CVE validation](../submissions/rh-sre/cve-validation/metadata.yaml) sets a 0.50 preference threshold and a 0.80 minimum mean reward in warning mode. [System context](../submissions/rh-sre/system-context/metadata.yaml) uses the default preference threshold without a reward floor. Check the individual AEH thresholds, CLI recommendation and blocking policy separately. A warning records a problem while allowing the run to continue.
 
-[Evaluator scoring reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/submission-formats.md#evaluation-policy) · [Find a report in Konflux](evaluation-pipelines.md#retrieve-the-reports)
+[Evaluator scoring reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/submission-formats.md#evaluation-policy) · [Find a report in Konflux](evaluation-pipelines.md#retrieve-the-reports) · [How facts reach Compass](evaluation-pipelines.md#how-do-my-facts-reach-compass)

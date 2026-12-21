@@ -2,9 +2,13 @@
 
 Start with the build for the exact commit you care about. The [PR](../.tekton/rh-sre-pull-request.yaml) and [push](../.tekton/rh-sre-push.yaml) invocations both use `plugin-component-build`. The GitHub Actions jobs with similar names have their own triggers and results.
 
+**Without cluster or registry access**, send the tenant operator the plugin ID, PR URL and commit SHA. Ask for the PipelineRun link, selected tiers, failing Task and the relevant skill’s scorecard or behavioral report. For release, also request the [push Snapshot and image digest](native-plugin-publication.md#hand-off-a-release).
+
+A **PipelineRun** is one execution of the build. A **TaskRun** records an individual task, such as evaluating skills, and the steps it executed. To follow a result into Compass, [start with the publication checks](#how-do-my-facts-reach-compass).
+
 ## Locate the run
 
-Use `oc` and `jq` with read access to the developer namespace. Confirm the context first. This example lists the most recent rh-sre builds and their source revisions.
+Use the [OpenShift CLI (`oc`)](https://github.com/openshift/oc) and [jq](https://jqlang.org/) with read access to the developer namespace. Confirm the context first. This example lists the most recent rh-sre builds and their source revisions.
 
 ```sh
 KONFLUX_CONTEXT=$(oc config current-context)
@@ -40,7 +44,7 @@ oc --context="$KONFLUX_CONTEXT" -n "$DEV_NS" get taskruns \
 
 ## Retrieve the reports
 
-Use a successful evaluation TaskRun, an authenticated ORAS client and registry read access. The following commands stop if the selector returns multiple TaskRuns. For retries, select the TaskRun for the attempt you intend to inspect.
+Use a successful evaluation TaskRun, an authenticated [ORAS client](https://oras.land/docs/installation/) for downloading registry files, registry read access, `tar` and `shasum`. Keep the variables from [Locate the run](#locate-the-run) in the same shell. The following commands stop if the selector returns multiple TaskRuns. For retries, select the TaskRun for the attempt you intend to inspect.
 
 ```sh
 EVIDENCE=$(mktemp -d)
@@ -64,6 +68,7 @@ Three digests serve different purposes. `IMAGE_DIGEST` identifies the built plug
   REF=$(jq -er '.["skill-reports-ARTIFACT_OUTPUTS"] |
     select((.uri | length) > 0 and (.digest | startswith("sha256:"))) |
     (.uri | sub(":[^/:]+$"; "")) + "@" + .digest' results.json)
+  printf 'Report reference: %s\n' "$REF"
   oras pull "$REF" -o archive
   tar -tzf archive/reports.tar.gz
   tar -xOzf archive/reports.tar.gz component-evaluation.json > component-evaluation.json
@@ -80,11 +85,55 @@ ARCHIVE="$EVIDENCE/archive/reports.tar.gz"
 SKILL_ID=rh-sre/cve-validation
 RUN_DIR=$(tar -xOzf "$ARCHIVE" batch.json | jq -er --arg id "$SKILL_ID" '.items[] | select(.skill_id==$id) | .run_dir')
 tar -xOzf "$ARCHIVE" "$RUN_DIR/run.json" | jq '.steps[] | {name,status,verdict,blocking,reason}'
+```
+
+For a completed Tier 2 run, read the behavioral report too.
+
+```sh
 tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
   jq '{summary, pairwise, trials}'
 ```
 
 [Interpret rewards, preferences and uplift](tier-2-pairwise.md#interpret-the-scores) · [Compact scores and full facts](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/component-score-evidence.md)
+
+## How do my facts reach Compass?
+
+A **fact** is an observation about one skill, such as whether its structure passed validation. Compass SoundCheck uses facts to evaluate checks for that skill’s catalog entry.
+
+**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. Adding `evaluate` requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
+
+For a plugin with publication enabled, follow one fact through these steps.
+
+1. **Build the report.** The evaluator writes observations under `skill_facts` in `component-evaluation.json`. The build attaches the report archive to the candidate image in the registry. [Retrieve it](#retrieve-the-reports) to see what the evaluator recorded.
+2. **Sign the reference.** Tekton Chains signs an **attestation**, a statement tying the image to its build results. It includes the archive location and digests. A digest identifies the exact bytes of a file or image.
+3. **Verify the push.** The [publication PipelineRun](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/pipelines/compass-publication/compass-publication.yaml) selects the opted-in Component from the push Snapshot. Enterprise Contract checks the signed evidence. The publisher matches the verified attestation to the image and checks the downloaded archive against the signed results.
+4. **Send facts to Compass.** The publisher combines the skill observations with verified build and catalog information. It sends one batch per skill to the matching Compass catalog entity. For example, `valid-skill-structure` comes from the report, while `catalog-registration-and-owner` uses the catalog information recorded during the build.
+
+### Check one fact in your report
+
+After [retrieving the archive](#retrieve-the-reports), run this in the same shell. It reads the local copy of the report, even on builds where publication is disabled.
+
+```sh
+jq --arg skill "rh-sre/system-context" '
+  .image_ref as $image | .evaluations[] | select(.skill_id == $skill) |
+  {image: $image, skill_id, structure: .skill_facts["valid-skill-structure"]}
+' "$EVIDENCE/component-evaluation.json"
+```
+
+Check `available` before interpreting `value`. For this example, the [publisher](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/pipelines/compass-publication/compass-publication.yaml) sends the fact as `ai5-marketplace:default/valid-skill-structure` for the [system-context catalog entity](../rh-sre/skills/system-context/catalog-info.yaml).
+
+### Did the publisher send my facts?
+
+Use the **publication** PipelineRun for the same push. The earlier build’s `TEST_OUTPUT_PUBLICATION` covers the registry upload. If you lack access, ask the tenant operator for the publication run and the result below. Operators can [inspect the TaskRuns](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#confirm-compass-publication) (internal).
+
+| What you see | What to check next |
+|---|---|
+| No run, or `select-component` returns `skip` | Ask whether the scenario is installed. Check the triggering Component and the label `custom.appstudio.openshift.io/compass-publish=true` on the publication run. |
+| `verify-enterprise-contract` fails | Read the failed rule in the verification report. Check the Snapshot image digest and approved producer. |
+| `publish-compass` fails | Check the Task logs for a signature or archive mismatch, registry access errors or a rejected Compass request. |
+| `COMPASS_PUBLICATION` contains `facts_published` | This counts facts submitted across skills. For a particular score, check the skill entity, fact ID and image reference in Compass. A count alone cannot tell you whether a SoundCheck rule passed. |
+
+If a behavioral value is missing, check `EVALUATION_TIERS` and the fact’s `available` field. Tier 1 alone produces no behavioral measurement. See [the score and fact reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/component-score-evidence.md) and the [internal publication architecture](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/docs/ARCHITECTURE.md#how-facts-reach-compass).
 
 ## Check the selector bundle
 
@@ -100,7 +149,7 @@ The tag identifies the merge commit and the digest fixes the bundle contents.
 | Push to `main` | `tiers: auto` checks the merged GitHub PR for the exact repository, branch and commit. Apply `evaluate` before merging to request `1,2`. A successful lookup without a labeled match selects `1`. An API failure fails the Task. |
 
 From the repository root, compare the pins and inspect the published Task with
-`yq` v4 and `tkn`. Expect version `0.4.2` and results `has-label`,
+[yq v4](https://github.com/mikefarah/yq) and [the Tekton CLI (`tkn`)](https://github.com/tektoncd/cli). Expect version `0.4.2` and results `has-label`,
 `should-evaluate` and `tiers`.
 
 ```sh
@@ -137,5 +186,5 @@ Update both pins together and check `EVALUATION_TIERS` on the next build.
 | Model call returns 403 | Check provider authorization for the effective model in both clusters. Review credentials, trial provider keys and endpoint paths can differ. |
 | Green build with zero behavior | Read the workflow checks in each arm. A preferred report can fail a required tool-call check. Review `minimum_reward` and warning versus blocking modes. |
 | Missing report or facts | Inspect `package-oci-reports`, `attach-oci-reports` and `emit-results`. A missing score is unavailable evidence. Never replace it with a zero or an older build’s result. |
-| Compass has no new facts | The build only reads context. Check whether the separate [publisher](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/pipelines/compass-publication/compass-publication.yaml) is installed and its selection labels are present. This checkout defines no publication scenario and sets no `compass-publish` label. |
+| Compass has no new facts | [Trace the fact from report to publication](#how-do-my-facts-reach-compass). Check the publication run for the same push. |
 | Market denied | Give the policy owner the Snapshot, image digest, source SHA and EC rule message. See the [internal runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md). |

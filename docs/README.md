@@ -1,32 +1,52 @@
-# Evaluate a plugin in Konflux
+# Develop, test and publish a plugin
 
-Start with `rh-sre`. It has a working example of each file you need, from the skill instructions to the PipelineRun. A matching change builds one plugin and evaluates **every packaged skill** in that plugin.
+Start in this repository. **rh-sre** is the only plugin here with both Konflux build definitions. Its example lives on `konflux-p02`. The builds watch changes targeting `main`. A matching change evaluates every packaged skill in that plugin.
 
-| I want to… | Start here |
-|---|---|
-| Check a change before opening a PR | [Validate the plugin locally](native-plugin-publication.md#validate-the-inventory) |
-| Write my first behavioral test | [Build a pairwise submission](tier-2-pairwise.md) |
-| Get behavioral results after merge | [Request Tier 2](native-plugin-publication.md#request-tier-2) |
-| Understand a pass, failure or missing score | [Inspect the build](evaluation-pipelines.md) · [Compare the metrics](tier-2-pairwise.md#interpret-the-scores) |
-| Onboard another plugin | [Prepare a Component](native-plugin-publication.md#onboard-another-plugin) |
-| Investigate market approval or delivery | [Managed operator runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md) (internal) |
+## First time here?
+
+Follow [system-context](../rh-sre/skills/system-context/SKILL.md) from the user request to the grade. Read [one input](../submissions/rh-sre/system-context/cases/case-001/input.yaml), then the [grader’s expected evidence](../submissions/rh-sre/system-context/cases/case-001/annotations.yaml). Run the [local checks](native-plugin-publication.md#validate-the-inventory) before spending model quota. You can do this without cluster access.
+
+| I want to… | Start here | What to look for |
+|---|---|---|
+| Add or import a skill | [Contribution guide](../CONTRIBUTING.md) | Skill instructions, routing, catalog entity and a matching submission for behavioral tests |
+| Change existing behavior | [Add a case](tier-2-pairwise.md#2-write-one-user-request-and-its-grading-evidence) · [Mock tools](tier-2-pairwise.md#4-add-mock-tools-when-needed) | A regression case with the same inputs for both arms |
+| Write a first test without tools | [Pairwise tutorial](tier-2-pairwise.md) | A local rh-basic example you can validate in both modes |
+| Run one skill | [Local CLI](native-plugin-publication.md#run-from-a-workstation) · [Live trials](native-plugin-publication.md#live-trials) · [Models](native-plugin-publication.md#choose-the-model) | A local scorecard and, after live trials, a behavioral report |
+| Get results after merge | [Request Tier 2](native-plugin-publication.md#request-tier-2) | The push for the merge commit reports `EVALUATION_TIERS=1,2` |
+| Understand a result | [Find the report](evaluation-pipelines.md) · [Compare scores](tier-2-pairwise.md#interpret-the-scores) · [Troubleshoot](evaluation-pipelines.md#troubleshoot-by-symptom) | Check the revision, case coverage and errors before comparing scores |
+| Find my results in Compass | [How do my facts reach Compass?](evaluation-pipelines.md#how-do-my-facts-reach-compass) | The separate publisher reports how many facts it submitted for the push |
+| Onboard another plugin | [Prepare a Component](native-plugin-publication.md#onboard-another-plugin) | A tenant operator confirms the build triggers and approved inputs |
+| Resolve a denial or publish | [Release handoff](native-plugin-publication.md#hand-off-a-release) · [Policy failures](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/docs/ec-failures.md) (internal) | An approved push candidate and confirmation from the destination |
+
+## Which checks ran?
+
+| Check | Tier 1 | Tier 2 |
+|---|---|---|
+| GitHub Actions | Skill format | Skill design |
+| Konflux | Static checks across the packaged inventory | Behavioral trials on the workload cluster |
 
 ## The path from PR to evidence
 
+Konflux tracks each plugin as a **Component**. A **Snapshot** records which source revision and image were built. An **attestation** is a signed statement about that image and the checks that ran.
+
 ```mermaid
 flowchart TD
-  PR["PR targeting main"] --> T1["Tier 1"]
-  Push["Push to main"] --> Label{"Matching merged PR<br/>labeled evaluate?"}
+  PR["Matching PR targeting main"] --> T1["Tier 1"]
+  Push["Matching push to main"] --> Label{"Merged PR labeled evaluate?"}
   Label -->|No| T1
   Label -->|Yes| T2["Tier 1 and Tier 2"]
-  T1 --> Batch["One batch for the plugin inventory"]
-  T2 --> Batch
-  Batch --> Image["Candidate image and OCI report archive"]
-  Image --> Check["Verify evidence and collect Compass context"]
-  Check --> Signed["Chains provenance and Snapshot checks"]
+  T1 --> Build["Package the inventory and build the candidate image"]
+  T2 --> Build
+  Build --> Batch["Evaluate every packaged skill and attach OCI reports"]
+  Batch --> Check["Verify evidence and read Compass context"]
+  Check --> Signed["Sign provenance and create a Snapshot"]
   Signed --> Policy["Enterprise Contract feedback"]
-  Signed -.-> Optional["Optional publication scenario<br/>verify evidence before writing facts"]
+  Policy -->|Approved push| Handoff["Hand off the Snapshot for release review"]
+  Signed -.->|Opted-in push| Verify["Verify the attestation and matching report"]
+  Verify --> Compass["Submit per-skill facts to Compass SoundCheck"]
 ```
+
+The GitHub rh-sre example reads Compass during the build. It does not enable the [optional publication step](evaluation-pipelines.md#how-do-my-facts-reach-compass). The `evaluate` label requests trials only.
 
 The diagram shows a successful label lookup. An API error stops selection. Open the [detailed HTML diagram](evaluation-pipeline-diagram/flow.html) locally for expandable stage notes. GitHub displays the HTML source.
 

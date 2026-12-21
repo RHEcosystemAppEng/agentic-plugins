@@ -84,6 +84,7 @@
       <a href="../native-plugin-publication.md">Set up a plugin</a>
       <a href="../tier-2-pairwise.md">Write a pairwise submission</a>
       <a href="../evaluation-pipelines.md">Inspect results and troubleshoot</a>
+      <a href="../evaluation-pipelines.md#how-do-my-facts-reach-compass">Trace a fact to Compass</a>
     </nav>
     <h1>Per-plugin evaluation in Konflux</h1>
     <p>A Pipelines as Code event starts a build for one Component. Konflux packages and evaluates every skill in that plugin, then checks signed evidence for the candidate image.</p>
@@ -147,7 +148,8 @@
         <div class="paths">
           <section class="path">
             <h3>Optional push scenario · Compass</h3>
-            <p>When configured separately, the publisher checks the triggering Component and <code>compass-publish</code> label, then verifies evidence before writing facts. The GitHub rh-sre invocations do not enable this label.</p>
+            <p>For an opted-in push, Enterprise Contract verifies the signed build statement (attestation). The publisher uses its report reference to fetch the archive and checks that the contents match the signed evidence.</p>
+            <p>It combines the report’s skill facts with build and catalog observations, then sends one batch per skill to Compass SoundCheck. GitHub rh-sre reads Compass but does not enable this publisher.</p>
           </section>
           <section class="path">
             <h3>Managed release · Market approval</h3>
@@ -162,7 +164,7 @@
             <dt><code>COMPASS_CONTEXT</code></dt>
             <dd>Catalog observations linked to the candidate.</dd>
             <dt><code>COMPASS_PUBLICATION</code></dt>
-            <dd>Publication result from the optional push scenario.</dd>
+            <dd>The <code>publish-compass</code> Task reports the number of facts submitted in <code>facts_published</code>.</dd>
           </dl>
         </details>
       </section>
