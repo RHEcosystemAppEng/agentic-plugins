@@ -100,7 +100,7 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 
 A **fact** is an observation about one skill, such as whether its structure passed validation. Compass SoundCheck uses facts to evaluate checks for that skill’s catalog entry.
 
-**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. Adding `evaluate` requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
+**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
 
 For a plugin with publication enabled, follow one fact through these steps.
 

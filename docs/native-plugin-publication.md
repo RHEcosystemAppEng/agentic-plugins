@@ -128,6 +128,8 @@ The treatment and single-mode files inherit the control settings. Change the sha
 
 ## Request Tier 2
 
+These steps assume both build definitions are in place. For a new plugin, [register the Component and test a PR](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md) first. Check [model credentials and trial pod permissions](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/workload-setup.md) before merging. If the same push should send facts to Compass, [install the publication scenario](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/compass-publication.md) first.
+
 1. Open a GitHub PR against `main`. The scoped PR build runs Tier 1. A change under `rh-sre/` or `submissions/rh-sre/` selects the plugin. The [event expression](../.tekton/rh-sre-pull-request.yaml) lists shared paths. Changes confined to the top-level `docs/` directory do not match. Markdown under `rh-sre/` does match.
 2. Add the exact label `evaluate` **before merge** to request behavioral trials. If you lack label access, ask a maintainer. The PR build still runs Tier 1.
 3. After merge, find the push build for the merged SHA. The pinned selector matches the repository, target branch and merge commit. A successful lookup without a labeled match selects Tier 1. Lookup errors fail the selector.
@@ -135,7 +137,9 @@ The treatment and single-mode files inherit the control settings. Change the sha
 
 ## Onboard another plugin
 
-Start with the [contribution guide](../CONTRIBUTING.md#manual-contribution). Send the tenant operator your repository URL, target branch, source directory (`.` for this layout), plugin ID, version, intended markets and skill list. Agree on who will register the Component and review the first push.
+**Already in Compass?** [Follow the Konflux setup guide](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md) for downloadable manifests, official Konflux instructions and the first evaluation. Use this checklist to prepare the handoff. For new skills, start with the [contribution guide](../CONTRIBUTING.md#manual-contribution).
+
+Send the tenant operator your repository URL, target branch, source directory (`.` for this layout), plugin ID, version, intended markets and skill list. Agree on who will register the Component and review the first push.
 
 On the plugin entity, set a numeric `agentic-plugins.redhat.com/version` such as `1.0.1`. The [packaging contract](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/docs/SOURCE-CONTRACT.md) uses `agentic.redhat.com/markets` for comma-separated market names. Omitting it defaults to `redhat-only`. The `publishing.redhat.com/*` flags in rh-sre serve a different purpose. Confirm market admission separately with the managed team.
 
@@ -147,7 +151,7 @@ On the plugin entity, set a numeric `agentic-plugins.redhat.com/version` such as
 | Credentials | Build namespace needs Compass read access, the review/judge Secret (`api-key`) and the workload kubeconfig Secret (`kubeconfig`). The workload namespace needs provider SDK keys such as `ANTHROPIC_API_KEY`. These Secrets can have the same name in different clusters. |
 | Policy | Agree on approved source, candidate repository, producer and image digests, markets and evidence checks with the managed team before enabling builds. |
 
-Use the [internal developer runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#onboard-your-plugin) to preview a new Component. For GitHub, follow the [consumer wiring checks](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/docs/onboarding.md). The renderer emits GitLab settings and `-pull_request.yaml`. Keep one GitHub PR file named `-pull-request.yaml` and check its path filters. For CLI 0.8 set `evaluation_persist: ''` in the developer configuration. Check both generated invocations for `persist: ''`.
+For a managed tenant, use the [internal developer runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#onboard-your-plugin) to preview a new Component. For GitHub, follow the [consumer wiring checks](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/244d56b1bd236081927ff32718d16d97f9ac1e40/docs/onboarding.md). The renderer emits GitLab settings and `-pull_request.yaml`. Keep one GitHub PR file named `-pull-request.yaml` and check its path filters. For CLI 0.8 set `evaluation_persist: ''` in the developer configuration. Check both generated invocations for `persist: ''`.
 
 Confirm a matching PR evaluates the expected inventory at Tier 1, then [check the merge push](evaluation-pipelines.md#read-the-results-in-order). Compare the source revision, packaged IDs, candidate digest and policy feedback with the operator.
 
