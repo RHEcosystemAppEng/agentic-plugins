@@ -18,7 +18,7 @@ oc --context="$KONFLUX_CONTEXT" -n "$DEV_NS" get pipelineruns \
      .status.conditions[0].reason] | @tsv'
 ```
 
-Set `BUILD` to the PipelineRun name from the first column. Use the merge commit for a push. The PR candidate uses an `on-pr-` tag and expires after five days.
+Set `BUILD` to the PipelineRun name from the first column. Use the merge commit for a push. The PR’s plugin image uses an `on-pr-` tag and expires after five days.
 
 ```sh
 oc --context="$KONFLUX_CONTEXT" -n "$DEV_NS" get pipelinerun "$BUILD" -o json |
@@ -89,31 +89,43 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 ## Check the selector bundle
 
 The [PR](../.tekton/rh-sre-pull-request.yaml) and [push](../.tekton/rh-sre-push.yaml)
-definitions pass `label-task-bundle` to the same Pipeline. Inspect both from
-the plugin root with Mike Farah’s `yq` v4.
+PipelineRuns pin the same [check-pr-label 0.4.2 Task](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/286a9d8f2b490841da9f75e8f3a2d4b19e7e5bde/task/check-pr-label/check-pr-label.yaml).
+Konflux built this bundle from the catalog’s `main` branch after
+[PR #40](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/pull/40) merged.
+The tag identifies the merge commit and the digest fixes the bundle contents.
+
+| Event | Tier selection |
+|---|---|
+| Pull request | `tiers: '1'` skips label lookup. |
+| Push to `main` | `tiers: auto` checks the merged GitHub PR for the exact repository, branch and commit. Apply `evaluate` before merging to request `1,2`. A successful lookup without a labeled match selects `1`. An API failure fails the Task. |
+
+From the repository root, compare the pins and inspect the published Task with
+`yq` v4 and `tkn`. Expect version `0.4.2` and results `has-label`,
+`should-evaluate` and `tiers`.
 
 ```sh
-for file in .tekton/rh-sre-pull-request.yaml .tekton/rh-sre-push.yaml; do
-  echo "$file"
-  yq -er '.spec.params[] | select(.name == "label-task-bundle") | .value' "$file"
-done
+(
+  set -eu
+  selector_pin() {
+    yq -er '.spec.params[] | select(.name == "label-task-bundle") | .value' "$1"
+  }
+  PR_PIN=$(selector_pin .tekton/rh-sre-pull-request.yaml)
+  PUSH_PIN=$(selector_pin .tekton/rh-sre-push.yaml)
+  printf 'PR    %s\nPush  %s\n' "$PR_PIN" "$PUSH_PIN"
+  test "$PR_PIN" = "$PUSH_PIN"
+  TASK=$(tkn bundle list "$PR_PIN" task check-pr-label -o yaml)
+  printf '%s\n' "$TASK" | yq -er '.metadata.labels["app.kubernetes.io/version"], .spec.results[].name'
+)
 ```
 
-Both events pin the same [check-pr-label 0.4.1 Task](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/f0bde806dc6d43edb0bf1caba7d0e16c75bcee6f/task/check-pr-label/check-pr-label.yaml)
-from [catalog PR #40](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/pull/40).
-The PR build requests Tier 1 and skips label lookup. The push uses `auto`.
-Apply `evaluate` before merge, then check the push result `EVALUATION_TIERS`
-for `1,2` at the merge SHA.
+The Pipeline maps `git-url` to the Task’s `source-url` and consumes `tiers`.
+For mirrored builds, `mirror-source` selects the upstream repository exclusively.
+Passing `git-url` or `target-label` directly to the Task selects the generic
+`has-label` interface, which leaves `tiers` unset.
 
-The Pipeline maps its `git-url` to the Task's `source-url`. Passing `git-url`
-or `target-label` to the Task directly would select the generic `has-label`
-interface and leave the plugin without its `tiers` result.
-
-The `on-pr-` tag identifies the build that produced the bundle. The digest
-fixes its contents. Registry retention still determines availability. If
-resolution fails, check the exact reference with `tkn bundle list` and
-confirm registry access. For a replacement, verify the Task interface and
-policy approval for the new reference, then update both files together.
+For upgrades, [verify the published bundle](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/docs/build-and-update.md#3-publish-one-reviewed-task-and-verify-its-digest)
+and confirm the exact tag and digest in the release policy’s `trusted_tasks`.
+Update both pins together and check `EVALUATION_TIERS` on the next build.
 
 ## Troubleshoot by symptom
 

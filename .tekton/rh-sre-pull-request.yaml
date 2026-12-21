@@ -50,7 +50,7 @@ spec:
   - name: evaluation-task-bundle
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-aeh-skill-eval:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:d5ec03c5be716ad2f5717385ed5f880df5b1dd6f3018a42442df1a167c552c6f
   - name: label-task-bundle
-    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:on-pr-f0bde806dc6d43edb0bf1caba7d0e16c75bcee6f@sha256:c38436c4951d9de4f3718e5a936f2e89d13fb57e4baad5f792a6e5799cfc922c
+    value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/task-check-pr-label:286a9d8f2b490841da9f75e8f3a2d4b19e7e5bde@sha256:8656e8bc054c09be6858b586b24c9dc45d23c01699765d00de606bd425c4db9c
   - name: target-branch
     value: main
   - name: ca-bundle-configmap
@@ -59,7 +59,7 @@ spec:
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/skill-evaluator@sha256:821278e2e50f3b241cb4ad14b2681f8b54d4deae3cff0cb104b0fcf359b60b5a
   - name: trial-image
     value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/claude-code-trial-environment@sha256:f04df6acd0dbac0c5c71c65ccfdb8831be36e8b7a89af21a889f454e8cf586f6
-  # Explicit tiers skip GitLab MR lookup. Leave the optional token reference unbound.
+  # Tier 1 skips label lookup. The GitLab token reference stays unbound.
   - name: tiers
     value: '1'
   - name: gitlab-token-secret
