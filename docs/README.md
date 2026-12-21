@@ -39,4 +39,4 @@ The diagram shows a successful label lookup. An API error stops selection. Open 
 | Reusable Pipeline, Tasks and publisher | [konflux-ai5-evaluation · main](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/tree/main) |
 | Packaging, tenant configuration, policy and release | [plugin-pipeline · per-plugin-componnent](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/tree/per-plugin-componnent) (internal GitLab) |
 
-A repository branch shows current development. For an actual build, use the image and bundle digests from the PipelineRun at its source revision. In particular, the pinned label Task and the latest catalog Task have different interfaces.
+A repository branch shows current development. For an actual build, use the image and bundle digests from the PipelineRun at its source revision. The plugin build uses the selector’s `tiers` result. [Check the selector and its bundle](evaluation-pipelines.md#check-the-selector-bundle) before changing either PipelineRun.

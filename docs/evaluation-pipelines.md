@@ -32,7 +32,7 @@ oc --context="$KONFLUX_CONTEXT" -n "$DEV_NS" get taskruns \
 | Question | Where to look |
 |---|---|
 | Did I select the right candidate? | Compare Pipeline results `CHAINS-GIT_COMMIT`, `IMAGE_URL` and `IMAGE_DIGEST` with the source and Snapshot. |
-| Which tiers ran? | `EVALUATION_TIERS` resolves to `1` for the PR. A push uses `auto` and the [pinned selector](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/8a8d5ac9df34a006004189dea3158cd9a9a73559/task/check-pr-label/check-pr-label.yaml) to choose `1` or `1,2`. |
+| Which tiers ran? | `EVALUATION_TIERS` resolves to `1` for the PR. A push uses `auto` and the [pinned selector](#check-the-selector-bundle) to choose `1` or `1,2`. |
 | Which skills were included? | `prepare-plugin` emits the manifest in `SCRIPT_OUTPUT` and all packaged IDs in `SCRIPT_OUTPUT_ARRAY`. The evaluation Task parameter `changed-skills` receives the whole array. |
 | Did the checks pass? | `TEST_OUTPUT` follows `TEST_OUTPUT_TIER_A`. Read `TEST_OUTPUT_TIER_B` separately. An unrequested Tier 2 shows `SKIPPED`. Inspect each skill’s steps and case errors before relying on the verdict. |
 | Were reports attached? | `TEST_OUTPUT_PUBLICATION` covers OCI attachment here. The `evaluate-skill` TaskRun contains `PLUGIN_EVALUATION` and `skill-reports-ARTIFACT_OUTPUTS`. |
@@ -85,6 +85,33 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 ```
 
 [Interpret rewards, preferences and uplift](tier-2-pairwise.md#interpret-the-scores) · [Compact scores and full facts](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/component-score-evidence.md)
+
+## Check the selector bundle
+
+The [PR](../.tekton/rh-sre-pull-request.yaml) and [push](../.tekton/rh-sre-push.yaml)
+definitions pass `label-task-bundle` to the same Pipeline. Inspect both from
+the plugin root with Mike Farah’s `yq` v4.
+
+```sh
+for file in .tekton/rh-sre-pull-request.yaml .tekton/rh-sre-push.yaml; do
+  echo "$file"
+  yq -er '.spec.params[] | select(.name == "label-task-bundle") | .value' "$file"
+done
+```
+
+The [0.3.0 selector](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/8a8d5ac9df34a006004189dea3158cd9a9a73559/task/check-pr-label/check-pr-label.yaml)
+and [0.4.1 Task](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/480108e80a760c86a7ef6734c50dd4eaf4201063/task/check-pr-label/check-pr-label.yaml)
+both accept the plugin inputs and return `tiers`. Version 0.4.1 also supports
+a generic `has-label` result. The Pipeline maps its `git-url` to the Task's
+`source-url`. Passing `git-url` or `target-label` to the Task directly would
+select the generic interface and leave the plugin without its tier result.
+
+For a temporary bundle test, confirm the exact reference with the policy
+owner. Change only `label-task-bundle` in the PR file. This exercises explicit
+Tier 1. Test `auto` separately with a known merged revision. Before merging,
+restore the approved reference or use the approved post-merge bundle in both
+files. Keep `on-pr-` bundles out of merged definitions. A successful PR
+build alone does not exercise the merged-label lookup.
 
 ## Troubleshoot by symptom
 
