@@ -58,6 +58,13 @@ To use them:
 
 ---
 
+## Plugin evaluation in Konflux
+
+Start with the [plugin owner guides](docs/README.md) to validate a submission,
+request behavioral trials and read the evidence for a specific build.
+The [rh-sre example](docs/native-plugin-publication.md) uses the two PipelineRuns
+in `.tekton/`. The GitHub Actions checks below run independently.
+
 ## Validation
 
 ```bash
