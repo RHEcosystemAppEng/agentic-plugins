@@ -6,7 +6,7 @@ Start with the build for the exact commit you care about. The [PR](../.tekton/rh
 
 A **PipelineRun** is one execution of the build. A **TaskRun** records an individual task, such as evaluating skills, and the steps it executed. To follow a result into Compass, [start with the publication checks](#how-do-my-facts-reach-compass).
 
-**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. Both rh-sre builds and the Compass scenario template use [the same tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
+**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. Both rh-sre builds and the Compass scenario template use [the same tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
 
 ## Locate the run
 
@@ -102,7 +102,7 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 
 A **fact** is an observation about one skill, such as whether its structure passed validation. Compass SoundCheck uses facts to evaluate checks for that skill’s catalog entry.
 
-**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/66e74146dc6120b06186cbcd910e44fc86bde153/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
+**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
 
 For a plugin with publication enabled, follow one fact through these steps.
 
@@ -174,7 +174,7 @@ For mirrored builds, `mirror-source` selects the upstream repository exclusively
 Passing `git-url` or `target-label` directly to the Task selects the generic
 `has-label` interface, which leaves `tiers` unset.
 
-For upgrades, [verify the published bundle](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/main/docs/build-and-update.md#3-publish-one-reviewed-task-and-verify-its-digest)
+For upgrades, [verify the published bundle](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/build-and-update.md#3-publish-one-reviewed-task-and-verify-its-digest)
 and confirm the exact tag and digest in the release policy’s `trusted_tasks`.
 Update both pins together and check `EVALUATION_TIERS` on the next build.
 
