@@ -6,7 +6,7 @@ Start with the build for the exact commit you care about. The [PR](../.tekton/rh
 
 A **PipelineRun** is one execution of the build. A **TaskRun** records an individual task, such as evaluating skills, and the steps it executed. To follow a result into Compass, [start with the publication checks](#how-do-my-facts-reach-compass).
 
-**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. Both rh-sre builds and the Compass scenario template use [the same tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
+**Which image ran?** In both build files, `tools-image` prepares the package and `evidence-image` verifies the report and reads Compass. The optional publisher takes `PUBLISHER_IMAGE` from its own scenario. Both rh-sre builds and the Compass scenario template use [the same tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#choose-the-plugin-tools-image) for all three settings. The evaluator and trial pods keep their own images.
 
 ## Locate the run
 
@@ -102,7 +102,7 @@ tar -xOzf "$ARCHIVE" "$RUN_DIR/reports/report.json" |
 
 A **fact** is an observation about one skill, such as whether its structure passed validation. Compass SoundCheck uses facts to evaluate checks for that skill’s catalog entry.
 
-**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
+**First check whether your plugin publishes facts.** The GitHub rh-sre example reads Compass ownership and lifecycle information during the build. It has no publication scenario or opt-in label. To enable writes, [install the Compass IntegrationTestScenario and update the push definition](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/compass-publication.md). [Konflux copies custom build labels to integration runs](https://konflux-ci.dev/docs/testing/integration/creating/). Configure the Compass label once on the push definition. The separate `evaluate` label on a PR requests behavioral trials only. A successful report upload by itself tells you nothing about Compass delivery.
 
 For a plugin with publication enabled, follow one fact through these steps.
 
@@ -126,7 +126,7 @@ Check `available` before interpreting `value`. For this example, the [publisher]
 
 ### Did the publisher send my facts?
 
-Use the **publication** PipelineRun for the same push. The earlier build’s `TEST_OUTPUT_PUBLICATION` covers the registry upload. If you lack access, ask the tenant operator for the publication run and the result below. Operators can [inspect the TaskRuns](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md#confirm-compass-publication) (internal).
+Use the **publication** PipelineRun for the same push. The earlier build’s `TEST_OUTPUT_PUBLICATION` covers the registry upload. If you lack access, ask the tenant operator for the publication run and the result below.
 
 | What you see | What to check next |
 |---|---|
@@ -135,7 +135,7 @@ Use the **publication** PipelineRun for the same push. The earlier build’s `TE
 | `publish-compass` fails | Check the Task logs for a signature or archive mismatch, registry access errors or a rejected Compass request. |
 | `COMPASS_PUBLICATION` contains `facts_published` | This counts facts submitted across skills. For a particular score, check the skill entity, fact ID and image reference in Compass. A count alone cannot tell you whether a SoundCheck rule passed. |
 
-If a behavioral value is missing, check `EVALUATION_TIERS` and the fact’s `available` field. Tier 1 alone produces no behavioral measurement. See [the score and fact reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/component-score-evidence.md) and the [internal publication architecture](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/docs/ARCHITECTURE.md#how-facts-reach-compass).
+If a behavioral value is missing, check `EVALUATION_TIERS` and the fact’s `available` field. Tier 1 alone produces no behavioral measurement. See [the score and fact reference](https://github.com/RHEcosystemAppEng/agentic_eval_flow/blob/skill-evaluator/Docs/component-score-evidence.md).
 
 ## Check the selector bundle
 
@@ -174,7 +174,7 @@ For mirrored builds, `mirror-source` selects the upstream repository exclusively
 Passing `git-url` or `target-label` directly to the Task selects the generic
 `has-label` interface, which leaves `tiers` unset.
 
-For upgrades, [verify the published bundle](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/build-and-update.md#3-publish-one-reviewed-task-and-verify-its-digest)
+For upgrades, [verify the published bundle](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/build-and-update.md#3-publish-one-reviewed-task-and-verify-its-digest)
 and confirm the exact tag and digest in the release policy’s `trusted_tasks`.
 Update both pins together and check `EVALUATION_TIERS` on the next build.
 
@@ -189,4 +189,4 @@ Update both pins together and check `EVALUATION_TIERS` on the next build.
 | Green build with zero behavior | Read the workflow checks in each arm. A preferred report can fail a required tool-call check. Review `minimum_reward` and warning versus blocking modes. |
 | Missing report or facts | Inspect `package-oci-reports`, `attach-oci-reports` and `emit-results`. A missing score is unavailable evidence. Never replace it with a zero or an older build’s result. |
 | Compass has no new facts | [Trace the fact from report to publication](#how-do-my-facts-reach-compass). Check the publication run for the same push. |
-| Market denied | Give the policy owner the Snapshot, image digest, source SHA and EC rule message. See the [internal runbook](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/RUNBOOK.md). |
+| Market denied | Give the policy owner the Snapshot, image digest, source SHA and EC rule message. Ask which market requirement failed before requesting another release. |

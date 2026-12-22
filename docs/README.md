@@ -4,13 +4,13 @@ Start in this repository. **rh-sre** is the only plugin here with both Konflux b
 
 ## Already have a plugin in Compass?
 
-[**Start the Konflux walkthrough**](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md) if you have no Component yet. You can write and validate [behavioral submissions](tier-2-pairwise.md) while your tenant operator sets up access.
+[**Start the Konflux walkthrough**](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md) if you have no Component yet. You can write and validate [behavioral submissions](tier-2-pairwise.md) while your tenant operator sets up access.
 
-1. [Create or reuse an Application and register your Component](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#0-create-the-application-and-component). Connect [Pipelines as Code](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#1-connect-pipelines-as-code) so Git events start builds. When copying the rh-sre files, [check that your tenant approves the shared plugin tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#choose-the-plugin-tools-image) in both builds.
-2. [Check build access](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#2-prepare-build-access) and [test Tier 1 on a PR](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#3-test-tier-1-on-a-pull-request).
-3. [Configure EnMaaS or another model provider and OpenShift trial pods](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/workload-setup.md). The checklist separates build Secrets from workload Secrets.
-4. To send results to Compass, [install the optional IntegrationTestScenario](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/compass-publication.md) and set `custom.appstudio.openshift.io/compass-publish: 'true'` once in the push PipelineRun’s `metadata.labels`. The GitLab renderer adds it when `post_build_compass: true` is set.
-5. [Add `evaluate` to the PR and merge](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/d557aa69710c0bfe1775566d5333ab481355f8b3/docs/onboarding.md#5-request-a-full-evaluation). Check the push ran both tiers, then [verify your skill’s facts](evaluation-pipelines.md#how-do-my-facts-reach-compass).
+1. [Create or reuse an Application and register your Component](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#0-create-the-application-and-component). Connect [Pipelines as Code](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#1-connect-pipelines-as-code) so Git events start builds. When copying the rh-sre files, [check that your tenant approves the shared plugin tools image](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#choose-the-plugin-tools-image) in both builds.
+2. [Check build access](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#2-prepare-build-access) and [test Tier 1 on a PR](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#3-test-tier-1-on-a-pull-request).
+3. [Configure EnMaaS or another model provider and OpenShift trial pods](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/workload-setup.md). The checklist separates build Secrets from workload Secrets.
+4. To send results to Compass, [install the optional IntegrationTestScenario](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/compass-publication.md) and set `custom.appstudio.openshift.io/compass-publish: 'true'` once in the push PipelineRun’s `metadata.labels`.
+5. [Add `evaluate` to the PR and merge](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/docs/onboarding.md#5-request-a-full-evaluation). Check the push ran both tiers, then [verify your skill’s facts](evaluation-pipelines.md#how-do-my-facts-reach-compass).
 
 ## First time here?
 
@@ -26,7 +26,7 @@ Follow [system-context](../rh-sre/skills/system-context/SKILL.md) from the user 
 | Understand a result | [Find the report](evaluation-pipelines.md) · [Compare scores](tier-2-pairwise.md#interpret-the-scores) · [Troubleshoot](evaluation-pipelines.md#troubleshoot-by-symptom) | Check the revision, case coverage and errors before comparing scores |
 | Find my results in Compass | [How do my facts reach Compass?](evaluation-pipelines.md#how-do-my-facts-reach-compass) | The separate publisher reports how many facts it submitted for the push |
 | Onboard another plugin | [Start with an existing plugin](#already-have-a-plugin-in-compass) | From Component registration through the first evaluated push |
-| Resolve a denial or publish | [Release handoff](native-plugin-publication.md#hand-off-a-release) · [Policy failures](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/blob/per-plugin-componnent/docs/ec-failures.md) (internal) | An approved push candidate and confirmation from the destination |
+| Resolve a denial or publish | [Release handoff](native-plugin-publication.md#hand-off-a-release) · [Troubleshoot a denial](evaluation-pipelines.md#troubleshoot-by-symptom) | An approved push candidate and confirmation from the destination |
 
 ## Which checks ran?
 
@@ -66,7 +66,7 @@ The diagram shows a successful label lookup. An API error stops selection. Open 
 |---|---|
 | Skill, case, model and build inputs | This GitHub repository. [PR build](../.tekton/rh-sre-pull-request.yaml) and [push build](../.tekton/rh-sre-push.yaml) target `main`. |
 | CLI, scanners, trial environment and scoring | [agentic_eval_flow · skill-evaluator](https://github.com/RHEcosystemAppEng/agentic_eval_flow/tree/skill-evaluator) |
-| Reusable Pipeline, Tasks and publisher | [konflux-ai5-evaluation · main](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/tree/main) |
-| Packaging, tenant configuration, policy and release | [plugin-pipeline · per-plugin-componnent](https://gitlab.cee.redhat.com/ai5-marketplace/plugin-pipeline/-/tree/per-plugin-componnent) (internal GitLab) |
+| Reusable Pipeline, Tasks and publisher | [Konflux Task catalog](https://github.com/RHEcosystemAppEng/konflux-ai5-evaluation/blob/3b7140f39caf02e6b9bfe1e4c39ba11c1ca78e64/README.md) |
+| Packaging, tenant configuration, policy and release | [Prepare the tenant handoff](native-plugin-publication.md#onboard-another-plugin) and [send the release candidate](native-plugin-publication.md#hand-off-a-release) to the operator. |
 
 A repository branch shows current development. For an actual build, use the image and bundle digests from the PipelineRun at its source revision. The plugin build uses the selector’s `tiers` result. [Check the selector and its bundle](evaluation-pipelines.md#check-the-selector-bundle) before changing either PipelineRun.
