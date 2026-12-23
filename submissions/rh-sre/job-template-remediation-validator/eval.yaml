@@ -1,0 +1,9 @@
+extends: eval-control.yaml
+execution:
+  skill: job-template-remediation-validator
+runner:
+  plugin_dirs: !replace [../../../rh-sre]
+judges:
+- name: workflow_contract
+  arguments:
+    require_skills: true

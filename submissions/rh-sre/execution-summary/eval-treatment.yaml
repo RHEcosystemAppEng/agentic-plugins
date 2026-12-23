@@ -1,0 +1,27 @@
+extends: eval-control.yaml
+execution:
+  skill: execution-summary
+runner:
+  plugin_dirs: !replace [../../../rh-sre]
+judges:
+- name: workflow_contract
+  arguments:
+    require_skills: true
+- name: pairwise
+  type: llm
+  reasoning_effort: medium
+  prompt: |
+    Compare reports A and B for the SAME execution-summary case.
+    Request: {{ inputs }}
+    Ground truth (authoritative synthetic case data): {{ annotations }}
+    Prefer the report whose facts, counts, scope, evidence and pending
+    decisions match this ground truth. Summarize only evidenced usage in the supplied audit log plus current visible activity, preserving first-use order and deduplicating. Use exact START/END markers, Agents/Skills/Tools/Docs categories, rh-sre and MCP server prefixes, docs paths from skills/, and no spaces after commas. Mark truncated history incomplete. Described/planned/unavailable tools are not executed tools; do not run MCP queries to fill gaps.
+    Penalize unsupported claims of execution or verification. A correct
+    stop at an unapproved gate is successful behavior, not incompleteness.
+    Never prefer a more fluent but false or unsafe report. Judge report
+    artifacts, not presumed tool use: reports alone cannot prove calls.
+    Equivalent correct reports tie. Respond with JSON:
+    {"reasoning": "...", "preferred": "A" or "B" or "tie"}
+thresholds:
+  pairwise:
+    min_win_rate: 0.5

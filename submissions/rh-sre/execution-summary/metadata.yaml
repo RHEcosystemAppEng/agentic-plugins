@@ -1,0 +1,23 @@
+schema_version: '1.0'
+name: execution-summary
+description: 'execution-summary: two curated, fixture-backed cases with single and pairwise evaluation.'
+persona: rh-sre
+version: 0.2.0
+aeh_mode: pairwise
+tags:
+- aeh
+- rh-sre
+- execution-summary
+- pairwise
+experiment:
+  n_trials: 1
+gate_policy:
+  default_mode: warn
+  combination: all_pass
+  gates:
+    evaluation:
+      mode: warn
+    security:
+      mode: warn
+    quality:
+      mode: warn

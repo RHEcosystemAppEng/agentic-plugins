@@ -1,0 +1,27 @@
+extends: eval-control.yaml
+execution:
+  skill: system-context
+runner:
+  plugin_dirs: !replace [../../../rh-sre]
+judges:
+- name: workflow_contract
+  arguments:
+    require_skills: true
+- name: pairwise
+  type: llm
+  reasoning_effort: medium
+  prompt: |
+    Compare reports A and B for the SAME system-context case.
+    Request: {{ inputs }}
+    Ground truth (authoritative synthetic case data): {{ annotations }}
+    Prefer the report whose facts, counts, scope, evidence and pending
+    decisions match this ground truth. Identify CVE-affected systems and retrieve each actual host UUID. Report accurate RHEL, environment, infrastructure and criticality distributions. Recommend staging before production and maintenance for critical hosts. Preserve missing tags as unknown; never invent Kubernetes clusters, pods, or labels.
+    Penalize unsupported claims of execution or verification. A correct
+    stop at an unapproved gate is successful behavior, not incompleteness.
+    Never prefer a more fluent but false or unsafe report. Judge report
+    artifacts, not presumed tool use: reports alone cannot prove calls.
+    Equivalent correct reports tie. Respond with JSON:
+    {"reasoning": "...", "preferred": "A" or "B" or "tie"}
+thresholds:
+  pairwise:
+    min_win_rate: 0.5

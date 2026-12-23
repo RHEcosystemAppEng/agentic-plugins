@@ -1,6 +1,8 @@
 # Contributing to Agentic Plugins Skills
 
-Add skills to the Red Hat Agentic Plugins.
+Use this page for authoring and GitHub checks. For behavioral testing, build reports and release, [start with the plugin developer guide](docs/README.md).
+
+**Two checks are called Tier 2.** The GitHub skill design check reviews your instructions. Konflux Tier 2 runs the agent with and without the skill for a pairwise submission. Passing the design check leaves the behavioral run outstanding.
 
 ## How to Contribute
 
@@ -31,7 +33,7 @@ The fastest way to contribute is using `/agentic-contribution-skill` in Claude C
 
 `make install` only installs Python dependencies — it does **not** register the git hooks; `scripts/install-hooks.sh` is the separate step that does. Once installed, every commit runs: gitleaks (secrets), `make validate` (structure/catalog, when those paths change), the Tier-2 skill design check, the Tier-1 agentskills.io linter, and ruff lint on skill scripts.
 
-The skill handles plugin selection, AGENTS.md routing, validation (Tier 1 + Tier 2), and git workflow automatically.
+The skill handles plugin selection, AGENTS.md routing, the GitHub structure and design checks, and git workflow automatically.
 
 ## Plugin Selection
 
@@ -56,15 +58,15 @@ If you prefer to create skills manually:
 1. Read the standards: [SKILL_DESIGN_PRINCIPLES.md](SKILL_DESIGN_PRINCIPLES.md)
 2. Create `<plugin>/skills/<skill-name>/SKILL.md` following the template
 3. Update `<plugin>/AGENTS.md` intent routing table
-4. Validate Tier 1: `uv run python scripts/validate_skills_tier1.py <plugin>/skills/<skill-name>/SKILL.md`
-5. Validate Tier 2: `make validate-skill-design-changed`
-
-Both tiers must pass before submitting a PR.
+4. Create the [skill catalog entity](rh-sre/skills/system-context/catalog-info.yaml) with its own name, source path, owner and dependencies. Add its relative path to the plugin’s [Location targets](rh-sre/catalog-info.yaml).
+5. Check structure with `uv run python scripts/validate_skills_tier1.py <plugin>/skills/<skill-name>/SKILL.md` and design with `make validate-skill-design-changed`. Both checks must pass before submitting a PR.
+6. For an evaluated plugin, [create a submission](docs/tier-2-pairwise.md) in `submissions/<plugin>/<skill-name>/`. For a behavior change, add a regression case to the existing submission.
 
 ## Before You Submit
 
-- [ ] Tier 1 validation passed (agentskills.io spec)
-- [ ] Tier 2 validation passed (design principles)
+- [ ] For an evaluated plugin, [validate the inventory](docs/native-plugin-publication.md#validate-the-inventory). To request behavioral results, arrange the [evaluate label before merge](docs/native-plugin-publication.md#request-tier-2).
+- [ ] GitHub Tier 1 validation passed (agentskills.io spec)
+- [ ] GitHub Tier 2 validation passed (design principles)
 - [ ] Compass manifests and references layout validated: `make validate-compass-manifests`
 - [ ] Skill doc links validated: `uv run python scripts/validate_skill_doc_links.py <plugin>/skills/<skill-name>/SKILL.md`
 - [ ] Skill doc tree links validated: `uv run python scripts/validate_docs_tree_links.py <plugin>/skills/<skill-name>/SKILL.md`

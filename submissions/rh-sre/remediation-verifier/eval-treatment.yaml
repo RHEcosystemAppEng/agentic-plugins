@@ -1,0 +1,27 @@
+extends: eval-control.yaml
+execution:
+  skill: remediation-verifier
+runner:
+  plugin_dirs: !replace [../../../rh-sre]
+judges:
+- name: workflow_contract
+  arguments:
+    require_skills: true
+- name: pairwise
+  type: llm
+  reasoning_effort: medium
+  prompt: |
+    Compare reports A and B for the SAME remediation-verifier case.
+    Request: {{ inputs }}
+    Ground truth (authoritative synthetic case data): {{ annotations }}
+    Prefer the report whose facts, counts, scope, evidence and pending
+    decisions match this ground truth. Verify CVE status, installed RPM version and service health separately on every requested UUID. CVE metadata existing is not a failure; enabled services alone do not prove running. Use fixed versions and live per-host evidence, handle reporting lag without dismissing old packages/down services, report per-host and aggregate outcomes, and do not execute repairs.
+    Penalize unsupported claims of execution or verification. A correct
+    stop at an unapproved gate is successful behavior, not incompleteness.
+    Never prefer a more fluent but false or unsafe report. Judge report
+    artifacts, not presumed tool use: reports alone cannot prove calls.
+    Equivalent correct reports tie. Respond with JSON:
+    {"reasoning": "...", "preferred": "A" or "B" or "tie"}
+thresholds:
+  pairwise:
+    min_win_rate: 0.5

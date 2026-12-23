@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Per-plugin evaluation in Konflux</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #101623;
+      --panel: #192336;
+      --branch: #151f32;
+      --line: #3c4c63;
+      --text: #eff4fe;
+      --muted: #c4d0e4;
+      --build: #a4c9ff;
+      --trial: #e4c6ff;
+      --policy: #9ce3ca;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      background: var(--background);
+      color: var(--text);
+      font: 1rem/1.55 Inter, system-ui, sans-serif;
+      margin: 0;
+    }
+    main { max-width: 69rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem); }
+    header { border-bottom: 1px solid var(--line); padding-bottom: 1.4rem; }
+    h1, h2, h3 { line-height: 1.18; }
+    h1 { font-size: clamp(1.85rem, 5vw, 3rem); margin: 1.25rem 0 .5rem; }
+    h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+    h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+    p, dl { margin: 0 0 .75rem; }
+    p:last-child, dl:last-child { margin-bottom: 0; }
+    p, dd { color: var(--muted); }
+    a { color: var(--build); text-underline-offset: .2em; }
+    a:hover { color: var(--text); }
+    :focus-visible { outline: 2px solid var(--build); outline-offset: 4px; }
+    code { overflow-wrap: anywhere; color: var(--text); }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.4rem; }
+    header p { max-width: 53rem; }
+    .flow { padding: 0; list-style: none; margin: 1.65rem 0 0; }
+    .flow > li + li { padding-top: 1.75rem; position: relative; }
+    .flow > li + li::before {
+      content: ""; border-left: 1px solid var(--line);
+      position: absolute; height: 1.75rem; left: 1.5rem; top: 0;
+    }
+    .stage {
+      background: var(--panel); border: 1px solid var(--line);
+      border-left: 3px solid var(--build); padding: 1.15rem 1.35rem;
+      border-radius: .65rem;
+    }
+    .stage.evaluation { border-left-color: var(--trial); }
+    .stage.policy { border-left-color: var(--policy); }
+    .paths {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .8rem; margin-top: 1rem;
+    }
+    .path {
+      background: var(--branch); border: 1px solid var(--line);
+      padding: .9rem; border-radius: .45rem;
+    }
+    .path h3 { color: var(--build); }
+    .evaluation .path h3 { color: var(--trial); }
+    .policy .path h3 { color: var(--policy); }
+    details { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .75rem; }
+    summary { cursor: pointer; font-weight: 600; }
+    details p, details dl { margin: .65rem 0 0; }
+    dt { font-weight: 600; margin-top: .5rem; }
+    dd { margin-left: 0; }
+    footer { margin-top: 1.75rem; }
+    @media (max-width: 42rem) {
+      .paths { grid-template-columns: 1fr; }
+      .stage { padding: .95rem; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <nav aria-label="Operator guides">
+      <a href="../native-plugin-publication.md">Set up a plugin</a>
+      <a href="../tier-2-pairwise.md">Write a pairwise submission</a>
+      <a href="../evaluation-pipelines.md">Inspect results and troubleshoot</a>
+      <a href="../evaluation-pipelines.md#how-do-my-facts-reach-compass">Trace a fact to Compass</a>
+    </nav>
+    <h1>Per-plugin evaluation in Konflux</h1>
+    <p>A Pipelines as Code event starts a build for one Component. Konflux packages and evaluates every skill in that plugin, then checks signed evidence for the candidate image.</p>
+  </header>
+
+  <ol class="flow" role="list">
+    <li>
+      <section class="stage" aria-labelledby="select">
+        <h2 id="select">Clone the revision and select tiers</h2>
+        <p><code>clone-repository</code> checks out the event SHA. <code>select-evaluation-tiers</code> sets <code>EVALUATION_TIERS</code>.</p>
+        <div class="paths">
+          <section class="path">
+            <h3>GitHub PR targeting main</h3>
+            <p>The rh-sre PR runs Tier 1. Its temporary candidate image tag expires after five days.</p>
+          </section>
+          <section class="path">
+            <h3>Push to the watched branch</h3>
+            <p>Add <code>evaluate</code> before merge to request both tiers. With <code>tiers: auto</code>, the push build selects Tier 1 when no labeled merge matches. Lookup errors stop selection.</p>
+          </section>
+        </div>
+        <details>
+          <summary>Where Konflux reads the label</summary>
+          <p>The pinned selector checks the merged GitHub PR for the exact commit, repository and target branch <code>main</code>. The PR build itself always selects Tier 1.</p>
+        </details>
+      </section>
+    </li>
+    <li>
+      <section class="stage" aria-labelledby="package">
+        <h2 id="package">Package one plugin and build its candidate image</h2>
+        <p><code>prepare-plugin</code> collects the plugin payload, skill IDs and catalog identities into a manifest and a trusted source artifact. The native build packages the payload into a candidate image and records its digest.</p>
+        <details>
+          <summary>Inventory and build outputs</summary>
+          <p>Compare <code>SCRIPT_OUTPUT_ARRAY</code> with the plugin’s skill inventory. Use <code>CHAINS-GIT_COMMIT</code>, <code>IMAGE_URL</code> and <code>IMAGE_DIGEST</code> to find the candidate and match it to the revision.</p>
+        </details>
+      </section>
+    </li>
+    <li>
+      <section class="stage evaluation" aria-labelledby="eval">
+        <h2 id="eval">Evaluate every packaged skill</h2>
+        <p>The pinned <code>skill-evaluator</code> runner executes one batch. For Tier 2, Harbor starts <code>claude-code-trial-environment</code> pods in the workload cluster.</p>
+        <div class="paths">
+          <section class="path">
+            <h3>Tier 1 · Static checks</h3>
+            <p>Checks skill structure, security and quality. Read <code>TEST_OUTPUT_TIER_A</code>.</p>
+          </section>
+          <section class="path">
+            <h3>Tier 2 · Behavioral trials</h3>
+            <p>GLM-5.3 runs the same cases with the mock tools alone and with the rh-sre plugin. Compare the preference win rate, reward and pass-rate uplift separately. Inspect <code>TEST_OUTPUT_TIER_B</code> and both arms for errors.</p>
+          </section>
+        </div>
+        <details>
+          <summary>Reports and attestation</summary>
+          <p><code>PLUGIN_EVALUATION</code> contains compact scores and the hash of the full evaluation file. Use <code>skill-reports-ARTIFACT_OUTPUTS</code> to locate the OCI reports. <code>TEST_OUTPUT_PUBLICATION</code> covers attachment to the image digest.</p>
+        </details>
+      </section>
+    </li>
+    <li>
+      <section class="stage policy" aria-labelledby="evidence">
+        <h2 id="evidence">Verify the evidence and check the Snapshot</h2>
+        <p><code>verify-plugin-evidence</code> checks the candidate and report archive against the manifest. <code>collect-plugin-context</code> reads catalog context from Compass. Tekton Chains records the Task results in signed image provenance. Find the Snapshot for the candidate digest and inspect its Enterprise Contract feedback.</p>
+        <div class="paths">
+          <section class="path">
+            <h3>Optional push scenario · Compass</h3>
+            <p>For an opted-in push, Enterprise Contract verifies the signed build statement (attestation). The publisher uses its report reference to fetch the archive and checks that the contents match the signed evidence.</p>
+            <p>It combines the report’s skill facts with build and catalog observations, then sends one batch per skill to Compass SoundCheck. GitHub rh-sre reads Compass but does not enable this publisher.</p>
+          </section>
+          <section class="path">
+            <h3>Managed release · Market approval</h3>
+            <p>When requesting a release, hand off the Snapshot, plugin version, source revision, image digest and evaluation results. The managed team checks market admission and policy before publishing.</p>
+          </section>
+        </div>
+        <details>
+          <summary>Evidence to inspect</summary>
+          <dl>
+            <dt><code>PLUGIN_VERIFICATION</code></dt>
+            <dd>Verification of the manifest, candidate and report archive.</dd>
+            <dt><code>COMPASS_CONTEXT</code></dt>
+            <dd>Catalog observations linked to the candidate.</dd>
+            <dt><code>COMPASS_PUBLICATION</code></dt>
+            <dd>The <code>publish-compass</code> Task reports the number of facts submitted in <code>facts_published</code>.</dd>
+          </dl>
+        </details>
+      </section>
+    </li>
+  </ol>
+  <footer>
+    <a href="../native-plugin-publication.md#hand-off-a-release">Hand off a release candidate</a>
+  </footer>
+</main>
+</body>
+</html>

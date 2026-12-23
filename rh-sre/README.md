@@ -655,3 +655,4 @@ See main repository [CLAUDE.md](../CLAUDE.md) for:
 - [Claude Code Documentation](https://docs.anthropic.com/claude-code)
 - [Main Repository](https://github.com/RHEcosystemAppEng/agentic-plugins)
 - [MCP Protocol Specification](https://modelcontextprotocol.io/)
+
