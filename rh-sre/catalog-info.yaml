@@ -7,7 +7,7 @@ metadata:
     Points to all AI skill catalog entities in the rh-sre agent plugin
     for Red Hat Site Reliability Engineering workflows.
   annotations:
-    agentic-plugins.redhat.com/version: "1.0"
+    agentic-plugins.redhat.com/version: "1.1"
     agentic-plugins.redhat.com/repo: "agentic-plugins"
     agentic.redhat.com/lola-module: "true"
     agentic.redhat.com/lola-module-name: rh-sre
