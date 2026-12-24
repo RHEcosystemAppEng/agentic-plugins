@@ -13,6 +13,10 @@ metadata:
   annotations:
     backstage.io/source-location: >-
       url:https://github.com/RHEcosystemAppEng/agentic-plugins/blob/main/ocp-admin/mcps.json
+    github.com/project-slug: openshift-assisted/assisted-service-mcp
+    feedback/type: JIRA
+    jira/project-key: APPENG
+    feedback/host: https://redhat.atlassian.net
   tags:
     - openshift
     - assisted-installer
@@ -22,6 +26,18 @@ metadata:
     - url: https://github.com/openshift-assisted/assisted-service-mcp
       title: Upstream Repository
       icon: github
+    - url: https://github.com/openshift-assisted/assisted-service-mcp/blob/master/README.md
+      title: README
+      type: documentation
+    - url: https://github.com/openshift-assisted/assisted-service-mcp/blob/master/doc/example_prompts.md
+      title: Example prompts
+      type: documentation
+    - url: https://cloud.redhat.com/openshift/token
+      title: OpenShift offline token
+      type: docs
+    - url: https://github.com/openshift-assisted/assisted-service-mcp/issues
+      title: Report an issue
+      type: issue-tracker
 spec:
   type: local
   lifecycle: beta
@@ -89,13 +105,19 @@ spec:
       name: alter_static_network_config_nmstate_for_host
       description: Add, replace, or delete static network configuration for a host.
   packages:
-    - type: container
-      registry_name: quay.io
+    - type: docker
+      registry: quay.io
       name: ecosystem-appeng/assisted-service-mcp
       version: sha256:e3e84602c6ef2882dc0737e7ad0fafd16d39887dce9f4fb399c470b11158f486
       environment_variables:
-        - description: Red Hat offline token for API authentication
-          name: OFFLINE_TOKEN
+        - name: OFFLINE_TOKEN
+          description: Red Hat offline token for API authentication
+        - name: TRANSPORT
+          description: MCP transport. Use streamable-http (recommended) or sse (legacy).
+        - name: INVENTORY_URL
+          description: Assisted Service API base URL, for example https://api.openshift.com.
+        - name: ENABLE_TROUBLESHOOTING_TOOLS
+          description: Set to 1 to enable the optional analyze_cluster_logs tool. Defaults to 0.
   remotes: []
   dependsOn:
     - system:default/agentic-plugins
