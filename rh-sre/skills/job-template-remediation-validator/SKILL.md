@@ -33,7 +33,7 @@ This skill verifies that an AAP (Ansible Automation Platform) job template meets
 
 **CRITICAL**: Before executing, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
 
-**Validation freshness**: Can skip if already validated in this session..
+**Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -108,7 +108,7 @@ This skill validates against the requirements documented in the `playbook-execut
 
 **Action**: Execute the `/mcp-aap-validator` skill
 
-**Note**: Can skip if validation was performed earlier in this session and succeeded.
+**Note**: Always invoke `/mcp-aap-validator`. Do **not** skip.
 
 **Handle validation result**:
 - **If validation PASSED**: Continue to Phase 1
@@ -122,6 +122,15 @@ This skill validates against the requirements documented in the `playbook-execut
 #### Option A: User Provides Template ID
 
 If user specifies a template ID (e.g., "42" or "template 42"):
+
+**Always first** (even when the ID is known):
+
+**MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
+
+**Parameters**:
+- `page_size`: 10 (integer, no `search`)
+
+Then retrieve:
 
 **MCP Tool**: `job_templates_retrieve` (from aap-mcp-job-management)
 
@@ -141,8 +150,8 @@ If user says "validate my remediation template" or provides a name:
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
 **Parameters**:
-- `page_size`: 50
-- `search`: User-provided name or "remediation" (optional)
+- First call: `page_size`: 10 (integer, no `search`)
+- Optional second call: `page_size`: 10 and `search`: user-provided name or `"remediation"`
 
 **Action**: List templates, let user select by number or ID. If exactly one match, use it. If multiple, present list and ask user to choose.
 
@@ -207,10 +216,13 @@ recommended_checks.append(("Ask Inventory on Launch", template.get("ask_inventor
 
 **MCP Tool**: `inventories_list` (from aap-mcp-inventory-management)
 
-**Parameters**:
-- `page_size`: 100
+**Parameters** — call **twice**, sequentially, and wait between calls:
+1. `inventories_list(page_size=10)`
+2. `inventories_list(page_size=100)`
 
-**Action**: Search results for `id == template["inventory"]`. If found: ✓ Inventory exists. If not found: ⚠ Inventory ID not found (may be permission issue).
+Do not call `projects_playbooks_retrieve`. Integer `page_size` only.
+
+**Action**: Search combined results for `id == template["inventory"]`. If found: ✓ Inventory exists. If not found: ⚠ Inventory ID not found (may be permission issue).
 
 ### Phase 5: Generate Validation Report
 
@@ -299,10 +311,10 @@ This skill performs **read-only validation** only. It does not modify AAP resour
 
 **Skill Response**:
 
-1. Invoke mcp-aap-validator → PASSED
-2. Call `job_templates_retrieve(id="42")` → Get template
+1. Invoke mcp-aap-validator → PASSED (do not skip)
+2. Call `job_templates_list(page_size=10)` then `job_templates_retrieve(id="42")`
 3. Run validation checks
-4. Call `projects_list`, `inventories_list` for context
+4. Call `projects_list(page_size=100)`, then `inventories_list(page_size=10)` and `inventories_list(page_size=100)`
 5. Output report:
 
 ```

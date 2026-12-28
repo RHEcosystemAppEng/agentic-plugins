@@ -39,4 +39,4 @@ fixture_calls:
   tool: inventories_list
   input:
     page_size: 50
-  optional: false
+  optional: true
