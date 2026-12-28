@@ -18,7 +18,7 @@ metadata:
     distribution: external
     support_level: developer-preview
   annotations:
-    agentic-plugins.redhat.com/version: "1.0"
+    agentic-plugins.redhat.com/version: "1.1"
     agentic-plugins.redhat.com/repo: "agentic-plugins"
     agentic.redhat.com/lola-module: "true"
     agentic.redhat.com/lola-module-name: rh-sre
@@ -43,7 +43,7 @@ spec:
   lifecycle: beta
   owner: group:redhat/ai5-marketplace
   system: default/agentic-plugins
-  version: "1.0"
+  version: "1.1"
   disciplines:
     - sre
     - security

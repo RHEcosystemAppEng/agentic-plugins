@@ -77,7 +77,7 @@ spec:
   - name: compass-secret
     value: plugin-pipeline-compass-sec
   - name: soundcheck-checks
-    value: '{"plugin":[],"skill":[],"mcp":[]}'
+    value: '{"plugin":["has-support-group"],"skill":[],"mcp":[]}'
   timeouts:
     pipeline: 24h
     tasks: 23h
