@@ -5,12 +5,13 @@
 **User Request**: "Show the managed fleet"
 
 1. Invoke mcp-lightspeed-validator (Step 0) → PASSED
-2. Call `inventory__list_hosts(per_page=10, page=1, display_name="")`
-3. Paginate: increment `page` until a page returns fewer than `per_page` hosts
-4. Consult fleet-management.md for grouping
-5. Group by environment (`groups` or `tags` when present); for RHEL version breakdown, call `inventory__get_host_system_profile(host_ids="<uuid>")` per host (one or two UUIDs at a time)
-6. Generate Template 1 output
-7. Offer next steps (CVE analysis, remediation)
+2. Call `inventory__load_inventory_dashboard()` with **no arguments**. Wait for the result.
+3. Then call `inventory__list_hosts(per_page=10, page=1)`. Do not combine this with the dashboard call.
+4. Paginate: `inventory__list_hosts(per_page=10, page=2)` (keep `per_page`) until a page returns fewer than `per_page` hosts
+5. Consult fleet-management.md for grouping
+6. Group by environment (`groups` or `tags` when present); for RHEL version breakdown, call `inventory__get_host_system_profile(host_ids="<uuid>")` per host (one or two UUIDs at a time)
+7. Generate Template 1 output
+8. Offer next steps (CVE analysis, remediation)
 
 ## Example 2: CVE Impact Query
 
@@ -29,10 +30,11 @@
 
 1. Invoke mcp-lightspeed-validator (Step 0) → PARTIAL
 2. Ask user: "Proceed? (yes/no)" → yes
-3. Call `inventory__list_hosts(per_page=10, page=1, tags="insights-client/owner=staging")` (adjust tag string to match your environment), or list all and filter client-side by tag
-4. Paginate through results
-5. Group by tier (hostname patterns)
-6. Generate Template 3 output
+3. Call `inventory__load_inventory_dashboard()` with no arguments. Wait.
+4. Call `inventory__list_hosts(per_page=10, page=1, tags="insights-client/owner=staging")` (adjust tag string to match your environment), or list all and filter client-side by tag. Do not put the tag on the dashboard.
+5. Paginate through results with `per_page=10` and incrementing `page`
+6. Group by tier (hostname patterns)
+7. Generate Template 3 output
 
 ## Example 4: Hostname Lookup
 

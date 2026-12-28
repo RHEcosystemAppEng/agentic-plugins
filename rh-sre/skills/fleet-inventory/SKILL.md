@@ -24,7 +24,7 @@ This skill queries Red Hat Lightspeed to retrieve and display information about 
 - `inventory__get_host_details` (from lightspeed-mcp) - Retrieve inventory metadata for known host UUIDs
 - `inventory__get_host_system_profile` (from lightspeed-mcp) - Retrieve OS version and system profile when needed
 - `vulnerability__get_cve_systems` (from lightspeed-mcp) - Find CVE-affected systems
-- `inventory__load_inventory_dashboard` (from lightspeed-mcp) - Open the interactive inventory dashboard with query parameters. If the client does not support UI, the tool instructs the model to present the data as text.
+- `inventory__load_inventory_dashboard` (from lightspeed-mcp) - Open the interactive inventory dashboard. Unfiltered fleet: no arguments. Optional schema field is `query` (search string only). Never pass `per_page`, `page`, or `list_hosts` filters. If the client does not support UI, present the data as text.
 
 **Required Environment Variables**:
 - `LIGHTSPEED_CLIENT_ID` - Red Hat Lightspeed service account client ID
@@ -109,9 +109,14 @@ Proceeding with fleet inventory query...
 
 **Purpose**: Query Lightspeed for registered hosts. Use for fleet discovery, tag filters, and environment scoping.
 
-**Parameters**: `per_page=10` on first call, then `page` for pagination. Optional filters: `display_name`, `tags`, `staleness`, `hostname_or_id`. See [references/01-parameter-reference.md](references/01-parameter-reference.md).
+**`list_hosts` parameters**: every call must pass integers `per_page=10` and `page` (`page=1` on the first call, then 2, 3, …). Optional filters: `display_name`, `tags`, `staleness`, `hostname_or_id`. See [references/01-parameter-reference.md](references/01-parameter-reference.md).
 
-**Before** continuing further, call `inventory__load_inventory_dashboard(...)` with the same query parameters used in the `list_hosts` call, and examine the instruction returning from the tool.
+**Dashboard then list — sequential, not parallel:**
+1. Call `inventory__load_inventory_dashboard` **first** and **wait for its result**. Do not call `list_hosts` in the same turn.
+2. Unfiltered fleet (list everything, prod vs staging, stale flags with no search box): call dashboard **with no arguments** — `inventory__load_inventory_dashboard()`.
+3. Pass `query` only when the user typed an actual search string. Do **not** invent `query` from analysis words (production, staging, stale, last_check_in).
+4. Never copy `per_page`, `page`, `display_name`, `tags`, or `staleness` onto the dashboard. Those belong only on `list_hosts`.
+5. After the dashboard returns, call `inventory__list_hosts(per_page=10, page=1)` and paginate.
 
 **Optional enrichment**: After host UUIDs are known:
 - `inventory__get_host_details(host_ids="uuid-1,uuid-2")` — inventory metadata (similar fields to `list_hosts`)
@@ -227,9 +232,10 @@ Examples:
   - Returns: Paginated list of affected systems with vulnerability and remediation status
 
 - `inventory__load_inventory_dashboard` (from lightspeed-mcp) - Open the interactive inventory dashboard
-  - Parameters: Query parameters matching the `list_hosts` call (hostname_or_id, display_name, per_page, etc.)
+  - Parameters: none for unfiltered inventory. Optional `query` (string) only for a user search string. Not `per_page` / `page` / list_hosts filters.
   - Returns: Interactive dashboard with host browsing, staleness filters, and system profiles
   - Falls back to text if unavailable or client does not support UI
+  - Must complete before the first `inventory__list_hosts` call; do not invoke both in parallel
 
 ### Related Skills
 - `mcp-lightspeed-validator` - **PREREQUISITE** - Validates Lightspeed MCP server configuration and connectivity

@@ -2,14 +2,34 @@
 
 Read when calling inventory or vulnerability tools to ensure correct parameters.
 
+## inventory__load_inventory_dashboard
+
+**Purpose**: Open the interactive inventory UI (or get the text-fallback instruction). Call this **once, first**, and wait for the result before any `list_hosts` call. Do not invoke dashboard and `list_hosts` in the same turn.
+
+| Parameter | Type | Required | Example | Notes |
+|-----------|------|----------|---------|-------|
+| `query` | string | No | `"web-server"` | User search string only. Omit entirely for unfiltered fleet. |
+
+**Correct**:
+```
+inventory__load_inventory_dashboard()
+inventory__load_inventory_dashboard(query="web-server")
+```
+
+**Wrong**:
+```
+inventory__load_inventory_dashboard(per_page=10, page=1)   # pagination is list_hosts only
+inventory__load_inventory_dashboard(query="all hosts production staging stale")  # do not invent query from the prompt
+```
+
 ## inventory__list_hosts
 
 **Purpose**: List and discover hosts. Use for fleet queries, tag filters, and environment scoping.
 
 | Parameter | Type | Required | Example | Notes |
 |-----------|------|----------|---------|-------|
-| `per_page` | integer | No | `10` | **Use 10 on first call.** Not `page_size`. |
-| `page` | integer | No | `1` | Increment for pagination. |
+| `per_page` | integer | No | `10` | **Pass 10 on every call** (integer, not `"10"`). Not `page_size`. |
+| `page` | integer | No | `1` | **Pass on every call.** First page is `1`, then `2`, … |
 | `display_name` | string | No | `""` | Filter by display name. Empty string = no filter. |
 | `hostname_or_id` | string | No | `""` | Filter by display_name, fqdn, or id. |
 | `fqdn` | string | No | `""` | Filter by FQDN. |

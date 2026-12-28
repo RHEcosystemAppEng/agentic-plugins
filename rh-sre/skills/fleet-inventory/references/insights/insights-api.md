@@ -13,7 +13,8 @@ Fleet discovery and listing use **`inventory__list_hosts`**, not `inventory__get
 
 | User intent | Tool | Key parameters |
 |-------------|------|----------------|
-| List or discover the fleet; filter by tag, name, staleness | `inventory__list_hosts` | `per_page=10` (first call), `page`, `display_name`, `tags`, `staleness` |
+| Open inventory UI / text-fallback instruction (before listing) | `inventory__load_inventory_dashboard` | no args (unfiltered); optional `query` string only |
+| List or discover the fleet; filter by tag, name, staleness | `inventory__list_hosts` | integers `per_page=10` and `page` on **every** call; `display_name`, `tags`, `staleness` |
 | Resolve hostname → UUID | `inventory__find_host_by_name` | `hostname` |
 | Inventory metadata for known host(s) | `inventory__get_host_details` | `host_ids` (comma-separated UUIDs) |
 | OS version / system profile for known host(s) | `inventory__get_host_system_profile` | `host_ids` (one or two UUIDs at a time) |
@@ -33,7 +34,8 @@ All three inventory tools return the same top-level shape:
 
 ## inventory__list_hosts pagination
 
-- **First call**: always use `per_page=10` (integer). The MCP tool description requires this default to avoid performance and context issues.
+- Call `inventory__load_inventory_dashboard()` with no arguments **before** the first `list_hosts`. Wait; do not parallelize.
+- **Every `list_hosts` call**: integers `per_page=10` and `page` (first page is `1`). The MCP tool description requires `per_page=10` to avoid performance and context issues.
 - **Subsequent pages**: increment `page` (`1`, `2`, `3`, …) while keeping the same filters.
 - **Stop condition**: when `count` is less than `per_page`, or `results` is empty.
 
