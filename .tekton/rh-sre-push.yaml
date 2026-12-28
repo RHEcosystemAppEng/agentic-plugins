@@ -24,7 +24,7 @@ spec:
     - name: name
       value: plugin-component-build
     - name: bundle
-      value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/pipeline-plugin-component-build:ffbffc7f163ea50a03737de076c1fc18fe8a95f5@sha256:5b617f15283e25766ac28278f48f2061cb666354ce54a582d83f969908dcd9b0
+      value: quay.io/redhat-user-workloads/ai5-marketplace-tenant/pipeline-plugin-component-build:a887ad93e5c992a69ea9b6c71154881712f6924f@sha256:612c848ef7955693638b2cd64ddcbaad305f9184e60244fd9a18ffaa58bf3836
     - name: kind
       value: pipeline
   params:
@@ -91,8 +91,6 @@ spec:
     value: https://compass.stage.redhat.com
   - name: compass-secret
     value: plugin-pipeline-compass-sec
-  - name: soundcheck-checks
-    value: '{"plugin":["has-support-group"],"skill":[],"mcp":[]}'
   timeouts:
     pipeline: 24h
     tasks: 23h
