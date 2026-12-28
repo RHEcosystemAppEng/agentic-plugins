@@ -9,19 +9,11 @@ model: inherit
 color: cyan
 allowed-tools: list_clusters cluster_info cluster_events cluster_logs_download_url
 metadata:
-  mcp_servers:
-    - openshift-self-managed
-  mcp_tools:
-    - list_clusters
-    - cluster_info
-    - cluster_events
-    - cluster_logs_download_url
-  environment_vars:
-    - OFFLINE_TOKEN
-  destructive: false
-  categories:
-    - cluster-management
-    - monitoring
+  mcp_servers: openshift-self-managed
+  mcp_tools: list_clusters cluster_info cluster_events cluster_logs_download_url
+  environment_vars: OFFLINE_TOKEN
+  destructive: "false"
+  categories: cluster-management monitoring
 ---
 
 # cluster-inventory

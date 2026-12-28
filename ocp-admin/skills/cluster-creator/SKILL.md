@@ -10,10 +10,9 @@ color: green
 allowed-tools: list_versions create_cluster cluster_info set_cluster_vips set_host_role cluster_iso_download_url install_cluster cluster_credentials_download_url cluster_logs_download_url list_static_network_config generate_nmstate_yaml validate_nmstate_yaml alter_static_network_config_nmstate_for_host
 metadata:
   mcp_server: openshift-self-managed
-  mcp_tools_priority: true
-  environment_vars:
-    - OFFLINE_TOKEN
-  destructive: true
+  mcp_tools_priority: "true"
+  environment_vars: OFFLINE_TOKEN
+  destructive: "true"
 ---
 
 # cluster-creator
@@ -156,7 +155,7 @@ Ask: "How to configure networking?" Options: 1) Default (auto CIDRs, DHCP, HA: a
 ### Step 4: Configuration Briefing
 
 
-Display summary: Cluster Name, Type (SNO/HA), Version, Platform, Architecture, Domain, VIPs (if applicable), Networking (DHCP/Static)
+Display summary: Cluster Name, Type (SNO/HA), Version, Platform, Architecture, Domain, VIPs (HA clusters only), Networking (DHCP/Static)
 
 **Reference**: [Examples](references/examples.md)
 
