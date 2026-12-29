@@ -33,7 +33,9 @@ This skill verifies that an AAP (Ansible Automation Platform) job template meets
 
 **CRITICAL**: Before executing, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
 
-**Validation freshness**: Can skip if already validated in this session..
+**Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
+
+**Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -108,7 +110,7 @@ This skill validates against the requirements documented in the `playbook-execut
 
 **Action**: Execute the `/mcp-aap-validator` skill
 
-**Note**: Can skip if validation was performed earlier in this session and succeeded.
+**Note**: Always invoke `/mcp-aap-validator`. Do **not** skip.
 
 **Handle validation result**:
 - **If validation PASSED**: Continue to Phase 1
@@ -122,6 +124,15 @@ This skill validates against the requirements documented in the `playbook-execut
 #### Option A: User Provides Template ID
 
 If user specifies a template ID (e.g., "42" or "template 42"):
+
+**Always first** (even when the ID is known):
+
+**MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
+
+**Parameters**:
+- `page_size`: 10 (integer, no `search`)
+
+Then retrieve:
 
 **MCP Tool**: `job_templates_retrieve` (from aap-mcp-job-management)
 
@@ -140,11 +151,13 @@ If user says "validate my remediation template" or provides a name:
 
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
-**Parameters**:
-- `page_size`: 50
-- `search`: User-provided name or "remediation" (optional)
+**Parameters** (sequential):
 
-**Action**: List templates, let user select by number or ID. If exactly one match, use it. If multiple, present list and ask user to choose.
+1. `job_templates_list(page_size=10)` with **no** `search` (same as Option A baseline).
+2. When the user gave a **name** (not only “validate my template”): **required** follow-up — `job_templates_list(page_size=10, search="<user name>")`. Do not skip the search when a name was provided.
+3. If the user gave **no** name: use the first list only; present matches and ask them to pick by ID or number.
+
+**Action**: If the name search returns zero templates, report that no job template matched and ask for the template ID or exact name in AAP. If exactly one match, call `job_templates_retrieve` for that `id`. If multiple, present the list and ask the user to choose. If the API reports more items than returned (e.g. `count` greater than the page), follow `next` when the tool exposes it, or state that the list may be incomplete before asking for a selection.
 
 ### Phase 2: Validate Required Fields
 
@@ -207,10 +220,13 @@ recommended_checks.append(("Ask Inventory on Launch", template.get("ask_inventor
 
 **MCP Tool**: `inventories_list` (from aap-mcp-inventory-management)
 
-**Parameters**:
-- `page_size`: 100
+**Parameters** — call **twice**, sequentially, and wait between calls:
+1. `inventories_list(page_size=10)`
+2. `inventories_list(page_size=100)`
 
-**Action**: Search results for `id == template["inventory"]`. If found: ✓ Inventory exists. If not found: ⚠ Inventory ID not found (may be permission issue).
+Do not call `projects_playbooks_retrieve`. Integer `page_size` only.
+
+**Action**: Search combined results for `id == template["inventory"]`. If found: ✓ Inventory exists. If not found: ⚠ Inventory ID not found (may be permission issue).
 
 ### Phase 5: Generate Validation Report
 
@@ -299,10 +315,10 @@ This skill performs **read-only validation** only. It does not modify AAP resour
 
 **Skill Response**:
 
-1. Invoke mcp-aap-validator → PASSED
-2. Call `job_templates_retrieve(id="42")` → Get template
+1. Invoke mcp-aap-validator → PASSED (do not skip)
+2. Call `job_templates_list(page_size=10)` then `job_templates_retrieve(id="42")`
 3. Run validation checks
-4. Call `projects_list`, `inventories_list` for context
+4. Call `projects_list(page_size=100)`, then `inventories_list(page_size=10)` and `inventories_list(page_size=100)`
 5. Output report:
 
 ```

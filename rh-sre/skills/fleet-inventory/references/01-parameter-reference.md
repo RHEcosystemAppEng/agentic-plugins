@@ -2,14 +2,34 @@
 
 Read when calling inventory or vulnerability tools to ensure correct parameters.
 
+## inventory__load_inventory_dashboard
+
+**Purpose**: Open the interactive inventory UI (or get the text-fallback instruction). Call this **once, first**, and wait for the result before any `list_hosts` call. Do not invoke dashboard and `list_hosts` in the same turn.
+
+| Parameter | Type | Required | Example | Notes |
+|-----------|------|----------|---------|-------|
+| `query` | string | No | `"web-server"` | User search string only. Omit entirely for unfiltered fleet. |
+
+**Correct**:
+```
+inventory__load_inventory_dashboard()
+inventory__load_inventory_dashboard(query="web-server")
+```
+
+**Wrong**:
+```
+inventory__load_inventory_dashboard(per_page=10, page=1)   # pagination is list_hosts only
+inventory__load_inventory_dashboard(query="all hosts production staging stale")  # do not invent query from the prompt
+```
+
 ## inventory__list_hosts
 
 **Purpose**: List and discover hosts. Use for fleet queries, tag filters, and environment scoping.
 
 | Parameter | Type | Required | Example | Notes |
 |-----------|------|----------|---------|-------|
-| `per_page` | integer | No | `10` | **Use 10 on first call.** Not `page_size`. |
-| `page` | integer | No | `1` | Increment for pagination. |
+| `per_page` | integer | No | `10` | **Pass 10 on every call** (integer, not `"10"`). Not `page_size`. |
+| `page` | integer | No | `1` | **Pass on every call.** First page is `1`, then `2`, … |
 | `display_name` | string | No | `""` | Filter by display name. Empty string = no filter. |
 | `hostname_or_id` | string | No | `""` | Filter by display_name, fqdn, or id. |
 | `fqdn` | string | No | `""` | Filter by FQDN. |
@@ -49,36 +69,37 @@ inventory__find_host_by_name(hostname="web-server-01")
 
 ## inventory__get_host_details
 
-**Purpose**: Retrieve full details for **known** host UUIDs. Not for fleet enumeration.
+**Purpose**: Retrieve full details for one **known** host UUID. Not for fleet enumeration. Call again for additional UUIDs.
 
 | Parameter | Type | Required | Example |
 |-----------|------|----------|---------|
-| `host_ids` | string | Yes | `"uuid-1,uuid-2"` |
+| `host_id` | string | Yes | `"68ce32aa-57da-49b7-8ded-dc4ad54e520a"` |
 
 ```
-inventory__get_host_details(host_ids="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
+inventory__get_host_details(host_id="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
 ```
 
-**Response**: Same envelope as `list_hosts`; host shape is similar (inventory metadata, not guaranteed to include `system_profile`).
+**Response**: Host inventory record similar to `list_hosts` entries (not guaranteed to include `system_profile`).
 
 **Wrong**:
 ```
-inventory__get_host_details()                        # host_ids is required
-inventory__get_host_details(system_id="abc-123")     # Use host_ids
+inventory__get_host_details()                        # host_id is required
+inventory__get_host_details(host_ids="uuid-1,uuid-2")  # Use host_id, one UUID per call
+inventory__get_host_details(system_id="abc-123")     # Use host_id
 inventory__get_host_details(hostname_pattern="web-*")  # Not supported; use list_hosts
 inventory__get_host_details(tags=["production"])     # Not supported; use list_hosts
 ```
 
 ## inventory__get_host_system_profile
 
-**Purpose**: Retrieve OS version and full system profile for **known** host UUIDs. Use when RHEL version distribution or version-based filtering is required.
+**Purpose**: Retrieve OS version and full system profile for one **known** host UUID. Use when RHEL version distribution or version-based filtering is required.
 
 | Parameter | Type | Required | Example | Notes |
 |-----------|------|----------|---------|-------|
-| `host_ids` | string | No | `"uuid-1"` or `"uuid-1,uuid-2"` | Comma-separated UUIDs. **One or two at a time** — MCP warns of very large responses. Default `""`. |
+| `host_id` | string | Yes | `"68ce32aa-..."` | One UUID per call (large response). |
 
 ```
-inventory__get_host_system_profile(host_ids="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
+inventory__get_host_system_profile(host_id="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
 ```
 
 **Response envelope**: `{ total, count, page, per_page, results[] }` (same as `list_hosts`).
@@ -101,23 +122,21 @@ Use `system_profile.operating_system.version` in docs as the canonical name; at 
 | Parameter | Type | Required | Example | Notes |
 |-----------|------|----------|---------|-------|
 | `cve` | string | Yes | `"CVE-2024-1234"` | Required. Not `cve_id`. |
-| `limit` | integer | No | `100` | Records per page (default 10). |
-| `offset` | integer | No | `0` | Pagination offset. |
-| `sort` | string | No | `"-updated"` | Prefix `-` for descending. |
-| `filter_` | string | No | `""` | Full-text filter on system display name. |
 | `system_uuid` | string | No | `"68ce32aa-..."` | Check if a specific system is affected. |
 
 **Correct**:
 ```
-vulnerability__get_cve_systems(cve="CVE-2024-1234", limit=100, offset=0)
+vulnerability__get_cve_systems(cve="CVE-2024-1234")
+vulnerability__get_cve_systems(cve="CVE-2024-1234", system_uuid="68ce32aa-...")
 ```
 
 **Wrong**:
 ```
 vulnerability__get_cve_systems(cve_id="CVE-2024-1234")  # Use cve, not cve_id
+vulnerability__get_cve_systems(cve="...", limit=100, offset=0)  # limit/offset not on this MCP tool
 ```
 
-**Response fields**: affected systems with id, display_name, status, remediation_available; paginate with limit/offset for large result sets.
+**Response fields**: `data[]` of affected systems; `meta.total_items`. If `len(data)` is less than `meta.total_items`, say the listing may be partial.
 
 **Status values**: Vulnerable (patch needed), Patched (no action), Not Affected (exclude)
 

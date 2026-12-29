@@ -21,4 +21,4 @@ verify_after: true
 1. Automation Execution → Templates → Add → Job Template
 2. Fill form; Save
 3. Note template ID from URL or details
-4. Verify via `job_templates_list(search="CVE-ID")`
+4. Verify via `job_templates_list(page_size=10)` then `job_templates_list(page_size=10, search="CVE-ID")`

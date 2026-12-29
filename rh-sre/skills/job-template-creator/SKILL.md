@@ -43,7 +43,9 @@ This skill helps SREs create AAP job templates for executing Ansible playbooks, 
 
 **CRITICAL**: Before executing operations, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
 
-**Validation freshness**: Can skip if already validated in this session..
+**Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
+
+**Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -106,7 +108,7 @@ Create a job template for this remediation playbook. Playbook: [content]. Filena
 
 **Action**: Execute the `/mcp-aap-validator` skill
 
-**Note**: Can skip if validation was performed earlier in this session and succeeded..
+**Note**: Always invoke `/mcp-aap-validator` at the start of this skill. Do **not** skip it.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -150,13 +152,19 @@ Before creating a job template, collect:
 
 ### Phase 3: Verify Prerequisites
 
-**Step 1: List Available Projects**
+**MCP call rules:**
+- Never call `projects_playbooks_retrieve` — this skill lists projects and inventories to guide template setup; it does not fetch playbook file contents from the controller API.
+- Never call launch tools unless the user explicitly approved a test job after verification.
+- Integer `page_size` on every list call (not a string).
+- **New template / setup** (no existing template ID): after validator, `job_templates_list(page_size=10)` with **no** `search`, then `projects_list(page_size=50)` with **no** `search`, then **one** `inventories_list(page_size=10)`.
+- **Verify an existing template** (user already created it, or gave a CVE name / ID): after validator, `job_templates_list(page_size=10)` with no search, then `job_templates_list(page_size=10, search="<CVE or name>")`. Optional `job_templates_retrieve(id="<id>")`. Then **one** `inventories_list(page_size=10)`. Do **not** call `projects_list` on this path.
+
+**Step 1: List Available Projects** (new-template path only)
 
 **MCP Tool**: `projects_list` (from aap-mcp-job-management)
 
 **Parameters**:
-- `page_size`: 50 (retrieve up to 50 projects)
-- `search`: "remediation" (optional - filter by keyword)
+- `page_size`: 50 (integer). Do not add `search` unless the user asked to filter.
 
 **Expected Output**:
 ```json
@@ -181,8 +189,7 @@ Before creating a job template, collect:
 **MCP Tool**: `inventories_list` (from aap-mcp-inventory-management)
 
 **Parameters**:
-- `page_size`: 50
-- `search`: "production" (optional - filter by keyword)
+- `page_size`: 10 (integer). Call **once**. Do not follow with a second `page_size` (50/100) unless the first page is full and you still cannot see the target inventory.
 
 **Expected Output**:
 ```json
@@ -218,8 +225,8 @@ Before creating a job template, collect:
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
 **Parameters**:
-- `search`: "CVE-2025-49794" (search for your template)
-- `page_size`: 10
+- Always first: `page_size`: 10 with **no** `search`
+- Then, when verifying a named CVE template: a **second** call `page_size`: 10 and `search`: the CVE id (e.g. `"CVE-2026-42424"`)
 
 **Expected Output**:
 ```json
@@ -244,6 +251,8 @@ Before creating a job template, collect:
 - ✓ Template status is valid
 
 ### Phase 6: Test Template Execution (Optional)
+
+Do **not** call launch tools during setup or verification Harbor cases. Only if the user explicitly asked to start a test job after the template exists.
 
 **MCP Tool**: `job_templates_launch_retrieve` (from aap-mcp-job-management)
 

@@ -40,55 +40,58 @@ This skill gathers comprehensive system inventory and deployment context for CVE
 
 ## Workflow
 
+### MCP tools this skill may call
+
+Only these two Lightspeed tools, with **schema names**. Do **not** invoke `/mcp-lightspeed-validator`, `/cve-impact`, or any other skill as part of this workflow. Do **not** call `get_mcp_version`, `vulnerability__get_cve`, `inventory__get_host_system_profile`, or `inventory__list_hosts`.
+
 ### 1. Identify Affected Systems
 
-**MCP Tool**: `get_cve_systems` or `vulnerability__get_cve_systems` (from lightspeed-mcp)
+**MCP Tool**: `vulnerability__get_cve_systems` (from lightspeed-mcp)
 
 **Parameters**:
-- `cve_id`: Exact CVE identifier (format: `"CVE-YYYY-NNNNN"`)
-  - Example: `"CVE-2024-1234"`
-- `limit`: Optional number of systems to return (default: all)
-  - Example: `100`
-  - Use for large deployments to paginate results
-- `offset`: Optional pagination offset (default: 0)
-  - Example: `0`
-  - Use with limit for pagination
+- `cve`: Exact CVE identifier (format: `"CVE-YYYY-NNNNN"`). **Not** `cve_id`.
+  - Example: `"CVE-2026-42424"`
 
-**Expected Output**: List of system UUIDs and basic metadata
+Call with **only** `cve=...` before any host-details calls. This MCP tool does not accept `limit`, `offset`, or `cve_id`.
+
+After the response, compare `len(data)` to `meta.total_items`. If they differ, state in the report that the plan covers only the returned subset. Do **not** call `vulnerability__get_cve_systems` again to “page” missing rows.
+
+**Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
+
+**Expected Output**: List of system UUIDs and basic metadata (`data[]` plus `meta.total_items`)
 
 **Example Response**:
 ```json
 {
-  "systems": [
+  "data": [
     {
       "id": "uuid-1",
-      "hostname": "web-server-01",
-      "display_name": "web-server-01.prod.example.com"
+      "attributes": {
+        "display_name": "web-server-01.prod.example.com"
+      }
     },
     {
       "id": "uuid-2",
-      "hostname": "web-server-02",
-      "display_name": "web-server-02.prod.example.com"
+      "attributes": {
+        "display_name": "web-server-02.prod.example.com"
+      }
     }
   ],
-  "total": 2
+  "meta": {
+    "total_items": 2
+  }
 }
 ```
 
 ### 2. Gather Detailed System Information
 
-**MCP Tool**: `get_host_details` or `inventory__get_host_details` (from lightspeed-mcp)
+**MCP Tool**: `inventory__get_host_details` (from lightspeed-mcp)
 
-**Parameters**:
-- `system_id`: UUID of the system to retrieve (from get_cve_systems result)
-  - Example: `"uuid-1"`
-  - Format: UUID string
-- `include_system_profile`: `true` (retrieve complete system profile including packages, services)
-  - Example: `true`
-  - Recommended: Always true for context gathering
-- `include_tags`: Optional boolean to include system tags (default: true)
-  - Example: `true`
-  - Tags provide environment, role, criticality classification
+**Parameters** (schema — these are the **only** arguments):
+- `host_id`: One system UUID string from `vulnerability__get_cve_systems`. **Not** `system_id`, **not** `host_ids`.
+  - Example: `"82be2e22-2222-4222-8222-222222222222"`
+
+Call **once per UUID**, **sequentially** in the order the CVE-systems list returned them. Wait for each result before the next call. Do not pass `include_system_profile` or `include_tags` (not on this tool). Read RHEL version, infrastructure type, and tags from whatever this response contains; if a field is absent, report it unknown — do not call `inventory__get_host_system_profile`.
 
 **Expected Output**: Detailed system profile
 
@@ -389,8 +392,8 @@ When completing context gathering, provide output in this format:
 **User Request**: "Gather context for CVE-2024-1234"
 
 **Skill Response**:
-1. Call `get_cve_systems` → 5 systems affected
-2. Call `get_host_details` for each → All RHEL 8, production web servers
+1. Call `vulnerability__get_cve_systems(cve="CVE-2024-1234")` → 5 systems affected
+2. Call `inventory__get_host_details(host_id="<uuid>")` once per UUID, in list order
 3. Analyze context → All same version, same environment, bare metal
 4. Return simple remediation strategy: "Batch remediation, 5 systems, standard playbook"
 
@@ -399,8 +402,8 @@ When completing context gathering, provide output in this format:
 **User Request**: "Gather context for kernel CVE affecting production environment"
 
 **Skill Response**:
-1. Call `get_cve_systems` → 10 systems affected
-2. Call `get_host_details` → Mixed RHEL 8/9, production environment
+1. Call `vulnerability__get_cve_systems(cve="<CVE>")` → 10 systems affected
+2. Call `inventory__get_host_details(host_id="<uuid>")` for each UUID in order → Mixed RHEL 8/9, production environment
 3. Analyze system types → Mix of bare metal and VMs, high criticality tags
 4. Check reboot requirements → Kernel update requires maintenance window
 5. Return complex strategy: "Rolling update by RHEL version, separate playbooks for RHEL 8 and 9, coordinate maintenance window for critical systems"
@@ -410,8 +413,8 @@ When completing context gathering, provide output in this format:
 **User Request**: "Gather context for CVE affecting dev, staging, and prod"
 
 **Skill Response**:
-1. Call `get_cve_systems` → 20 systems across 3 environments
-2. Call `get_host_details` → Extract environment tags
+1. Call `vulnerability__get_cve_systems(cve="<CVE>")` → 20 systems across 3 environments
+2. Call `inventory__get_host_details(host_id="<uuid>")` for each UUID in order → Extract environment tags
 3. Classify by environment → 3 dev, 5 staging, 12 prod
 4. Determine criticality → Production has critical services
 5. Return staged strategy: "Test on dev (3 systems) → Validate on staging (5 systems) → Deploy to production with approval (12 systems)"
@@ -466,12 +469,12 @@ To improve system classification:
 - `lightspeed-mcp` - Red Hat Lightspeed platform access
 
 ### Required MCP Tools
-- `get_cve_systems` or `vulnerability__get_cve_systems` (from lightspeed-mcp) - List systems affected by CVE
-  - Parameters: cve_id (string, format CVE-YYYY-NNNNN), limit (number, optional), offset (number, optional)
-  - Returns: List of system UUIDs and basic metadata (hostname, display_name)
-- `get_host_details` or `inventory__get_host_details` (from lightspeed-mcp) - Get detailed system information
-  - Parameters: system_id (UUID string), include_system_profile (boolean), include_tags (boolean, optional)
-  - Returns: Complete system profile including RHEL version, infrastructure type, tags, packages, services
+- `vulnerability__get_cve_systems` (from lightspeed-mcp) - List systems affected by CVE
+  - Parameters: `cve` (string, format CVE-YYYY-NNNNN). Not `cve_id`. Optional `system_uuid` to check one system. No `limit` or `offset`.
+  - Returns: Affected system UUIDs and basic metadata
+- `inventory__get_host_details` (from lightspeed-mcp) - Get detailed system information
+  - Parameters: `host_id` (one UUID string per call). Not `system_id` / `host_ids`.
+  - Returns: Inventory record (RHEL/os, infrastructure, tags when present)
 
 ### Related Skills
 - `cve-impact` - Provides CVE severity to inform criticality assessment
@@ -491,6 +494,7 @@ To improve system classification:
 5. **Detect RHEL version mix** - Playbooks must handle multiple versions (conditional dnf/yum logic)
 6. **Consider batch size** - Balance speed vs risk (5-10 systems per batch recommended)
 7. **Plan for rollback** - Always have a backup strategy (snapshots, maintenance windows)
-8. **Use pagination for large fleets** - If get_cve_systems returns 100+ systems, use limit/offset parameters
+8. **Incomplete CVE lists** - After `vulnerability__get_cve_systems`, compare collected systems to `meta.total_items`. If `len(data)` is smaller, say the plan covers only the returned subset. Do not retry with pagination parameters the tool does not expose.
+9. **Stay in scope** - Use only `vulnerability__get_cve_systems` (CVE → affected UUIDs) then `inventory__get_host_details` (inventory context per UUID). Do not invoke `/mcp-lightspeed-validator`, `vulnerability__get_cve`, or `inventory__get_host_system_profile` in this workflow; those steps belong to other skills or duplicate data already returned from `get_host_details`.
 
 
