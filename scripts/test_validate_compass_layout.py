@@ -240,6 +240,41 @@ class TestPluginChildRoster(unittest.TestCase):
         self.assertEqual(names, {"cluster-report"})
 
 
+class TestSystemEdge(unittest.TestCase):
+    def test_spec_system_only_is_valid(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge("p.yaml", {"system": "default/agentic-plugins"}, errors)
+        self.assertEqual(errors, [])
+
+    def test_missing_spec_system_rejected(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge("p.yaml", {}, errors)
+        self.assertTrue(any("spec.system" in e for e in errors))
+
+    def test_redundant_depends_on_system_rejected(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge(
+            "mcps/x.yaml",
+            {
+                "system": "default/agentic-plugins",
+                "dependsOn": ["system:default/agentic-plugins"],
+            },
+            errors,
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("redundant dependsOn", errors[0])
+
+    def test_system_dependency_of_rejected(self) -> None:
+        errors: list[str] = []
+        compass.check_system_manifest(
+            "system.yaml", {"dependencyOf": ["mcpserver:ai5-marketplace/x"]}, errors
+        )
+        self.assertEqual(len(errors), 1)
+        errors = []
+        compass.check_system_manifest("system.yaml", {"owner": "g"}, errors)
+        self.assertEqual(errors, [])
+
+
 class TestMcpHostBuiltins(unittest.TestCase):
     def test_bash_is_ignored_as_host_builtin(self) -> None:
         self.assertIn("Bash", mcp_tools.HOST_BUILTIN_TOOLS)
