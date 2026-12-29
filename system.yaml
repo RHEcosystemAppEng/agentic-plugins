@@ -19,12 +19,3 @@ metadata:
 
 spec:
   owner: group:redhat/ai5-marketplace
-  dependencyOf:
-    - airesource:ai5-marketplace/ocp-admin
-    - airesource:ai5-marketplace/rh-sre
-    - airesource:ai5-marketplace/rh-virt
-    - airesource:ai5-marketplace/rh-basic
-    - mcpserver:ai5-marketplace/ansible-automation-platform
-    - mcpserver:ai5-marketplace/assisted-installer
-    - mcpserver:ai5-marketplace/openshift-mcp-server
-    - mcpserver:ai5-marketplace/lightspeed-mcp

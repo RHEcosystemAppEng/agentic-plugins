@@ -456,8 +456,6 @@ spec:
     - url: https://aap-mcp-server.example.com/security_compliance/mcp
     - url: https://aap-mcp-server.example.com/system_monitoring/mcp
     - url: https://aap-mcp-server.example.com/user_management/mcp
-  dependsOn:
-    - system:default/agentic-plugins
   dependencyOf:
     - airesource:ai5-marketplace/job-template-creator
     - airesource:ai5-marketplace/job-template-remediation-validator

@@ -97,8 +97,6 @@ spec:
         - description: Red Hat offline token for API authentication
           name: OFFLINE_TOKEN
   remotes: []
-  dependsOn:
-    - system:default/agentic-plugins
   dependencyOf:
     - airesource:ai5-marketplace/cluster-creator
     - airesource:ai5-marketplace/cluster-inventory

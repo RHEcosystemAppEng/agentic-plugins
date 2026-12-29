@@ -114,8 +114,7 @@ test -f CLAUDE.md && echo "✓ repo root" || echo "✗ wrong directory"
 1. Create `<plugin>/<plugin>-plugin.yaml` from [assets/plugin-catalog-info.yaml](assets/plugin-catalog-info.yaml) with **`spec.lifecycle: development`** (default for new plugins; confirm with user before raising maturity).
 2. Create `<plugin>/catalog-info.yaml` from [assets/plugin-location.yaml](assets/plugin-location.yaml).
 3. Add `./<plugin>/catalog-info.yaml` to root `catalog-info.yaml`.
-4. Add `airesource:ai5-marketplace/<plugin>` to `system.yaml` `spec.dependencyOf`.
-5. Run **create-collection** for `<plugin>/.catalog/` separately.
+4. Run **create-collection** for `<plugin>/.catalog/` separately.
 
 ### 3. Drift / compliance audit
 
@@ -128,7 +127,7 @@ Run `uv run python scripts/validate_compass_manifests.py` (or `make validate-com
 | MCP inverse | Each skill `mcpserver:` in `dependsOn` → MCP `dependencyOf` includes skill |
 | Skill inverse | Each skill→skill `dependsOn` → target `dependencyOf` includes source |
 | Dangling refs | Every ref resolves to on-disk manifest or documented canonical MCP |
-| Forbidden | No `partOf`/`hasPart` on AiResource/MCPServer; no redundant `dependsOn: system:default/agentic-plugins` on plugins |
+| Forbidden | No `partOf`/`hasPart` on AiResource/MCPServer; no redundant `dependsOn: system:default/agentic-plugins` on plugins or owned MCPs; no `dependencyOf` on `system.yaml` (the System edge comes from `spec.system`) |
 | Namespace | Refs use `ai5-marketplace` except `mcpserver:redhat/*` and `default/agentic-plugins` |
 | Skill docs layout | No `skills/<name>/docs/` (delete after migrate); no `references/references/` nesting; links use `references/...` or `./references/...`, not `docs/...` |
 

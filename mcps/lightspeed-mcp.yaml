@@ -178,8 +178,6 @@ spec:
         - description: Red Hat Lightspeed service account client secret
           name: LIGHTSPEED_CLIENT_SECRET
   remotes: []
-  dependsOn:
-    - system:default/agentic-plugins
   dependencyOf:
     - airesource:ai5-marketplace/rh-sre
     - airesource:ai5-marketplace/cve-impact

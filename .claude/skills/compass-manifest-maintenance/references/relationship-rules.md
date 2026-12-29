@@ -23,9 +23,8 @@ Compass does **not** auto-generate inverse relations for the edges below. Declar
 | Skill | `dependsOn` | Owned MCP | MCP `dependencyOf` skill |
 | Skill | `dependsOn` | Other skill | Other skill `dependencyOf` orchestrator |
 | Plugin | `dependsOn` | Owned MCP | MCP `dependencyOf` plugin |
-| MCP | `dependsOn` | System | System `dependencyOf` MCP |
 
-**Exception:** Plugin and owned MCP → System use `spec.system: default/agentic-plugins`. Compass generates `partOf`/`hasPart` automatically from this field — confirmed live against both `compass.redhat.com` (prod) and `compass.stage.redhat.com` (staging) as of November 2026. Do **not** add `dependsOn: system:default/agentic-plugins` on plugins (redundant).
+**Exception:** Plugin and owned MCP → System use `spec.system: default/agentic-plugins`. Compass generates `partOf`/`hasPart` automatically from this field — confirmed live against both `compass.redhat.com` (prod) and `compass.stage.redhat.com` (staging) as of November 2026. Do **not** add `dependsOn: system:default/agentic-plugins` on plugins or owned MCPs, and do not list them in `system.yaml` `spec.dependencyOf` (both directions are redundant: `spec.system` already yields `partOf`/`hasPart`).
 
 ## What does NOT work for custom kinds
 
@@ -65,8 +64,7 @@ All skills, plugins, and owned MCPs use `metadata.namespace: ai5-marketplace`.
 1. `<plugin>/<plugin>-plugin.yaml`
 2. `<plugin>/catalog-info.yaml`
 3. Root `catalog-info.yaml` — add plugin Location target
-4. `system.yaml` — `dependencyOf` plugin entry
-5. Register owned MCPs in `mcps/` if new (and `mcps/catalog-info.yaml`, `system.yaml` for MCP)
+4. Register owned MCPs in `mcps/` if new (and `mcps/catalog-info.yaml`). Set `spec.system: default/agentic-plugins` on the plugin and MCP; do not edit `system.yaml`
 
 ## Orchestration skill detection
 
