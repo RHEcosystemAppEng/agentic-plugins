@@ -34,13 +34,12 @@ spec:
   categories:
     - <category>
   agents: []
-  skills:
-    - airesource:ai5-marketplace/<skill-name>
-    # Every skill in the plugin. Each skill manifest dependsOn this plugin.
   includes:
-    - entityRef: airesource:ai5-marketplace/<skill-name>
+    - ref: airesource:ai5-marketplace/<skill-name>
       type: skill
-    # Same skill refs as spec.skills. Owned MCPs use type: mcp-server.
+    # Every skill in the plugin (each skill manifest dependsOn this plugin).
+    # Owned MCPs use `ref: mcpserver:ai5-marketplace/<server>` with `type: mcpServer`.
+    # Do not add spec.skills: Compass rejects it together with spec.includes.
   dependsOn:
     # Union of mcpserver refs used by any skill in this plugin (omit if none)
     # - mcpserver:ai5-marketplace/<owned-mcp>
