@@ -23,10 +23,8 @@ license: Apache-2.0
 model: inherit
 color: green
 metadata:
-  environment_vars:
-    - KUBECONFIG
-    - HYPERSHIFT_CONFIG
-  destructive: true
+  environment_vars: KUBECONFIG HYPERSHIFT_CONFIG
+  destructive: "true"
 ---
 
 # /hypershift-cluster Skill

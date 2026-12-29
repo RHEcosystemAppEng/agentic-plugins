@@ -11,10 +11,9 @@ color: cyan
 allowed-tools: Bash configuration_contexts_list resources_get nodes_top resources_list namespaces_list pods_list
 metadata:
   mcp_server: openshift-administration
-  mcp_tools_priority: true
-  environment_vars:
-    - KUBECONFIG
-  destructive: false
+  mcp_tools_priority: "true"
+  environment_vars: KUBECONFIG
+  destructive: "false"
 ---
 
 # cluster-report
