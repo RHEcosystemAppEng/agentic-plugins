@@ -51,29 +51,35 @@ Only these two Lightspeed tools, with **schema names**. Do **not** invoke `/mcp-
 **Parameters**:
 - `cve`: Exact CVE identifier (format: `"CVE-YYYY-NNNNN"`). **Not** `cve_id`.
   - Example: `"CVE-2026-42424"`
-- `limit`: Optional integer page size
-- `offset`: Optional integer pagination offset
 
-Call this **once** before any host-details calls.
+Call with **only** `cve=...` before any host-details calls. Do **not** pass `limit` or `offset` — the bundled schema does not declare them.
 
-**Expected Output**: List of system UUIDs and basic metadata
+After the response, compare `len(data)` to `meta.total_items`. If they differ, state in the report that the plan covers only the returned subset. Do **not** invent a second `vulnerability__get_cve_systems` call.
+
+Write the audit report to `/workspace/output/result.md` (this path, not under `/logs/`).
+
+**Expected Output**: List of system UUIDs and basic metadata (`data[]` plus `meta.total_items`)
 
 **Example Response**:
 ```json
 {
-  "systems": [
+  "data": [
     {
       "id": "uuid-1",
-      "hostname": "web-server-01",
-      "display_name": "web-server-01.prod.example.com"
+      "attributes": {
+        "display_name": "web-server-01.prod.example.com"
+      }
     },
     {
       "id": "uuid-2",
-      "hostname": "web-server-02",
-      "display_name": "web-server-02.prod.example.com"
+      "attributes": {
+        "display_name": "web-server-02.prod.example.com"
+      }
     }
   ],
-  "total": 2
+  "meta": {
+    "total_items": 2
+  }
 }
 ```
 
@@ -488,7 +494,7 @@ To improve system classification:
 5. **Detect RHEL version mix** - Playbooks must handle multiple versions (conditional dnf/yum logic)
 6. **Consider batch size** - Balance speed vs risk (5-10 systems per batch recommended)
 7. **Plan for rollback** - Always have a backup strategy (snapshots, maintenance windows)
-8. **Use pagination for large fleets** - If `vulnerability__get_cve_systems` returns 100+ systems, use integer `limit`/`offset`
+8. **Incomplete CVE lists** - After `vulnerability__get_cve_systems`, compare collected systems to `meta.total_items`. If `len(data)` is smaller, say the plan covers only the returned subset. Do not pass `limit`/`offset` and do not retry the tool; the bundled schema has no paging args.
 9. **Do not add discovery tools** - No validator, no `get_cve`, no `get_host_system_profile`; extras fail the eval contract even when the report is correct
 
 

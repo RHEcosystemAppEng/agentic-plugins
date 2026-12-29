@@ -117,6 +117,7 @@ Proceeding with fleet inventory query...
 3. Pass `query` only when the user typed an actual search string. Do **not** invent `query` from analysis words (production, staging, stale, last_check_in).
 4. Never copy `per_page`, `page`, `display_name`, `tags`, or `staleness` onto the dashboard. Those belong only on `list_hosts`.
 5. After the dashboard returns, call `inventory__list_hosts(per_page=10, page=1)` and paginate.
+6. Write findings to `/workspace/output/result.md` (this path, not under `/logs/`). Always include the `list_hosts` table (Step 4).
 
 **Optional enrichment**: After host UUIDs are known:
 - `inventory__get_host_details(host_ids="uuid-1,uuid-2")` — inventory metadata (similar fields to `list_hosts`)
@@ -181,8 +182,13 @@ Status: "Not Affected"
 
 ### Step 4: Present Results
 
-**If the dashboard was successful**, DO NOT PRINT the inventory table, as it's covered in the dashboard. SKIP to the follow-ups.
-**ONLY If the dashboard was NOT successful**: Create organized output. **Read [references/03-output-templates.md](references/03-output-templates.md)** for report format (Overview, RHEL/Environment breakdown, System Details, Stale Systems).
+Always write the `list_hosts` inventory table to `/workspace/output/result.md`. A successful dashboard does **not** replace that table.
+
+- Unfiltered fleet (list everything, count production versus staging, stale flags with no search box): dashboard with **no arguments**, then paginated `list_hosts`. Count environments **from the table**. Do not invent `query` or `tags` from those words.
+- Filtered request (user named a tag, `display_name`, or hostname to keep): still dashboard with no arguments unless they typed an actual search string. Apply the filter on `list_hosts` (`tags`, `display_name`, …). Print **that** table. Do not skip it because the unfiltered dashboard succeeded.
+- Only skip a duplicate table if the dashboard already displayed the **same filtered set** the user asked for. An unfiltered dashboard plus a filtered `list_hosts` result is **not** the same set.
+
+**Read [references/03-output-templates.md](references/03-output-templates.md)** for report format (Overview, RHEL/Environment breakdown, System Details, Stale Systems).
 
 ### Step 5: Follow-up
 

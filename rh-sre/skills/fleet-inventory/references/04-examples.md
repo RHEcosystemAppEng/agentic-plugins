@@ -30,11 +30,12 @@
 
 1. Invoke mcp-lightspeed-validator (Step 0) → PARTIAL
 2. Ask user: "Proceed? (yes/no)" → yes
-3. Call `inventory__load_inventory_dashboard()` with no arguments. Wait.
+3. Call `inventory__load_inventory_dashboard()` with no arguments. Wait. Do **not** invent `query=staging`.
 4. Call `inventory__list_hosts(per_page=10, page=1, tags="insights-client/owner=staging")` (adjust tag string to match your environment), or list all and filter client-side by tag. Do not put the tag on the dashboard.
 5. Paginate through results with `per_page=10` and incrementing `page`
-6. Group by tier (hostname patterns)
-7. Generate Template 3 output
+6. Write the **filtered** `list_hosts` table to `/workspace/output/result.md`. Do not skip it because the unfiltered dashboard succeeded.
+7. Group by tier (hostname patterns)
+8. Generate Template 3 output
 
 ## Example 4: Hostname Lookup
 

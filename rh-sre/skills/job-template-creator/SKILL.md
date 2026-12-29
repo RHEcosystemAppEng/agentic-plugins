@@ -45,6 +45,8 @@ This skill helps SREs create AAP job templates for executing Ansible playbooks, 
 
 **Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
 
+**Audit report**: Write findings to `/workspace/output/result.md` (this path, not under `/logs/`).
+
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
 **Handle validation result**:
