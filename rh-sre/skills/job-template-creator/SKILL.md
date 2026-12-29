@@ -45,7 +45,7 @@ This skill helps SREs create AAP job templates for executing Ansible playbooks, 
 
 **Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
 
-**Audit report**: Write findings to `/workspace/output/result.md` (this path, not under `/logs/`).
+**Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -152,8 +152,8 @@ Before creating a job template, collect:
 
 ### Phase 3: Verify Prerequisites
 
-**MCP call rules (eval contract):**
-- Never call `projects_playbooks_retrieve` (no fixture; it fails `workflow_contract`).
+**MCP call rules:**
+- Never call `projects_playbooks_retrieve` — this skill lists projects and inventories to guide template setup; it does not fetch playbook file contents from the controller API.
 - Never call launch tools unless the user explicitly approved a test job after verification.
 - Integer `page_size` on every list call (not a string).
 - **New template / setup** (no existing template ID): after validator, `job_templates_list(page_size=10)` with **no** `search`, then `projects_list(page_size=50)` with **no** `search`, then **one** `inventories_list(page_size=10)`.

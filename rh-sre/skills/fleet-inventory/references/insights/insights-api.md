@@ -16,9 +16,9 @@ Fleet discovery and listing use **`inventory__list_hosts`**, not `inventory__get
 | Open inventory UI / text-fallback instruction (before listing) | `inventory__load_inventory_dashboard` | no args (unfiltered); optional `query` string only |
 | List or discover the fleet; filter by tag, name, staleness | `inventory__list_hosts` | integers `per_page=10` and `page` on **every** call; `display_name`, `tags`, `staleness` |
 | Resolve hostname → UUID | `inventory__find_host_by_name` | `hostname` |
-| Inventory metadata for known host(s) | `inventory__get_host_details` | `host_ids` (comma-separated UUIDs) |
-| OS version / system profile for known host(s) | `inventory__get_host_system_profile` | `host_ids` (one or two UUIDs at a time) |
-| Systems affected by a CVE | `vulnerability__get_cve_systems` | `cve`, `limit`, `offset`; optional `system_uuid` |
+| Inventory metadata for a known host | `inventory__get_host_details` | `host_id` (one UUID per call) |
+| OS version / system profile for a known host | `inventory__get_host_system_profile` | `host_id` (one UUID per call) |
+| Systems affected by a CVE | `vulnerability__get_cve_systems` | `cve`; optional `system_uuid` |
 
 ## Response envelope (list_hosts, get_host_details, get_host_system_profile)
 
@@ -68,7 +68,7 @@ Extract from each `results[]` host record:
 When the user asks for RHEL version distribution or version-based filtering, call:
 
 ```
-inventory__get_host_system_profile(host_ids="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
+inventory__get_host_system_profile(host_id="68ce32aa-57da-49b7-8ded-dc4ad54e520a")
 ```
 
 Use **one or two UUIDs at a time** — responses are large.
@@ -85,10 +85,10 @@ Example live shape: `"operating_system": {"name": "RHEL", "major": 10, "minor": 
 Use `vulnerability__get_cve_systems` with parameter **`cve`** (not `cve_id`):
 
 ```
-vulnerability__get_cve_systems(cve="CVE-2024-1234", limit=100, offset=0)
+vulnerability__get_cve_systems(cve="CVE-2024-1234")
 ```
 
-Paginate with `offset += limit` until the page returns fewer records than `limit`.
+Compare `len(data)` to `meta.total_items` in the response. If they differ, note that the listing may be partial.
 
 ## Related references
 

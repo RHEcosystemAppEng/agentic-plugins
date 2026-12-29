@@ -52,11 +52,11 @@ Only these two Lightspeed tools, with **schema names**. Do **not** invoke `/mcp-
 - `cve`: Exact CVE identifier (format: `"CVE-YYYY-NNNNN"`). **Not** `cve_id`.
   - Example: `"CVE-2026-42424"`
 
-Call with **only** `cve=...` before any host-details calls. Do **not** pass `limit` or `offset` — the bundled schema does not declare them.
+Call with **only** `cve=...` before any host-details calls. This MCP tool does not accept `limit`, `offset`, or `cve_id`.
 
-After the response, compare `len(data)` to `meta.total_items`. If they differ, state in the report that the plan covers only the returned subset. Do **not** invent a second `vulnerability__get_cve_systems` call.
+After the response, compare `len(data)` to `meta.total_items`. If they differ, state in the report that the plan covers only the returned subset. Do **not** call `vulnerability__get_cve_systems` again to “page” missing rows.
 
-Write the audit report to `/workspace/output/result.md` (this path, not under `/logs/`).
+**Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 
 **Expected Output**: List of system UUIDs and basic metadata (`data[]` plus `meta.total_items`)
 
@@ -470,7 +470,7 @@ To improve system classification:
 
 ### Required MCP Tools
 - `vulnerability__get_cve_systems` (from lightspeed-mcp) - List systems affected by CVE
-  - Parameters: `cve` (string, format CVE-YYYY-NNNNN). Not `cve_id`. No `limit` or `offset` (bundled schema).
+  - Parameters: `cve` (string, format CVE-YYYY-NNNNN). Not `cve_id`. Optional `system_uuid` to check one system. No `limit` or `offset`.
   - Returns: Affected system UUIDs and basic metadata
 - `inventory__get_host_details` (from lightspeed-mcp) - Get detailed system information
   - Parameters: `host_id` (one UUID string per call). Not `system_id` / `host_ids`.
@@ -494,7 +494,7 @@ To improve system classification:
 5. **Detect RHEL version mix** - Playbooks must handle multiple versions (conditional dnf/yum logic)
 6. **Consider batch size** - Balance speed vs risk (5-10 systems per batch recommended)
 7. **Plan for rollback** - Always have a backup strategy (snapshots, maintenance windows)
-8. **Incomplete CVE lists** - After `vulnerability__get_cve_systems`, compare collected systems to `meta.total_items`. If `len(data)` is smaller, say the plan covers only the returned subset. Do not pass `limit`/`offset` and do not retry the tool; the bundled schema has no paging args.
-9. **Do not add discovery tools** - No validator, no `get_cve`, no `get_host_system_profile`; extras fail the eval contract even when the report is correct
+8. **Incomplete CVE lists** - After `vulnerability__get_cve_systems`, compare collected systems to `meta.total_items`. If `len(data)` is smaller, say the plan covers only the returned subset. Do not retry with pagination parameters the tool does not expose.
+9. **Stay in scope** - Use only `vulnerability__get_cve_systems` (CVE → affected UUIDs) then `inventory__get_host_details` (inventory context per UUID). Do not invoke `/mcp-lightspeed-validator`, `vulnerability__get_cve`, or `inventory__get_host_system_profile` in this workflow; those steps belong to other skills or duplicate data already returned from `get_host_details`.
 
 

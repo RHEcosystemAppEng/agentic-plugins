@@ -117,11 +117,11 @@ Proceeding with fleet inventory query...
 3. Pass `query` only when the user typed an actual search string. Do **not** invent `query` from analysis words (production, staging, stale, last_check_in).
 4. Never copy `per_page`, `page`, `display_name`, `tags`, or `staleness` onto the dashboard. Those belong only on `list_hosts`.
 5. After the dashboard returns, call `inventory__list_hosts(per_page=10, page=1)` and paginate.
-6. Write findings to `/workspace/output/result.md` (this path, not under `/logs/`). Always include the `list_hosts` table (Step 4).
+6. **Audit report**: If `/workspace/output` exists, write findings to `/workspace/output/result.md`; otherwise deliver in chat or a user path. Always include the `list_hosts` table (Step 4).
 
-**Optional enrichment**: After host UUIDs are known:
-- `inventory__get_host_details(host_ids="uuid-1,uuid-2")` — inventory metadata (similar fields to `list_hosts`)
-- `inventory__get_host_system_profile(host_ids="uuid-1")` — OS version and system profile when RHEL version is required (one or two UUIDs at a time; large response)
+**Optional enrichment**: After host UUIDs are known, call **one UUID per request** (`host_id`, not `host_ids`):
+- `inventory__get_host_details(host_id="<uuid>")` — inventory metadata (similar fields to `list_hosts`)
+- `inventory__get_host_system_profile(host_id="<uuid>")` — OS version and system profile when RHEL version is required (large response; repeat per host)
 - `inventory__find_host_by_name(hostname="...")` — resolve a hostname to a UUID
 
 **Verification Checklist**:
@@ -157,7 +157,7 @@ Apply user-requested filters and grouping. See [references/01-parameter-referenc
 
 **Purpose**: Find systems affected by specific CVEs
 
-**Parameters**: `cve` (CVE-YYYY-NNNNN, uppercase). Paginate with `limit` and `offset`. See [references/01-parameter-reference.md](references/01-parameter-reference.md).
+**Parameters**: `cve` (CVE-YYYY-NNNNN, uppercase). Optional `system_uuid` to scope to one system. Compare `len(data)` to `meta.total_items` when reporting counts. See [references/01-parameter-reference.md](references/01-parameter-reference.md).
 
 **Verification Checklist**:
 - ✓ CVE ID matches request exactly
@@ -182,7 +182,7 @@ Status: "Not Affected"
 
 ### Step 4: Present Results
 
-Always write the `list_hosts` inventory table to `/workspace/output/result.md`. A successful dashboard does **not** replace that table.
+Always include the `list_hosts` inventory table in the audit report (write to `/workspace/output/result.md` when that directory exists). A successful dashboard does **not** replace that table.
 
 - Unfiltered fleet (list everything, count production versus staging, stale flags with no search box): dashboard with **no arguments**, then paginated `list_hosts`. Count environments **from the table**. Do not invent `query` or `tags` from those words.
 - Filtered request (user named a tag, `display_name`, or hostname to keep): still dashboard with no arguments unless they typed an actual search string. Apply the filter on `list_hosts` (`tags`, `display_name`, …). Print **that** table. Do not skip it because the unfiltered dashboard succeeded.
@@ -225,17 +225,17 @@ Examples:
   - Parameters: `hostname` (required)
   - Returns: Host record with UUID
 
-- `inventory__get_host_details` (from lightspeed-mcp) - Retrieve inventory metadata for known host UUIDs
-  - Parameters: `host_ids` (required, comma-separated UUID string)
-  - Returns: Same pagination wrapper; host records similar to `list_hosts` (not guaranteed to include `system_profile`)
+- `inventory__get_host_details` (from lightspeed-mcp) - Retrieve inventory metadata for a known host UUID
+  - Parameters: `host_id` (one UUID string per call). Not `host_ids`.
+  - Returns: Host inventory record similar to `list_hosts` entries (not guaranteed to include `system_profile`)
 
 - `inventory__get_host_system_profile` (from lightspeed-mcp) - Retrieve OS version and system profile
-  - Parameters: `host_ids` (comma-separated; one or two UUIDs at a time)
+  - Parameters: `host_id` (one UUID per call)
   - Returns: `system_profile` with `operating_system` (name, major, minor), `os_release`, packages, services
 
 - `vulnerability__get_cve_systems` (from lightspeed-mcp) - Find systems affected by specific CVEs
-  - Parameters: `cve` (string, format: CVE-YYYY-NNNNN), `limit`, `offset`
-  - Returns: Paginated list of affected systems with vulnerability and remediation status
+  - Parameters: `cve` (string, format: CVE-YYYY-NNNNN). Optional `system_uuid`.
+  - Returns: `data[]` of affected systems with `meta.total_items`
 
 - `inventory__load_inventory_dashboard` (from lightspeed-mcp) - Open the interactive inventory dashboard
   - Parameters: none for unfiltered inventory. Optional `query` (string) only for a user search string. Not `per_page` / `page` / list_hosts filters.
