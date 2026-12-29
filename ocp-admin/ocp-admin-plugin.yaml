@@ -54,9 +54,7 @@ spec:
     - administration
   agents: []
   license: Apache-2.0
-  attribution:
-    provider: Red Hat
-    author: Red Hat Ecosystem Engineering
+  attribution: Red Hat Ecosystem Engineering
   personas:
     - OpenShift Administrator
     - Security Engineer
@@ -64,64 +62,54 @@ spec:
   support:
     ownerEmail: eco-engineering@redhat.com
   sampleWorkflows:
-    - name: Assisted install then verify
-      description: |
-        User: "Create an HA cluster on bare metal and tell me when it is ready"
-        - `/cluster-creator` walks prerequisites, manifests, and installation monitoring with approvals at critical steps
-        - `/cluster-inventory` confirms version and state once the API shows the new cluster
-    - name: Fleet visibility
-      description: |
-        User: "List everything in my Red Hat account and flag stale check-ins"
-        - `/cluster-inventory` returns self-managed clusters with metadata for triage
-    - name: Multi-cluster health
-      description: |
-        User: "Summarize node and pod health for every OpenShift context in my kubeconfig"
-        - `/cluster-report` skips non-OpenShift contexts and aggregates signals for operators
-    - name: Container CVE validation
-      description: |
-        User: "Is CVE-2024-45490 a real issue in registry.redhat.io/ubi9/ubi:latest?"
-        - `/container-cve-validator` extracts SBOM, checks VEX, confirms true/false positive with remediation
-    - name: CoreOS vulnerability check
-      description: |
-        User: "Does CVE-2025-61726 affect CoreOS in OCP 4.20.16?"
-        - `/coreos-cve-validator` extracts RPMs, finds affected package, checks VEX under OCP and RHEL EUS CPEs
-    - name: Zero Trust NetworkPolicy design
-      description: |
-        User: "Create NetworkPolicies for the qtodo namespace following Zero Trust"
-        - `/network-policy-architect` maps communication flows, drafts per-pod rules, verifies on live cluster with temporary apply-and-verify
-  skills:
-    - airesource:ai5-marketplace/cluster-creator
-    - airesource:ai5-marketplace/cluster-inventory
-    - airesource:ai5-marketplace/cluster-report
-    - airesource:ai5-marketplace/container-cve-validator
-    - airesource:ai5-marketplace/coreos-cve-validator
-    - airesource:ai5-marketplace/cve-recon
-    - airesource:ai5-marketplace/hypershift-cluster
-    - airesource:ai5-marketplace/image-inspect
-    - airesource:ai5-marketplace/network-policy-architect
+    - |
+      Assisted install then verify
+      User: "Create an HA cluster on bare metal and tell me when it is ready"
+      - `/cluster-creator` walks prerequisites, manifests, and installation monitoring with approvals at critical steps
+      - `/cluster-inventory` confirms version and state once the API shows the new cluster
+    - |
+      Fleet visibility
+      User: "List everything in my Red Hat account and flag stale check-ins"
+      - `/cluster-inventory` returns self-managed clusters with metadata for triage
+    - |
+      Multi-cluster health
+      User: "Summarize node and pod health for every OpenShift context in my kubeconfig"
+      - `/cluster-report` skips non-OpenShift contexts and aggregates signals for operators
+    - |
+      Container CVE validation
+      User: "Is CVE-2024-45490 a real issue in registry.redhat.io/ubi9/ubi:latest?"
+      - `/container-cve-validator` extracts SBOM, checks VEX, confirms true/false positive with remediation
+    - |
+      CoreOS vulnerability check
+      User: "Does CVE-2025-61726 affect CoreOS in OCP 4.20.16?"
+      - `/coreos-cve-validator` extracts RPMs, finds affected package, checks VEX under OCP and RHEL EUS CPEs
+    - |
+      Zero Trust NetworkPolicy design
+      User: "Create NetworkPolicies for the qtodo namespace following Zero Trust"
+      - `/network-policy-architect` maps communication flows, drafts per-pod rules, verifies on live cluster with temporary apply-and-verify
   includes:
-    - entityRef: airesource:ai5-marketplace/cluster-creator
+    - ref: airesource:ai5-marketplace/cluster-creator
       type: skill
-    - entityRef: airesource:ai5-marketplace/cluster-inventory
+    - ref: airesource:ai5-marketplace/cluster-inventory
       type: skill
-    - entityRef: airesource:ai5-marketplace/cluster-report
+    - ref: airesource:ai5-marketplace/cluster-report
       type: skill
-    - entityRef: airesource:ai5-marketplace/container-cve-validator
+    - ref: airesource:ai5-marketplace/container-cve-validator
       type: skill
-    - entityRef: airesource:ai5-marketplace/coreos-cve-validator
+    - ref: airesource:ai5-marketplace/coreos-cve-validator
       type: skill
-    - entityRef: airesource:ai5-marketplace/cve-recon
+    - ref: airesource:ai5-marketplace/cve-recon
       type: skill
-    - entityRef: airesource:ai5-marketplace/hypershift-cluster
+    - ref: airesource:ai5-marketplace/hypershift-cluster
       type: skill
-    - entityRef: airesource:ai5-marketplace/image-inspect
+    - ref: airesource:ai5-marketplace/image-inspect
       type: skill
-    - entityRef: airesource:ai5-marketplace/network-policy-architect
+    - ref: airesource:ai5-marketplace/network-policy-architect
       type: skill
-    - entityRef: mcpserver:ai5-marketplace/assisted-installer
-      type: mcp-server
-    - entityRef: mcpserver:ai5-marketplace/openshift-mcp-server
-      type: mcp-server
+    - ref: mcpserver:ai5-marketplace/assisted-installer
+      type: mcpServer
+    - ref: mcpserver:ai5-marketplace/openshift-mcp-server
+      type: mcpServer
   dependsOn:
     - mcpserver:ai5-marketplace/assisted-installer
     - mcpserver:ai5-marketplace/openshift-mcp-server

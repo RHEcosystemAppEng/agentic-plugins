@@ -53,50 +53,41 @@ spec:
     - support
   agents: []
   license: Apache-2.0
-  attribution:
-    provider: Red Hat
-    author: Red Hat Ecosystem Engineering
+  attribution: Red Hat Ecosystem Engineering
   personas:
     - IT Professional
     - Red Hat Customer
   support:
     ownerEmail: eco-engineering@redhat.com
   sampleWorkflows:
-    - name: CVE triage
-      description: |
-        User: "What is CVE-2024-1234 and how urgent is it?"
-        - red-hat-cve-explainer looks up severity and advisory, recommends action
-    - name: Opening a support case
-      description: |
-        User: "My production RHEL cluster is partially down. What severity should I file?"
-        - red-hat-support-severity maps situation to Sev 2, explains SLA and 24x7 coverage
-        User: "What diagnostic data should I attach to the case?"
-        - red-hat-diagnostics provides sos report commands and upload instructions
-    - name: Lifecycle check before an upgrade decision
-      description: |
-        User: "Is RHEL 8.8 still receiving security patches?"
-        - red-hat-product-lifecycle reports current phase, dates, and what updates are provided
-        User: "When do I need to upgrade or move to EUS?"
-        - red-hat-product-lifecycle explains EUS options and recommends upgrade timeline
-  skills:
-    - airesource:ai5-marketplace/red-hat-cve-explainer
-    - airesource:ai5-marketplace/red-hat-diagnostics
-    - airesource:ai5-marketplace/red-hat-get-started
-    - airesource:ai5-marketplace/red-hat-product-lifecycle
-    - airesource:ai5-marketplace/red-hat-security-mcp-setup
-    - airesource:ai5-marketplace/red-hat-support-severity
+    - |
+      CVE triage
+      User: "What is CVE-2024-1234 and how urgent is it?"
+      - red-hat-cve-explainer looks up severity and advisory, recommends action
+    - |
+      Opening a support case
+      User: "My production RHEL cluster is partially down. What severity should I file?"
+      - red-hat-support-severity maps situation to Sev 2, explains SLA and 24x7 coverage
+      User: "What diagnostic data should I attach to the case?"
+      - red-hat-diagnostics provides sos report commands and upload instructions
+    - |
+      Lifecycle check before an upgrade decision
+      User: "Is RHEL 8.8 still receiving security patches?"
+      - red-hat-product-lifecycle reports current phase, dates, and what updates are provided
+      User: "When do I need to upgrade or move to EUS?"
+      - red-hat-product-lifecycle explains EUS options and recommends upgrade timeline
   includes:
-    - entityRef: airesource:ai5-marketplace/red-hat-cve-explainer
+    - ref: airesource:ai5-marketplace/red-hat-cve-explainer
       type: skill
-    - entityRef: airesource:ai5-marketplace/red-hat-diagnostics
+    - ref: airesource:ai5-marketplace/red-hat-diagnostics
       type: skill
-    - entityRef: airesource:ai5-marketplace/red-hat-get-started
+    - ref: airesource:ai5-marketplace/red-hat-get-started
       type: skill
-    - entityRef: airesource:ai5-marketplace/red-hat-product-lifecycle
+    - ref: airesource:ai5-marketplace/red-hat-product-lifecycle
       type: skill
-    - entityRef: airesource:ai5-marketplace/red-hat-security-mcp-setup
+    - ref: airesource:ai5-marketplace/red-hat-security-mcp-setup
       type: skill
-    - entityRef: airesource:ai5-marketplace/red-hat-support-severity
+    - ref: airesource:ai5-marketplace/red-hat-support-severity
       type: skill
   dependsOn:
     - mcpserver:redhat/security-mcp-server
