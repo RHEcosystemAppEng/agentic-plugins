@@ -470,7 +470,7 @@ To improve system classification:
 
 ### Required MCP Tools
 - `vulnerability__get_cve_systems` (from lightspeed-mcp) - List systems affected by CVE
-  - Parameters: `cve` (string, format CVE-YYYY-NNNNN). Optional `limit`, `offset`. Not `cve_id`.
+  - Parameters: `cve` (string, format CVE-YYYY-NNNNN). Not `cve_id`. No `limit` or `offset` (bundled schema).
   - Returns: Affected system UUIDs and basic metadata
 - `inventory__get_host_details` (from lightspeed-mcp) - Get detailed system information
   - Parameters: `host_id` (one UUID string per call). Not `system_id` / `host_ids`.

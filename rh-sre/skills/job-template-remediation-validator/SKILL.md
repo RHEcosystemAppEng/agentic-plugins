@@ -151,11 +151,13 @@ If user says "validate my remediation template" or provides a name:
 
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
-**Parameters**:
-- First call: `page_size`: 10 (integer, no `search`)
-- Optional second call: `page_size`: 10 and `search`: user-provided name or `"remediation"`
+**Parameters** (sequential):
 
-**Action**: List templates, let user select by number or ID. If exactly one match, use it. If multiple, present list and ask user to choose.
+1. `job_templates_list(page_size=10)` with **no** `search` (same as Option A baseline).
+2. When the user gave a **name** (not only “validate my template”): **required** follow-up — `job_templates_list(page_size=10, search="<user name>")`. Do not skip the search when a name was provided.
+3. If the user gave **no** name: use the first list only; present matches and ask them to pick by ID or number.
+
+**Action**: If the name search returns zero templates, report that no job template matched and ask for the template ID or exact name in AAP. If exactly one match, call `job_templates_retrieve` for that `id`. If multiple, present the list and ask the user to choose. If the API reports more items than returned (e.g. `count` greater than the page), follow `next` when the tool exposes it, or state that the list may be incomplete before asking for a selection.
 
 ### Phase 2: Validate Required Fields
 
