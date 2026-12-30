@@ -103,7 +103,7 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Gate re-query (mandatory)**: The Step 2 validation must call `vulnerability__get_cve(cve_id="<CVE-ID>")` again through the API, even though Step 1 already fetched the CVE — the gate decision needs a fresh query. If `/cve-validation` wants to rely on in-context data, instruct it to re-query anyway.
 
-**Continuation re-check**: When the run continues toward remediation — the gate passed, or the user explicitly chose to continue at the not-remediatable prompt below — call `vulnerability__get_cve_systems(cve="<CVE-ID>")` again **immediately after the Step 2 gate — before invoking `/system-context`** — to confirm the affected-systems list. This is the last `get_cve_systems` call of the run. The not-remediatable outcome is decided by the Remediatable Gate below; do not start AAP discovery during Steps 1–4 either way.
+**Continuation re-check**: When the run continues toward remediation — the gate passed, or the user explicitly chose to continue at the not-remediatable prompt below — call `vulnerability__get_cve_systems(cve="<CVE-ID>")` again **immediately after the Step 2 gate — before invoking `/system-context`**. Do not skip this call and do not reuse the Step 1 list — the gate decision needs a fresh affected-systems confirmation. This is the last `get_cve_systems` call for that CVE before execution; in a batch run keep each CVE's list separate for its own Step 3 and Step 4 work. (`/remediation-verifier` at Step 6 may query it again after the run.) The not-remediatable outcome is decided by the Remediatable Gate below; do not start AAP discovery during Steps 1–4 either way.
 
 **Scope**: During Steps 1–4 do not call AAP tools (`job_templates_list`, `job_templates_retrieve`, `projects_list`, `inventories_list`, `hosts_list`) — AAP execution tools belong to Step 5.
 
@@ -144,6 +144,8 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Expected**: Ansible playbook from Red Hat Lightspeed (returned AS IS by playbook-generator—no modifications). Present to user. **The playbook-generator ONLY GENERATES**—it does NOT execute. After presenting the playbook, present the Remediation Plan for user validation (see below).
 
+**Per-system generation**: `remediations__create_vuln_playbook` accepts a single `system_uuid` per call, so with multiple target systems Lightspeed returns one playbook per system — keep each playbook paired with its target system's UUID.
+
 ### Remediation Plan (User Validation) — MANDATORY before Step 5
 
 **When**: After Step 4 completes. **Do NOT proceed to Step 5 until the user validates the plan.**
@@ -178,6 +180,8 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 **Git Flow path**: When playbook-executor performs Git Flow (write playbook to repo), it MUST use the absolute path for the Write tool: `<user_provided_repo_path>/playbooks/remediation/<filename>`. Never use a relative path like `test-aap-project/playbooks/...`—that causes "Error writing file" when the repo is outside the workspace.
 
 **Expected**: playbook-executor validates AAP, matches templates, offers dry-run, executes on approval, streams progress, generates report. **Validates job log for CVE handling**—confirms from stdout that the playbook addressed the target CVE(s); reports ✓ confirmation or ⚠️ warning if no evidence found. After success, suggest verification with `/remediation-verifier`.
+
+**Multiple playbooks**: when Step 4 produced one playbook per system, invoke `/playbook-executor` once per playbook, passing that playbook's file and content with **its own** target system only — never pair one playbook's content with another system or with the full target list. Report each job's result separately in the Remediation Summary.
 
 ### Step 6: Verify Deployment (Optional)
 
