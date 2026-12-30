@@ -52,62 +52,49 @@ spec:
     - vm-lifecycle
   agents: []
   license: Apache-2.0
-  attribution:
-    provider: Red Hat
-    author: Red Hat Ecosystem Engineering
+  attribution: Red Hat Ecosystem Engineering
   personas:
     - Red Hat platform engineer
   support:
     ownerEmail: eco-engineering@redhat.com
   sampleWorkflows:
-    - name: Create and verify VM
-      description: |
-        User: "Create a small RHEL VM in my team namespace"
-        - `/vm-create` resolves instance type and OS and applies the VirtualMachine spec with approval
-        - `/vm-inventory` confirms the VM is running with expected resources
-    - name: Snapshot before change
-      description: |
-        User: "Snapshot database-vm before the maintenance window"
-        - `/vm-snapshot-create` validates storage class and guest agent readiness
-        - `/vm-lifecycle-manager` stops the VM if the restore path requires it later
-    - name: Maintenance drain
-      description: |
-        User: "Drain worker-04 and move VMs safely"
-        - `/vm-rebalance` plans migrations for load or node maintenance
-        - `/vm-inventory` verifies placement after moves complete
-  skills:
-    - airesource:ai5-marketplace/vm-clone
-    - airesource:ai5-marketplace/vm-create
-    - airesource:ai5-marketplace/vm-delete
-    - airesource:ai5-marketplace/vm-inventory
-    - airesource:ai5-marketplace/vm-lifecycle-manager
-    - airesource:ai5-marketplace/vm-rebalance
-    - airesource:ai5-marketplace/vm-snapshot-create
-    - airesource:ai5-marketplace/vm-snapshot-delete
-    - airesource:ai5-marketplace/vm-snapshot-list
-    - airesource:ai5-marketplace/vm-snapshot-restore
+    - |
+      Create and verify VM
+      User: "Create a small RHEL VM in my team namespace"
+      - `/vm-create` resolves instance type and OS and applies the VirtualMachine spec with approval
+      - `/vm-inventory` confirms the VM is running with expected resources
+    - |
+      Snapshot before change
+      User: "Snapshot database-vm before the maintenance window"
+      - `/vm-snapshot-create` validates storage class and guest agent readiness
+      - `/vm-lifecycle-manager` stops the VM if the restore path requires it later
+    - |
+      Maintenance drain
+      User: "Drain worker-04 and move VMs safely"
+      - `/vm-rebalance` plans migrations for load or node maintenance
+      - `/vm-inventory` verifies placement after moves complete
   includes:
-    - entityRef: airesource:ai5-marketplace/vm-clone
+    - ref: airesource:ai5-marketplace/vm-clone
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-create
+    - ref: airesource:ai5-marketplace/vm-create
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-delete
+    - ref: airesource:ai5-marketplace/vm-delete
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-inventory
+    - ref: airesource:ai5-marketplace/vm-inventory
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-lifecycle-manager
+    - ref: airesource:ai5-marketplace/vm-lifecycle-manager
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-rebalance
+    - ref: airesource:ai5-marketplace/vm-rebalance
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-snapshot-create
+    - ref: airesource:ai5-marketplace/vm-snapshot-create
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-snapshot-delete
+    - ref: airesource:ai5-marketplace/vm-snapshot-delete
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-snapshot-list
+    - ref: airesource:ai5-marketplace/vm-snapshot-list
       type: skill
-    - entityRef: airesource:ai5-marketplace/vm-snapshot-restore
+    - ref: airesource:ai5-marketplace/vm-snapshot-restore
       type: skill
-    - entityRef: mcpserver:ai5-marketplace/openshift-mcp-server
-      type: mcp-server
+    - ref: mcpserver:ai5-marketplace/openshift-mcp-server
+      type: mcpServer
   dependsOn:
     - mcpserver:ai5-marketplace/openshift-mcp-server

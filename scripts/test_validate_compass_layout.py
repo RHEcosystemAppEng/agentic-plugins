@@ -230,6 +230,46 @@ class TestPluginChildRoster(unittest.TestCase):
         self.assertEqual(field, "skills")
         self.assertEqual(names, {"cluster-report"})
 
+    def test_includes_ref_is_the_roster(self) -> None:
+        plugin_ref = "airesource:ai5-marketplace/demo-plugin"
+        names, field = compass.plugin_child_skill_roster(
+            {
+                "includes": [
+                    {"ref": "airesource:ai5-marketplace/cluster-report", "type": "skill"},
+                    {"ref": "mcpserver:ai5-marketplace/x", "type": "mcpServer"},
+                ],
+                "dependencyOf": ["airesource:ai5-marketplace/stale-skill"],
+            },
+            plugin_ref,
+        )
+        self.assertEqual(field, "includes")
+        self.assertEqual(names, {"cluster-report"})
+
+    def test_includes_shape_rejected_when_not_accepted_by_compass(self) -> None:
+        errors: list[str] = []
+        compass.check_plugin_includes(
+            "p.yaml",
+            {
+                "skills": ["airesource:ai5-marketplace/a"],
+                "includes": [
+                    {"entityRef": "airesource:ai5-marketplace/a", "type": "skill"},
+                    {"ref": "mcpserver:ai5-marketplace/m", "type": "mcp-server"},
+                ],
+            },
+            errors,
+        )
+        joined = "\n".join(errors)
+        self.assertIn("mutually exclusive", joined)
+        self.assertIn("`ref`", joined)
+        self.assertIn("must be one of", joined)
+        errors = []
+        compass.check_plugin_includes(
+            "p.yaml",
+            {"includes": [{"ref": "mcpserver:ai5-marketplace/m", "type": "mcpServer"}]},
+            errors,
+        )
+        self.assertEqual(errors, [])
+
     def test_falls_back_to_dependency_of(self) -> None:
         plugin_ref = "airesource:ai5-marketplace/demo-plugin"
         names, field = compass.plugin_child_skill_roster(
@@ -238,6 +278,60 @@ class TestPluginChildRoster(unittest.TestCase):
         )
         self.assertEqual(field, "dependencyOf")
         self.assertEqual(names, {"cluster-report"})
+
+
+class TestSystemEdge(unittest.TestCase):
+    def test_spec_system_only_is_valid(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge("p.yaml", {"system": "default/agentic-plugins"}, errors)
+        self.assertEqual(errors, [])
+
+    def test_missing_spec_system_rejected(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge("p.yaml", {}, errors)
+        self.assertTrue(any("spec.system" in e for e in errors))
+
+    def test_redundant_depends_on_system_rejected_for_plugin(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge(
+            "p-plugin.yaml",
+            {
+                "system": "default/agentic-plugins",
+                "dependsOn": ["system:default/agentic-plugins"],
+            },
+            errors,
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("redundant dependsOn", errors[0])
+
+    def test_mcp_requires_depends_on_system(self) -> None:
+        errors: list[str] = []
+        compass.check_system_edge(
+            "mcps/x.yaml", {"system": "default/agentic-plugins"}, errors, is_mcp=True
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn("must declare dependsOn", errors[0])
+        errors = []
+        compass.check_system_edge(
+            "mcps/x.yaml",
+            {
+                "system": "default/agentic-plugins",
+                "dependsOn": ["system:default/agentic-plugins"],
+            },
+            errors,
+            is_mcp=True,
+        )
+        self.assertEqual(errors, [])
+
+    def test_system_dependency_of_rejected(self) -> None:
+        errors: list[str] = []
+        compass.check_system_manifest(
+            "system.yaml", {"dependencyOf": ["mcpserver:ai5-marketplace/x"]}, errors
+        )
+        self.assertEqual(len(errors), 1)
+        errors = []
+        compass.check_system_manifest("system.yaml", {"owner": "g"}, errors)
+        self.assertEqual(errors, [])
 
 
 class TestMcpHostBuiltins(unittest.TestCase):

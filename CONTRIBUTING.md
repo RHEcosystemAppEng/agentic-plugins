@@ -83,7 +83,7 @@ PRs are auto-reviewed by [CodeRabbit](https://coderabbit.ai) using [`.coderabbit
 **What CodeRabbit looks for**
 - Skill frontmatter and skill-first / MCP encapsulation rules
 - No hardcoded credentials (`${ENV_VAR}` only in `mcps.json`)
-- Compass plugin roster (`spec.skills` / `spec.includes`) and `dependsOn` / `dependencyOf` consistency for skill→skill, skill→MCP, and collection roster sync
+- Compass plugin roster (`spec.includes[].ref`) and `dependsOn` refs for skill→skill, skill→MCP, the `spec.system` edge, and collection roster sync
 - Secret leakage (including under `eval/`)
 
 **How to work with it**
