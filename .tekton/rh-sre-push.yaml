@@ -6,6 +6,7 @@ metadata:
   labels:
     appstudio.openshift.io/application: agentic-plugins
     appstudio.openshift.io/component: rh-sre
+    custom.appstudio.openshift.io/compass-publish: 'true'
     pipelines.appstudio.openshift.io/type: build
   annotations:
     pipelinesascode.tekton.dev/on-cel-expression: event == 'push' && target_branch == 'main' && ("rh-sre/**".pathChanged()
