@@ -36,9 +36,7 @@ This skill executes Ansible remediation playbooks through AAP (Ansible Automatio
 
 ### Prerequisite Validation
 
-**CRITICAL**: Before executing operations, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
-
-**Validation freshness**: Can skip if already validated in this session..
+**CRITICAL**: Execute the `/mcp-aap-validator` skill before Phase 1 unless the input states the AAP MCP servers were already validated in this session. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
@@ -76,9 +74,7 @@ If prerequisites are not met:
 
 ### Phase 0: Validate AAP MCP Prerequisites
 
-**Action**: Execute the `/mcp-aap-validator` skill
-
-**Note**: Can skip if validation was performed earlier in this session and succeeded.
+**Action**: Execute the `/mcp-aap-validator` skill, unless the input states the AAP MCP servers were already validated in this session. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 

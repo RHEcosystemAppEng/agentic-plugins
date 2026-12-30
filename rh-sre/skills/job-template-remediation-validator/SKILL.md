@@ -31,9 +31,7 @@ This skill verifies that an AAP (Ansible Automation Platform) job template meets
 
 ### Prerequisite Validation
 
-**CRITICAL**: Before executing, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
-
-**Validation freshness**: Always run `/mcp-aap-validator` at the start of this skill. Do not skip.
+**CRITICAL**: Execute the `/mcp-aap-validator` skill first — its connectivity calls (`job_templates_list(page_size=10)` and `inventories_list(page_size=10)`) satisfy this skill's initial template list (Option A/B) and Step 4.2's first inventory call. Do not repeat those two calls afterwards.
 
 **Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 
@@ -132,6 +130,8 @@ If user specifies a template ID (e.g., "42" or "template 42"):
 **Parameters**:
 - `page_size`: 10 (integer, no `search`)
 
+If `/mcp-aap-validator` already ran this session, its connectivity `job_templates_list(page_size=10)` IS this call — skip the repeat and go straight to the retrieve.
+
 Then retrieve:
 
 **MCP Tool**: `job_templates_retrieve` (from aap-mcp-job-management)
@@ -208,8 +208,7 @@ recommended_checks.append(("Ask Inventory on Launch", template.get("ask_inventor
 **MCP Tool**: `projects_list` (from aap-mcp-job-management)
 
 **Parameters**:
-- `page_size`: 100
-- `search`: Optional - filter by project ID if API supports it
+- `page_size`: 100 (integer only; do not pass `search` or any other parameter)
 
 **Action**: Search results for `id == template["project"]`. If found, check `status`:
 - `"successful"`: ✓ Project synced, playbooks available
@@ -220,11 +219,9 @@ recommended_checks.append(("Ask Inventory on Launch", template.get("ask_inventor
 
 **MCP Tool**: `inventories_list` (from aap-mcp-inventory-management)
 
-**Parameters** — call **twice**, sequentially, and wait between calls:
-1. `inventories_list(page_size=10)`
-2. `inventories_list(page_size=100)`
+**Parameters** — call `inventories_list(page_size=10)` then `inventories_list(page_size=100)`, each exactly once, with no other parameters. If `/mcp-aap-validator` already ran this session, its connectivity `inventories_list(page_size=10)` IS the first call — make only the single `inventories_list(page_size=100)` follow-up.
 
-Do not call `projects_playbooks_retrieve`. Integer `page_size` only.
+Do not make an extra call and do not retry with different arguments — if a call errors, report the failure and stop. Do not call `projects_playbooks_retrieve`.
 
 **Action**: Search combined results for `id == template["inventory"]`. If found: ✓ Inventory exists. If not found: ⚠ Inventory ID not found (may be permission issue).
 
