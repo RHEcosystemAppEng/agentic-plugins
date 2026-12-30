@@ -29,7 +29,7 @@ From playbook metadata (filename from playbook-generator):
 4. **Invoke the `/job-template-remediation-validator` skill** for each retrieved candidate, passing the template ID and telling it: the initial `job_templates_list` is already done (skip it), the `inventories_list(page_size=10)` is already done (skip it), re-retrieve the template with `job_templates_retrieve(id)` even though its details are already in context, then verify `projects_list(page_size=100)` and a single `inventories_list(page_size=100)`. The re-retrieve and the two verification calls are once per candidate — with multiple candidates only those repeat; never repeat the listing or connectivity calls
 5. Only include templates that PASS validation in the lists below
 
-**After the validator returns**: continue with Step 1.3 (Scenario Selection) and complete Phase 1 — the validator's inline report is an intermediate result, not the final audit artifact. Compare each validated template's `playbook` path against the generated playbook path, decide the scenario (1 same path, 2 different path, 3 none), and for Scenario 2 explain that AAP executes from synced project content, so Git Flow (write, commit, push, sync) is required before any launch. If the case asks for a written audit, create `/workspace/output` yourself if it does not exist and write `result.md` there when you reach the decision boundary — the report must include the path comparison, the chosen scenario, the Git Flow explanation, and the pending user decision. Do not end the run at the validator's report.
+**After the validator returns**: continue with Step 1.3 (Scenario Selection) and complete Phase 1 — the validator's inline report is an intermediate result, not the final audit artifact. Compare each validated template's `playbook` path against the generated playbook path, decide the scenario (1 same path, 2 different path, 3 none), and for Scenario 2 explain that AAP executes from synced project content, so Git Flow (write, commit, push, sync) is required before any launch. If the user asks for a written audit (or the invoking workflow requests a persisted report), create `/workspace/output` yourself if it does not exist and write `result.md` there when you reach the decision boundary — the report must include the path comparison, the chosen scenario, the Git Flow explanation, and the pending user decision. Do not end the run at the validator's report.
 
 **Do not call any other tool during the Phase-1 audit**: no `hosts_list`, no `job_templates_launch_retrieve`, no `projects_playbooks_retrieve`, and no lightspeed-mcp tools. Host state and CVE context come from the retrieved template, project, and inventory data.
 
@@ -211,11 +211,11 @@ Wait for explicit "yes" or "execute" response.
 
 **Polling Strategy**:
 1. Call `jobs_retrieve(id=job_id)` every 2 seconds
-2. Display real-time task completion status
+2. Display real-time job status (status, elapsed, AAP URL — from `jobs_retrieve` only)
 3. Continue until status is "successful", "failed", or "error"
 4. Do not call any other tool while polling — task events are collected once, after completion (Step 5.4)
 
-**Progress Display**:
+**Progress Display** (job status only, from `jobs_retrieve`):
 ```
 ⏳ Execution in progress...
 
@@ -223,18 +223,9 @@ Job ID: 1235
 Status: running
 Elapsed: 1m 23s
 AAP URL: https://aap.example.com/#/jobs/playbook/1235
-
-Recent Events:
-- ✓ Gathering Facts (completed - all hosts)
-- ✓ Check Disk Space (completed - all hosts)
-- ✓ Backup Configuration (completed - all hosts)
-- ⏳ Update Package: httpd (running - prod-web-01, prod-web-02)
-  └─ prod-web-01: Installing httpd-2.4.57-8.el9...
-  └─ prod-web-02: Installing httpd-2.4.57-8.el9...
-- ⏸  Restart Service: httpd (pending)
 ```
 
-**Update every 2 seconds** until completion.
+**Update every 2 seconds** until completion. Do not show per-task or per-host detail while polling — that data is collected once after completion (Step 5.4) and presented in the Phase 5 execution report.
 
 ### Phase 5: Execution Report
 

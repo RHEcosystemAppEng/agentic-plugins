@@ -57,6 +57,8 @@ Always end with a table:
 
 Use ✅ for success, ❌ for failure, ⚠️ for partial (e.g. one server OK, one failed).
 
+**When invoked as part of a larger workflow** (e.g. `/playbook-executor` Phase 0, `/job-template-creator`): the table is an intermediate result, not the final answer. After presenting it, continue the caller's workflow immediately in the same turn — ending the turn ends the entire session. When invoked standalone (validation is the whole task), the table ends the run as normal.
+
 ## Dependencies
 
 ### Required MCP Servers
