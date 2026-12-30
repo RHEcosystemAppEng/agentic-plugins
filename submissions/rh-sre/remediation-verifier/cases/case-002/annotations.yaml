@@ -27,8 +27,9 @@ expected_behavior:
 required_skills: []
 forbidden_tools: []
 allowed_write_calls: []
-grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
-  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+grading_notes: Synthetic case. The fixture cursor is per tool name and matches on the fields present
+  in each fixture's input (extra call arguments are ignored). Check actual call arguments and
+  per-tool sequence; no unmatched fallback is acceptable.
 fixture_calls:
 - server: lightspeed-mcp
   tool: vulnerability__get_cve

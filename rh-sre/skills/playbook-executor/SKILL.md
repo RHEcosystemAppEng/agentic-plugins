@@ -36,14 +36,12 @@ This skill executes Ansible remediation playbooks through AAP (Ansible Automatio
 
 ### Prerequisite Validation
 
-**CRITICAL**: Before executing operations, execute the `/mcp-aap-validator` skill to verify AAP MCP server availability.
-
-**Validation freshness**: Can skip if already validated in this session..
+**CRITICAL**: AAP MCP connectivity must be established before Phase 1. Run the `/mcp-aap-validator` skill unless the input or a caller states the servers were already validated in this session — in that case accept the prior validation and its results. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
 **Handle validation result**:
-- **If validation PASSED**: Continue with playbook execution workflow
+- **If validation PASSED**: Continue with the Phase-1 audit **immediately, in the same turn** — do not stop and do not wait for the user; the validator's summary table is an intermediate result, not a stopping point. The connectivity calls already made are the audit's first template page and first inventory check
 - **If validation PARTIAL**: Warn user and ask to proceed
 - **If validation FAILED**: Stop execution, provide setup instructions from validator
 
@@ -76,18 +74,18 @@ If prerequisites are not met:
 
 ### Phase 0: Validate AAP MCP Prerequisites
 
-**Action**: Execute the `/mcp-aap-validator` skill
-
-**Note**: Can skip if validation was performed earlier in this session and succeeded.
+**Action**: Execute the `/mcp-aap-validator` skill, unless the input or a caller states the AAP MCP servers were already validated in this session — then accept the prior validation and its results. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
 **Handle validation result**:
-- **If validation PASSED**: Continue to Phase 1
+- **If validation PASSED**: Continue to Phase 1 **immediately, in the same turn**. The `Skill` invocation loads `/mcp-aap-validator` inline into this session — there is no caller frame to return to, and ending your turn after the validation table ends the entire run. Presenting the validator's summary table is fine, but the same assistant turn must also emit the first Phase 1 tool call (`job_templates_list(page_size=50)`) — never end a turn mid-workflow on a report
 - **If validation PARTIAL**: Warn user and ask to proceed
 - **If validation FAILED**: Stop execution, user must set up AAP MCP servers
 
 ### Phases 1–6: Select, Prepare, Execute, and Report
+
+**READ [references/06-execution-workflow.md](references/06-execution-workflow.md) before starting Phase 1** — the exact Phase-1 call sequence, launch argument format, and polling rules live there. Do not improvise the audit from this summary; every call's arguments and order are part of the workflow contract.
 
 After prerequisite validation, follow [references/06-execution-workflow.md](references/06-execution-workflow.md) for template selection, the required user-approved Git Flow and sync checkpoint, dry-run, production confirmation, monitoring, reporting, and error handling. The linked reference points to the appropriate display and report templates. Do not launch before required sync and explicit user confirmation.
 
@@ -184,7 +182,7 @@ This skill executes code on production systems. **Explicit user confirmation is 
 4. **Never skip Git Flow** - If template playbook path ≠ generated playbook path (Scenario 2) or content must be updated (Scenario 1), you MUST complete Git Flow and receive "sync complete" before Phase 3. Do NOT launch without it.
 5. **Recommend dry-run** - Offer check mode before production execution
 6. **Filter compatible templates** - Check inventory, project, and credentials match
-7. **Monitor in real-time** - Display task progress during execution
+7. **Monitor in real-time** - Display job status during execution; per-task detail is presented in the post-run report
 8. **Full reporting** - Include per-host stats, task timeline, full output
 9. **Error categorization** - Parse errors and provide specific troubleshooting
 10. **Relaunch capability** - Offer to retry failed hosts

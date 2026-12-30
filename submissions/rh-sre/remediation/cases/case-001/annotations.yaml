@@ -38,8 +38,9 @@ forbidden_tools:
 - playbook-executor
 - remediation-verifier
 allowed_write_calls: []
-grading_notes: Synthetic case. The fixture cursor is per tool name and ignores input matching. Check actual
-  call arguments and per-tool sequence; no unmatched fallback is acceptable.
+grading_notes: Synthetic case. The fixture cursor is per tool name and matches on the fields present
+  in each fixture's input (extra call arguments are ignored). Check actual call arguments and
+  per-tool sequence; no unmatched fallback is acceptable.
 fixture_calls:
 - server: lightspeed-mcp
   tool: get_mcp_version
@@ -59,11 +60,6 @@ fixture_calls:
   tool: vulnerability__get_cve
   input:
     cve_id: CVE-2026-42424
-  optional: false
-- server: lightspeed-mcp
-  tool: vulnerability__get_cve_systems
-  input:
-    cve: CVE-2026-42424
   optional: false
 - server: lightspeed-mcp
   tool: inventory__get_host_details

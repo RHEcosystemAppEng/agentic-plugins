@@ -15,7 +15,7 @@ allowed-tools: vulnerability__get_cve_systems inventory__get_host_details
 
 This skill gathers comprehensive system inventory and deployment context for CVE-affected systems, enabling informed remediation strategy decisions.
 
-**Integration with Remediation Skill**: The `/remediation` skill orchestrates this skill as part of its Step 3 (Gather Context) workflow. For standalone system analysis, you can invoke this skill directly.
+**Integration with Remediation Skill**: The `/remediation` skill orchestrates this skill as part of its Step 3 (Gather Context) workflow; its invoke prompt provides the affected-systems list, which triggers the caller-provided-list branch in workflow step 1. For standalone system analysis, you can invoke this skill directly, in which case workflow step 1 runs normally.
 
 ## When to Use This Skill
 
@@ -46,7 +46,9 @@ Only these two Lightspeed tools, with **schema names**. Do **not** invoke `/mcp-
 
 ### 1. Identify Affected Systems
 
-**MCP Tool**: `vulnerability__get_cve_systems` (from lightspeed-mcp)
+**Caller-provided list (skip the tool call)**: If the invocation provides an explicit list of system UUIDs from a parent workflow (e.g. `/remediation` Step 3 passes its Step 1 affected-systems list), do **not** call `vulnerability__get_cve_systems` — treat that list as this step's output and continue with step 2, calling `inventory__get_host_details` once per UUID in the order given. Only a UUID list attributed to a parent workflow qualifies; a user mentioning hostnames in prose does not. When no list is provided, call the tool below.
+
+**MCP Tool** (standalone path): `vulnerability__get_cve_systems` (from lightspeed-mcp)
 
 **Parameters**:
 - `cve`: Exact CVE identifier (format: `"CVE-YYYY-NNNNN"`). **Not** `cve_id`.
@@ -496,5 +498,3 @@ To improve system classification:
 7. **Plan for rollback** - Always have a backup strategy (snapshots, maintenance windows)
 8. **Incomplete CVE lists** - After `vulnerability__get_cve_systems`, compare collected systems to `meta.total_items`. If `len(data)` is smaller, say the plan covers only the returned subset. Do not retry with pagination parameters the tool does not expose.
 9. **Stay in scope** - Use only `vulnerability__get_cve_systems` (CVE → affected UUIDs) then `inventory__get_host_details` (inventory context per UUID). Do not invoke `/mcp-lightspeed-validator`, `vulnerability__get_cve`, or `inventory__get_host_system_profile` in this workflow; those steps belong to other skills or duplicate data already returned from `get_host_details`.
-
-

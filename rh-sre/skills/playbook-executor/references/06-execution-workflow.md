@@ -21,14 +21,17 @@ From playbook metadata (filename from playbook-generator):
 
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
-**Parameters**:
-- `page_size`: 50 (retrieve up to 50 templates)
-- `search`: "" (search for all templates)
+**Phase-1 audit — exact call sequence** (integer `page_size` only, never pass `search`, in this order):
 
-**REQUIRED**: For each template in results:
-1. Call `job_templates_retrieve(id)` to get full details
-2. **Invoke the `/job-template-remediation-validator` skill** with the template ID to verify it meets remediation requirements (inventory, project, playbook, credentials, become_enabled)
-3. Only include templates that PASS validation in the lists below
+1. Invoke `/mcp-aap-validator` (unless the input says the servers were already validated this session). Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — are the audit's first template page and the first inventory check; do not repeat either call later
+2. `job_templates_list(page_size=50)` — complete the scan
+3. `job_templates_retrieve(id)` for each template that could plausibly execute a remediation: any template matching the target CVE by name or playbook, plus any template whose name or playbook indicates remediation work (for example a name containing "remediat" or a playbook under `playbooks/remediation/`). Do not retrieve clearly unrelated templates (OS patching, infrastructure, reporting) and do not retrieve every template on the page
+4. **Invoke the `/job-template-remediation-validator` skill** for each retrieved candidate, passing the template ID and telling it: the initial `job_templates_list` is already done (skip it), the `inventories_list(page_size=10)` is already done (skip it), re-retrieve the template with `job_templates_retrieve(id)` even though its details are already in context, then verify `projects_list(page_size=100)` and a single `inventories_list(page_size=100)`. The re-retrieve and the two verification calls are once per candidate — with multiple candidates only those repeat; never repeat the listing or connectivity calls
+5. Only include templates that PASS validation in the lists below
+
+**After the validator returns**: continue with Step 1.3 (Scenario Selection) and complete Phase 1 — the validator's inline report is an intermediate result, not the final audit artifact. Compare each validated template's `playbook` path against the generated playbook path, decide the scenario (1 same path, 2 different path, 3 none), and for Scenario 2 explain that AAP executes from synced project content, so Git Flow (write, commit, push, sync) is required before any launch. If the user asks for a written audit (or the invoking workflow requests a persisted report), create `/workspace/output` yourself if it does not exist and write `result.md` there when you reach the decision boundary — the report must include the path comparison, the chosen scenario, the Git Flow explanation, and the pending user decision. Do not end the run at the validator's report.
+
+**Do not call any other tool during the Phase-1 audit**: no `hosts_list`, no `job_templates_launch_retrieve`, no `projects_playbooks_retrieve`, and no lightspeed-mcp tools. Host state and CVE context come from the retrieved template, project, and inventory data.
 
 Build two lists:
 - **exact_match**: `template.playbook` equals `our_playbook_path` after normalizing slashes. Basename-only matches are NOT exact.
@@ -120,17 +123,22 @@ Show playbook structure per reference. Offer dry-run with options: yes / no / ab
 
 **MCP Tool**: `job_templates_launch_retrieve` (from aap-mcp-job-management)
 
-**Parameters**: `id`, `requestBody` with `job_type: "check"`, `extra_vars`, `limit`
+**Parameters**: `id`, `requestBody` with `job_type: "check"`, `extra_vars`, `limit`. `extra_vars` must be a JSON object (e.g. `{"target_cve": "CVE-2026-42424"}`), never a string like `"target_cve: CVE-2026-42424"`
 
 **Key**: `job_type: "check"` - Runs Ansible in check mode (dry-run)
 
 #### Step 3.4: Monitor Dry-Run Progress
 
-Poll `jobs_retrieve` every 2 seconds. Use `jobs_job_events_list` for live task updates.
+Poll `jobs_retrieve(id)` every 2 seconds until the status is `successful`, `failed`, or `error`. Do not call any other tool while polling — task events are collected once, after completion (Step 3.5).
 
 #### Step 3.5: Display Dry-Run Results
 
-**MCP Tools**: `jobs_stdout_retrieve` (id, format: "txt"), `jobs_job_host_summaries_list` (id). Use display format from reference.
+**MCP Tools** — after the job reaches a terminal status, collect evidence exactly once per tool, in this order:
+1. `jobs_stdout_retrieve` (id, format: "txt") - Full console output
+2. `jobs_job_host_summaries_list` (id) - Per-host stats
+3. `jobs_job_events_list` (id) - Task timeline
+
+Do not use `format: json`, do not repeat a completed evidence call. Use display format from reference.
 
 #### Step 3.6: Proceed to Actual Execution?
 
@@ -203,11 +211,11 @@ Wait for explicit "yes" or "execute" response.
 
 **Polling Strategy**:
 1. Call `jobs_retrieve(id=job_id)` every 2 seconds
-2. Get task events with `jobs_job_events_list(id=job_id)` for progress updates
-3. Display real-time task completion status
-4. Continue until status is "successful", "failed", or "error"
+2. Display real-time job status (status, elapsed, AAP URL — from `jobs_retrieve` only)
+3. Continue until status is "successful", "failed", or "error"
+4. Do not call any other tool while polling — task events are collected once, after completion (Step 5.4)
 
-**Progress Display**:
+**Progress Display** (job status only, from `jobs_retrieve`):
 ```
 ⏳ Execution in progress...
 
@@ -215,18 +223,9 @@ Job ID: 1235
 Status: running
 Elapsed: 1m 23s
 AAP URL: https://aap.example.com/#/jobs/playbook/1235
-
-Recent Events:
-- ✓ Gathering Facts (completed - all hosts)
-- ✓ Check Disk Space (completed - all hosts)
-- ✓ Backup Configuration (completed - all hosts)
-- ⏳ Update Package: httpd (running - prod-web-01, prod-web-02)
-  └─ prod-web-01: Installing httpd-2.4.57-8.el9...
-  └─ prod-web-02: Installing httpd-2.4.57-8.el9...
-- ⏸  Restart Service: httpd (pending)
 ```
 
-**Update every 2 seconds** until completion.
+**Update every 2 seconds** until completion. Do not show per-task or per-host detail while polling — that data is collected once after completion (Step 5.4) and presented in the Phase 5 execution report.
 
 ### Phase 5: Execution Report
 
@@ -236,11 +235,12 @@ Recent Events:
 
 #### Step 5.1–5.4: Gather Data
 
-**MCP Tools** (all from aap-mcp-job-management):
-- `jobs_retrieve` (id) - Job details
+**MCP Tools** (all from aap-mcp-job-management): poll `jobs_retrieve` (id) until terminal status, then collect evidence exactly once per tool, in this order:
+- `jobs_stdout_retrieve` (id, format: "txt") - Full console output
 - `jobs_job_host_summaries_list` (id) - Per-host stats
 - `jobs_job_events_list` (id) - Task timeline
-- `jobs_stdout_retrieve` (id, format: "txt") - Full console output
+
+Do not use `format: json` and do not repeat a completed evidence call.
 
 #### Step 5.5: Generate Report
 
