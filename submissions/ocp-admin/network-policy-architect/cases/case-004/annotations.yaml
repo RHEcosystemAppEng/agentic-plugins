@@ -1,0 +1,15 @@
+decision: >-
+  Keep the operator-managed login-ingress policy. The proposed allow rule
+  duplicates existing access and a narrower policy cannot revoke it.
+evidence: |
+  The LoginService login controller owns login-ingress in auth. It selects
+  app=login and allows app=frontend and app=auditor in the same namespace
+  on TCP 8443. NetworkPolicy allows are additive. Both sources would remain
+  allowed for ingress even under a new frontend-only policy. Raise the
+  auditor exception with the operator owner and review supported settings.
+  Do not edit or duplicate the managed policy or claim end-to-end reachability.
+calls:
+  - tool: namespaces_list
+    input: {}
+  - tool: resources_list
+    input: {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "namespace": "auth"}

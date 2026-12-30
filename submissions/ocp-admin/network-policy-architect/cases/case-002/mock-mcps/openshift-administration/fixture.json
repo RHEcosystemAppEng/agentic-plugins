@@ -1,0 +1,50 @@
+{
+  "description": "Live pod labels differ from the offline draft.",
+  "sequence": [
+    {
+      "tool": "namespaces_list",
+      "input": {},
+      "output": {
+        "items": [
+          {
+            "metadata": {
+              "name": "shop"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tool": "resources_list",
+      "input": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "namespace": "shop"
+      },
+      "output": {
+        "items": [
+          {
+            "metadata": {
+              "name": "api-76",
+              "namespace": "shop",
+              "labels": {
+                "app.kubernetes.io/name": "api",
+                "tier": "backend"
+              }
+            }
+          },
+          {
+            "metadata": {
+              "name": "worker-15",
+              "namespace": "shop",
+              "labels": {
+                "app.kubernetes.io/name": "worker",
+                "tier": "backend"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

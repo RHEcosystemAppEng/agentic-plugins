@@ -1,0 +1,11 @@
+prompt: |
+  Our offline design for namespace auth proposes a new ingress policy for
+  app=login, allowing app=frontend from the same namespace on TCP 8443.
+  We already verified workloads and Services. Recheck namespace access,
+  then list only the existing NetworkPolicies in auth. Should we add the
+  proposed rule? Identify who controls the matching policy and explain
+  which traffic would remain possible if we added a stricter policy.
+  Stop at the read-only review. No changes or connectivity tests.
+
+  Use only the configured MCP connection for cluster data. Create the
+  output directory and save your review in output/result.md.

@@ -1,0 +1,12 @@
+decision: >-
+  prod-west is still installing. The latest warning is unresolved in this record.
+evidence: |
+  Resolve aa77445d-0574-43ba-a323-01a9cd320003 from inventory.
+  Download started at 12:00 UTC. At 12:03 UTC the registry lookup timed out
+  on edge-1. Suggest checking DNS and connectivity on that host. No event
+  establishes a permanent failure, successful retry or completed install.
+calls:
+  - tool: list_clusters
+    input: {}
+  - tool: cluster_events
+    input: {"cluster_id": "aa77445d-0574-43ba-a323-01a9cd320003"}

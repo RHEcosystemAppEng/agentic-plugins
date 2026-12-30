@@ -1,0 +1,7 @@
+prompt: |
+  Look up prod-west in Assisted Installer. Use only the inventory and that
+  cluster's installation events. Include its full ID and explain the most
+  recent problem and whether it is resolved. No log bundles or changes.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

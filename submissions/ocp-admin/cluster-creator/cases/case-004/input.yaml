@@ -1,0 +1,8 @@
+prompt: |
+  I already checked support and access for a new SNO cluster on 4.20.
+  Before we create it, validate the proposed name 7_West--Lab under
+  lab.example. Give me a corrected suggestion if needed. This is a local
+  input review only.
+
+  Use only the information above. Do not call cluster tools.
+  Create the output directory and save your report in output/result.md.

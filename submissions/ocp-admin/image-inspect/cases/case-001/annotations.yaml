@@ -1,0 +1,8 @@
+decision: >-
+  Classify as a Red Hat mirror and resolve tag 4.20-13 from attestation.
+evidence: |
+  Use the supplied manifest digest and this artifact on the mirror
+  mirror.example/lab/worker:sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.att
+  The canonical repository is registry.redhat.io/lab/worker. Use lab/worker
+  and cpe:/a:redhat:lab:4.20 for VEX. The internal build name worker-container
+  and the inherited label pair 9.6-7 are not authoritative identifiers.

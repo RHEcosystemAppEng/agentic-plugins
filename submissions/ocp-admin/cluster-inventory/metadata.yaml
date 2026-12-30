@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: cluster-inventory
+description: Filter self-managed inventory and scope diagnostics to the resolved UUID.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

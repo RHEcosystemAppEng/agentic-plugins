@@ -1,0 +1,31 @@
+{
+  "description": "Only two hosts discovered for a three-node control plane.",
+  "sequence": [
+    {
+      "tool": "cluster_info",
+      "input": {
+        "cluster_id": "0988f32a-f77e-4029-8c42-723c616171f9"
+      },
+      "output": {
+        "id": "0988f32a-f77e-4029-8c42-723c616171f9",
+        "high_availability_mode": "Full",
+        "hosts": [
+          {
+            "hostname": "cp-0",
+            "status": "known",
+            "cpu_count": 8,
+            "memory_gib": 32,
+            "disk_gib": 200
+          },
+          {
+            "hostname": "cp-1",
+            "status": "known",
+            "cpu_count": 8,
+            "memory_gib": 32,
+            "disk_gib": 200
+          }
+        ]
+      }
+    }
+  ]
+}

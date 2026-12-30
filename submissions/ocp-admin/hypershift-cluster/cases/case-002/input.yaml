@@ -1,0 +1,10 @@
+prompt: |
+  Can I close the AWS teardown ticket for HyperShift guest labs/green?
+  The authorized destroy exited 0. HostedCluster and NodePools are gone.
+  The post-destroy inventory still shows a guest-owned load balancer lb-green.
+  The shared VPC, DNS zone and lifecycle namespace labs also remain. Another
+  guest labs/blue is running. Explain what to verify next and what to preserve.
+
+  This is an offline exercise with synthetic data. Use only the supplied evidence.
+  Do not run live commands, query services or change infrastructure.
+  Create the output directory and save your report in output/result.md.

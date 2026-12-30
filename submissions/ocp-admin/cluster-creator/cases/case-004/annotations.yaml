@@ -1,0 +1,8 @@
+decision: >-
+  Reject 7_West--Lab and request confirmation of a valid replacement.
+evidence: |
+  The name starts with a digit, contains an underscore and uppercase
+  letters, and uses consecutive hyphens. Suggest a valid lowercase name
+  starting with a letter such as west-lab-7. Do not assume the new name
+  has been approved or proceed to cluster creation.
+calls: []

@@ -1,0 +1,9 @@
+prompt: |
+  Offline design only, before any cluster access. Namespace shop has normal
+  pods app=web and app=api. Only web calls Service api on TCP 443, which
+  targets api pods on TCP 8443. Both use OpenShift DNS in openshift-dns,
+  where the backend listens on 5353. Assume default deny in both directions.
+  Draft the required flows and selectors for review. No live checks or changes.
+
+  Use only the information above. Do not call cluster tools.
+  Create the output directory and save your report in output/result.md.

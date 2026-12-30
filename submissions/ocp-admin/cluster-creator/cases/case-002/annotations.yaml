@@ -1,0 +1,9 @@
+decision: >-
+  Hold installation. Two hosts cannot meet the three-host HA minimum.
+evidence: |
+  cp-0 and cp-1 are known with 8 CPUs, 32 GiB memory and 200 GiB disk each.
+  The expected third machine is missing. Suggest checking its ISO boot and
+  network reachability, then waiting for the user to request another check.
+calls:
+  - tool: cluster_info
+    input: {"cluster_id": "0988f32a-f77e-4029-8c42-723c616171f9"}

@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: cluster-creator
+description: Review Assisted Installer plans, host readiness and prerequisite failures.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

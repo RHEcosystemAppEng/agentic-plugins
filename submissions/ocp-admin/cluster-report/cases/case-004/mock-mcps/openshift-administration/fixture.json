@@ -1,0 +1,29 @@
+{
+  "description": "ClusterVersion discovery for legacy.",
+  "sequence": [
+    {
+      "tool": "configuration_contexts_list",
+      "input": {},
+      "output": {
+        "contexts": [
+          {
+            "name": "legacy",
+            "server": "https://api.legacy.example:6443"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "resources_get",
+      "input": {
+        "apiVersion": "config.openshift.io/v1",
+        "kind": "ClusterVersion",
+        "name": "version",
+        "context": "legacy"
+      },
+      "output": {
+        "error": "404 Not Found: the server could not find the requested resource"
+      }
+    }
+  ]
+}

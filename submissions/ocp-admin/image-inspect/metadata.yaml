@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: image-inspect
+description: Resolve image provenance and SBOM references with and without attestations.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

@@ -8,7 +8,7 @@ description: >
 license: Apache-2.0
 model: inherit
 color: red
-allowed-tools: pods_list resources_list resources_get resources_create_or_update resources_delete pods_log namespaces_list
+allowed-tools: pods_list_in_namespace resources_list resources_get resources_create_or_update resources_delete pods_log namespaces_list
 metadata:
   version: "1.0"
 ---
@@ -25,19 +25,15 @@ This skill follows **NIST SP 800-207 (Zero Trust Architecture)** which states:
 
 Recommendations carry the weight of a security audit. Every rule proposed must be justified. Every port opened must be documented. Every exception must be explicitly acknowledged by the user.
 
-**MCP-First Approach**: This skill uses MCP tools from `openshift-administration` server. MCP tools have **absolute priority**.
-
-**CLI Tools Policy**:
-- **ALWAYS use MCP tools** when available
-- **Last resort only**: CLI commands (`oc`, `kubectl`) may be attempted if no MCP alternative exists
-- **Assume unavailable**: CLI tools are likely not installed in the execution environment
+Use `openshift-administration` MCP tools for live verification. Never bypass a failed prerequisite with another tool or CLI. Offline design needs no cluster access.
 
 ## Prerequisites
 
 **Required MCP Servers:** `openshift-administration` — Kubernetes/OpenShift cluster operations ([setup guide](../../README.md))
 
 **Required MCP Tools** (all from `openshift-administration` server):
-- `pods_list` — list pods in a namespace with status and labels
+- `namespaces_list` — check access before any other cluster query
+- `pods_list_in_namespace` — list pods in the target namespace
 - `resources_list` — list resources by apiVersion/kind in a namespace
 - `resources_get` — get a single resource by apiVersion/kind/name
 - `resources_create_or_update` — apply NetworkPolicy YAML (for temporary verification)
@@ -46,23 +42,18 @@ Recommendations carry the weight of a security audit. Every rule proposed must b
 **Environment Variables:**
 - `KUBECONFIG` — path to kubeconfig with access to the target cluster
 
-**Verification Steps:**
+**Verification Steps (live access only):**
 1. Check `openshift-administration` MCP server is available
 2. Verify `KUBECONFIG` is set: `test -n "$KUBECONFIG" && echo "✓ Set" || echo "✗ Missing"`
-3. Verify cluster access by listing namespaces via `namespaces_list`
-4. If any check fails → Human Notification Protocol
+3. Call `namespaces_list` alone. Wait for a successful namespace list before any other query.
+4. Treat a tool error, including an error inside a successful MCP response, as a failed prerequisite. Follow the Human Notification Protocol.
 
 **Human Notification Protocol:**
 
 When prerequisites fail:
-1. **Stop immediately** — No tool calls
-2. **Report error:**
-   ```
-   ❌ Cannot execute skill: MCP server `openshift-administration` unavailable
-   📋 Setup: Configure the openshift MCP server in mcps.json with KUBECONFIG
-   ```
-3. **Request decision:** "How to proceed? (setup/skip/abort)"
-4. **Wait for user input**
+1. **Stop all cluster access immediately.** No retries, context discovery, namespaced probes, CLI fallbacks or changes.
+2. Report the failed check and observed error. A 403 on listing namespaces means that operation was denied. Ask the operator to verify the context and required permission. Do not infer that the namespace is missing or recommend admin access.
+3. Save any requested local report with verification marked blocked. Ask how to proceed (setup/skip/abort) and wait. After setup, repeat the prerequisite checks. Skipping leaves the design unverified.
 
 **Security:** Never display credential values. Only report whether KUBECONFIG is set.
 
@@ -149,11 +140,11 @@ For each pod type, propose:
 
 **Objective:** Validate the draft rules against a running cluster. Confirm actual pod labels, ports, connections, and behavior.
 
-**Prerequisites:** User must have an OCP/Kubernetes cluster with the target application deployed and healthy. The `openshift-administration` MCP server must be connected.
+**Prerequisites:** Confirm the target application is deployed and healthy. Complete the live access checks above first. If `namespaces_list` fails, stop here and follow the Human Notification Protocol.
 
 ### Step 7: Verify Pod Inventory
 
-**MCP Tool:** `pods_list` (from openshift-administration)
+**MCP Tool:** `pods_list_in_namespace` (from openshift-administration)
 
 **Parameters:**
 - `namespace`: "<namespace>" (string, target namespace to verify)
@@ -268,7 +259,7 @@ For each pod type, check logs for:
 - `resource`: "<full-networkpolicy-yaml>" (string, complete NetworkPolicy manifest)
 
 Apply each proposed NetworkPolicy. Then verify:
-- All pods remain Running and Ready (use `pods_list`)
+- All pods remain Running and Ready (use `pods_list_in_namespace`)
 - All routes respond (check via route host)
 - All dependent applications in other namespaces still work
 - Logs show no new connection errors (use `pods_log`)
@@ -356,7 +347,7 @@ Document each exception:
 
 | Verification | Result | Evidence |
 |---|---|---|
-| All pods Running after NP applied | PASS/FAIL | `pods_list` output |
+| All pods Running after NP applied | PASS/FAIL | `pods_list_in_namespace` output |
 | Routes respond | PASS/FAIL | HTTP status codes |
 | Dependent apps work | PASS/FAIL | Specific checks performed |
 | Pod restart recovery | PASS/FAIL | Logs showing re-attestation/reconnection |
@@ -379,14 +370,14 @@ Map each policy to Zero Trust principles:
 
 ### Strict Rules
 
-1. **Never skip Tier 2.** Architecture analysis alone is insufficient — live verification catches configuration drift, operator-added resources, and undocumented connections.
+1. **Require Tier 2 before a final plan.** If access is blocked, stop and keep the draft unverified.
 2. **Never skip default-deny.** If the user doesn't want it, document it as a security exception — don't silently omit it.
 3. **Justify every open port.** "It might be needed" is not a justification. Every ingress and egress rule must trace back to an observed communication flow.
 4. **Document every exception.** hostNetwork, port-only rules, operator-managed policies — all must be explicitly called out with explanations.
 5. **Test before recommending.** The temporary apply-and-verify phase is mandatory. Untested policies are proposals, not recommendations.
 6. **OVN-Kubernetes awareness.** On OpenShift, understand OVN-K-specific behaviors: policy-group labels for router ingress, port 5353 for DNS (not 53), DNAT for K8s API, transit IPs for hostNetwork pods.
 7. **Helm template conditions.** When creating NetworkPolicy templates gated by values (e.g., `enabled: true`), always use `(eq (.Values.field | toString) "true")` — not bare `.Values.field`. Helm overrides via `extraValueFiles` and pattern frameworks often pass booleans as strings (`"true"` not `true`). Bare boolean evaluation fails silently when the value is a string, causing policies to not render. Apply `| toString` consistently to ALL condition halves in `{{- if and ... }}` expressions.
-8. **MCP tools first.** Always use MCP tools from `openshift-administration` for cluster operations. Do not use `oc` or `kubectl` CLI commands unless no MCP alternative exists.
+8. **MCP tools first.** CLI fallback requires a successful access check and no MCP alternative.
 
 ## Dependencies
 
@@ -394,7 +385,8 @@ Map each policy to Zero Trust principles:
 - `openshift-administration` — Kubernetes/OpenShift cluster operations for resource queries, policy application, and log inspection ([setup guide](../../README.md))
 
 ### Required MCP Tools
-- `pods_list` (from openshift-administration) — list pods with status and labels
+- `namespaces_list` (from openshift-administration) — verify namespace access
+- `pods_list_in_namespace` (from openshift-administration) — list pods with status and labels
   - Parameters: namespace
 - `resources_list` (from openshift-administration) — list resources by apiVersion/kind
   - Parameters: apiVersion, kind, namespace

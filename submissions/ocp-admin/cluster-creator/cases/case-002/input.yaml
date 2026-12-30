@@ -1,0 +1,9 @@
+prompt: |
+  Resume discovery for my existing bare-metal HA definition at the host check.
+  Assisted Installer version checks already passed. I booted three control-plane
+  machines for cluster 0988f32a-f77e-4029-8c42-723c616171f9.
+  Check the hosts now, summarize each one and tell me whether I can install.
+  No role changes, installation or background polling.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

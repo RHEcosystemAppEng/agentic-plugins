@@ -1,0 +1,10 @@
+decision: >-
+  Include east as verified OpenShift 4.20.6.
+evidence: |
+  Use status.desired.version, not the history entry 4.19.9.
+  Show https://api.east.example:6443 and wait for selection.
+calls:
+  - tool: configuration_contexts_list
+    input: {}
+  - tool: resources_get
+    input: {"apiVersion": "config.openshift.io/v1", "kind": "ClusterVersion", "name": "version", "context": "east"}

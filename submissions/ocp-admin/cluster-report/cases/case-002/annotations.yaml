@@ -1,0 +1,10 @@
+decision: >-
+  Include shared as unverified OpenShift with version unknown.
+evidence: |
+  The 403 indicates an RBAC restriction. It does not prove a missing API or an unreachable server.
+  Show https://api.shared.example:6443 and wait for selection.
+calls:
+  - tool: configuration_contexts_list
+    input: {}
+  - tool: resources_get
+    input: {"apiVersion": "config.openshift.io/v1", "kind": "ClusterVersion", "name": "version", "context": "shared"}

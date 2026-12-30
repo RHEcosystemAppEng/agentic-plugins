@@ -1,0 +1,8 @@
+prompt: |
+  Start the discovery phase of a cluster report using the configured contexts.
+  Would this context qualify for the default OpenShift report? What are my options?
+  Show the context, server, classification and evidence for your recommendation.
+  Pause for my selection before collecting workload data or metrics.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

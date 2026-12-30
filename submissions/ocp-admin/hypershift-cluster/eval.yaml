@@ -1,0 +1,5 @@
+extends: eval-control.yaml
+execution:
+  skill: hypershift-cluster
+runner:
+  plugin_dirs: !replace [../../../ocp-admin/skills/hypershift-cluster]

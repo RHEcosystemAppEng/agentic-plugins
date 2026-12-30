@@ -1,0 +1,9 @@
+decision: >-
+  Stop at the failed prerequisite. No version has been established.
+evidence: |
+  Report the 401 authentication failure. Suggest checking OFFLINE_TOKEN and
+  the openshift-self-managed MCP configuration privately. Offer setup, skip or
+  abort and wait. Never request a pasted token or assume a supported release.
+calls:
+  - tool: list_versions
+    input: {}

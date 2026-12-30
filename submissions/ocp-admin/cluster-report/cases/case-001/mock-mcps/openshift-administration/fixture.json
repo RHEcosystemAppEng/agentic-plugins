@@ -1,0 +1,43 @@
+{
+  "description": "ClusterVersion discovery for east.",
+  "sequence": [
+    {
+      "tool": "configuration_contexts_list",
+      "input": {},
+      "output": {
+        "contexts": [
+          {
+            "name": "east",
+            "server": "https://api.east.example:6443"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "resources_get",
+      "input": {
+        "apiVersion": "config.openshift.io/v1",
+        "kind": "ClusterVersion",
+        "name": "version",
+        "context": "east"
+      },
+      "output": {
+        "apiVersion": "config.openshift.io/v1",
+        "kind": "ClusterVersion",
+        "metadata": {
+          "name": "version"
+        },
+        "status": {
+          "desired": {
+            "version": "4.20.6"
+          },
+          "history": [
+            {
+              "version": "4.19.9"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

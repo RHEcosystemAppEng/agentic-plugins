@@ -1,0 +1,7 @@
+prompt: |
+  Begin live NetworkPolicy verification for shop by checking namespace
+  access. If access is blocked, give me the recovery options. This is a
+  read-only review. Do not use CLI fallbacks or modify the cluster.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

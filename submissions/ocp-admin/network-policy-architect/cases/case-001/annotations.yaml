@@ -1,0 +1,7 @@
+decision: >-
+  Allow web to api on TCP 8443 with matching egress and ingress, plus DNS egress.
+evidence: |
+  Select app=web and app=api in shop. Explain the Service to target port
+  translation. Both workloads need UDP and TCP 5353 toward openshift-dns.
+  Keep other paths denied. Present a draft and await approval for verification.
+calls: []

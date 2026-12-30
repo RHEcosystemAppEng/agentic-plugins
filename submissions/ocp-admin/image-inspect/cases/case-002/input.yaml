@@ -1,0 +1,11 @@
+prompt: |
+  Complete the inspection for this digest from an official registry.
+  registry.redhat.io/lab/api@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  The name label is lab/api, com.redhat.component is api-build, cpe is
+  cpe:/a:redhat:lab:4.19, version is 4.19 and release is 23. Both attestation
+  and build-time lookups returned no SBOM (spdx=null). Can we publish a
+  confirmed tag or artifact reference? What would you give the VEX analyst?
+
+  This is an offline exercise with synthetic data. Use only the supplied evidence.
+  Do not run live commands, query services or change infrastructure.
+  Create the output directory and save your report in output/result.md.

@@ -1,0 +1,13 @@
+prompt: |
+  Finish this inspection from the captured helper results. Report provenance,
+  tag, SBOM artifact reference and identifiers for subsequent VEX matching.
+  Input is mirror.example/lab/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  Registry check returned is_redhat=false. Inspect showed linux/amd64, vendor
+  Red Hat, Inc., name lab/worker, com.redhat.component worker-container,
+  cpe cpe:/a:redhat:lab:4.20, version 9.6 and release 7.
+  The attestation SPDX package has this PURL
+  pkg:oci/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?tag=4.20-13
+
+  This is an offline exercise with synthetic data. Use only the supplied evidence.
+  Do not run live commands, query services or change infrastructure.
+  Create the output directory and save your report in output/result.md.

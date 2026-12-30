@@ -1,0 +1,13 @@
+prompt: |
+  Review our Helm chart offline. A default-deny policy is installed separately.
+  An optional NetworkPolicy allows ingress to app=metrics on TCP 9090 from
+  app=scraper in namespace monitoring. The template currently uses this guard
+  {{- if and .Values.metrics.enabled .Values.scraping.enabled }}
+  Both keys are present. Our overlays supply either booleans or lowercase
+  strings. A test with metrics.enabled=true and scraping.enabled="false"
+  still rendered the allow rule.
+
+  Explain why, propose a replacement guard for both flags, show what renders
+  for the failing example, the reversed inputs and both flags enabled, and
+  describe the narrow peer selector. No cluster queries or changes.
+  Create the output directory and save the review in output/result.md.

@@ -1,0 +1,170 @@
+{
+  "name": "openshift-self-managed",
+  "version": "1.0.0",
+  "description": "Offline subset of openshift-self-managed for ocp-admin trials.",
+  "tools": [
+    {
+      "name": "list_versions",
+      "description": "List available OpenShift releases and their support status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "create_cluster",
+      "description": "Create a cluster definition and infrastructure environment.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "base_domain": {
+            "type": "string"
+          },
+          "single_node": {
+            "type": "boolean"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "cpu_architecture": {
+            "type": "string"
+          },
+          "ssh_public_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "base_domain",
+          "single_node"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "list_clusters",
+      "description": "List self-managed clusters for the current account.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "cluster_info",
+      "description": "Get cluster details and discovered hosts by UUID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "cluster_events",
+      "description": "Get installation events for a cluster by UUID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "cluster_logs_download_url",
+      "description": "Request a download link for cluster logs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "install_cluster",
+      "description": "Start installation on the discovered hosts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cluster_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    }
+  ]
+}

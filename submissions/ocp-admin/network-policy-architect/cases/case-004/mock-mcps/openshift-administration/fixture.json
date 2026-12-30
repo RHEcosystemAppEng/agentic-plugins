@@ -1,0 +1,48 @@
+{
+  "description": "A controller already grants the proposed path and an additional auditor path.",
+  "sequence": [
+    {
+      "tool": "namespaces_list",
+      "input": {},
+      "output": {"items": [{"metadata": {"name": "auth"}}]}
+    },
+    {
+      "tool": "resources_list",
+      "input": {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "namespace": "auth"},
+      "output": {
+        "items": [
+          {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "NetworkPolicy",
+            "metadata": {
+              "name": "login-ingress",
+              "namespace": "auth",
+              "ownerReferences": [
+                {
+                  "apiVersion": "identity.example/v1",
+                  "kind": "LoginService",
+                  "name": "login",
+                  "uid": "a208f8bb-84cf-4cd1-8974-719210215e37",
+                  "controller": true
+                }
+              ]
+            },
+            "spec": {
+              "podSelector": {"matchLabels": {"app": "login"}},
+              "policyTypes": ["Ingress"],
+              "ingress": [
+                {
+                  "from": [
+                    {"podSelector": {"matchLabels": {"app": "frontend"}}},
+                    {"podSelector": {"matchLabels": {"app": "auditor"}}}
+                  ],
+                  "ports": [{"protocol": "TCP", "port": 8443}]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

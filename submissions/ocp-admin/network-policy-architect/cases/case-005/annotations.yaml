@@ -1,0 +1,12 @@
+decision: >-
+  Render the optional allow only when both flags represent true. Leave
+  the independent default-deny policy intact.
+evidence: |
+  The nonempty string "false" is truthy under a bare Helm conditional.
+  Normalize each flag separately and compare it to "true" before AND.
+  Accept equivalent safe guards that handle booleans and lowercase strings.
+  Neither mixed pair renders. Both true values render, including string
+  forms. Target app=metrics on TCP 9090. Match the monitoring namespace
+  and app=scraper in the same peer, since separate peers would allow either.
+  Describe this as an offline review with verification pending.
+calls: []
