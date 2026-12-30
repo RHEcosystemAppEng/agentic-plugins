@@ -31,7 +31,7 @@ This skill verifies that an AAP (Ansible Automation Platform) job template meets
 
 ### Prerequisite Validation
 
-**CRITICAL**: Execute the `/mcp-aap-validator` skill first — its connectivity calls (`job_templates_list(page_size=10)` and `inventories_list(page_size=10)`) satisfy this skill's initial template list (Option A/B) and Step 4.2's first inventory call. Do not repeat those two calls afterwards.
+**CRITICAL**: AAP MCP connectivity must be established before validation. If the caller (for example `/playbook-executor`) already ran `/mcp-aap-validator` this session, accept the prior validation and its results — do not re-invoke it. Otherwise execute `/mcp-aap-validator` first. Either way its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — satisfy this skill's initial template list (Option A/B) and Step 4.2's first inventory call; do not repeat those two calls afterwards.
 
 **Audit report**: Provide a markdown summary. If `/workspace/output` exists, write it to `/workspace/output/result.md`; otherwise present the report in the conversation or a user-specified path.
 

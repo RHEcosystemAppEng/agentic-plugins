@@ -36,12 +36,12 @@ This skill executes Ansible remediation playbooks through AAP (Ansible Automatio
 
 ### Prerequisite Validation
 
-**CRITICAL**: Execute the `/mcp-aap-validator` skill before Phase 1 unless the input states the AAP MCP servers were already validated in this session. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
+**CRITICAL**: AAP MCP connectivity must be established before Phase 1. Run the `/mcp-aap-validator` skill unless the input or a caller states the servers were already validated in this session — in that case accept the prior validation and its results. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
 **Handle validation result**:
-- **If validation PASSED**: Continue with playbook execution workflow
+- **If validation PASSED**: Continue with the Phase-1 audit **immediately, in the same turn** — do not stop, do not present an interim report, do not wait for the user. The connectivity calls already made are the audit's first template page and first inventory check
 - **If validation PARTIAL**: Warn user and ask to proceed
 - **If validation FAILED**: Stop execution, provide setup instructions from validator
 
@@ -74,12 +74,12 @@ If prerequisites are not met:
 
 ### Phase 0: Validate AAP MCP Prerequisites
 
-**Action**: Execute the `/mcp-aap-validator` skill, unless the input states the AAP MCP servers were already validated in this session. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
+**Action**: Execute the `/mcp-aap-validator` skill, unless the input or a caller states the AAP MCP servers were already validated in this session — then accept the prior validation and its results. Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — also serve as the Phase-1 audit's first template page and the first inventory check; do not repeat them afterwards.
 
 **How to invoke**: Execute the `/mcp-aap-validator` skill
 
 **Handle validation result**:
-- **If validation PASSED**: Continue to Phase 1
+- **If validation PASSED**: Continue to Phase 1 **immediately, in the same turn** — do not stop, do not present an interim report, do not wait for the user
 - **If validation PARTIAL**: Warn user and ask to proceed
 - **If validation FAILED**: Stop execution, user must set up AAP MCP servers
 

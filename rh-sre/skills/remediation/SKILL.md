@@ -103,7 +103,7 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Gate re-query (mandatory)**: The Step 2 validation must call `vulnerability__get_cve(cve_id="<CVE-ID>")` again through the API, even though Step 1 already fetched the CVE — the gate decision needs a fresh query. If `/cve-validation` wants to rely on in-context data, instruct it to re-query anyway.
 
-**Continuation re-check**: When validation passes and the run continues toward remediation, call `vulnerability__get_cve_systems(cve="<CVE-ID>")` again **immediately after the Step 2 gate — before invoking `/system-context`** — to confirm the affected-systems list. This is the last `get_cve_systems` call of the run. If validation shows no automated remediation, report and stop — do not start AAP discovery.
+**Continuation re-check**: When the run continues toward remediation — the gate passed, or the user explicitly chose to continue at the not-remediatable prompt below — call `vulnerability__get_cve_systems(cve="<CVE-ID>")` again **immediately after the Step 2 gate — before invoking `/system-context`** — to confirm the affected-systems list. This is the last `get_cve_systems` call of the run. The not-remediatable outcome is decided by the Remediatable Gate below; do not start AAP discovery during Steps 1–4 either way.
 
 **Scope**: During Steps 1–4 do not call AAP tools (`job_templates_list`, `job_templates_retrieve`, `projects_list`, `inventories_list`, `hosts_list`) — AAP execution tools belong to Step 5.
 
@@ -129,7 +129,7 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Expected**: Context summary with remediation strategy. Use to inform playbook generation and execution planning.
 
-**Do not repeat CVE queries in this step**: `/system-context` must not call `vulnerability__get_cve_systems` again — pass it the affected-systems list from Step 2. The target system is the host id returned by `vulnerability__get_cve_systems`: call `inventory__get_host_details` exactly once with that host id, and use the same host id as `system_uuid` in `remediations__create_vuln_playbook` (Step 4). Never invent or substitute system UUIDs.
+**Do not repeat CVE queries in this step**: `/system-context` must not call `vulnerability__get_cve_systems` again — pass it the affected-systems list from Step 2. Call `inventory__get_host_details` exactly once for each host id in that list, in list order. In Step 4, call `remediations__create_vuln_playbook` once per selected target system, passing that system's host id as `system_uuid` — the parameter is a single UUID string, not an array. Never invent or substitute system UUIDs.
 
 ### Step 4: Generate Playbook
 

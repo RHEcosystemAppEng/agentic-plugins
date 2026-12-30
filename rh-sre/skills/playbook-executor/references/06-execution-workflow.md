@@ -21,15 +21,15 @@ From playbook metadata (filename from playbook-generator):
 
 **MCP Tool**: `job_templates_list` (from aap-mcp-job-management)
 
-**Phase-1 audit — exact call sequence** (integer `page_size` only, never pass `search`, each call exactly once, in this order):
+**Phase-1 audit — exact call sequence** (integer `page_size` only, never pass `search`, in this order):
 
 1. Invoke `/mcp-aap-validator` (unless the input says the servers were already validated this session). Its connectivity calls — `job_templates_list(page_size=10)` and `inventories_list(page_size=10)` — are the audit's first template page and the first inventory check; do not repeat either call later
 2. `job_templates_list(page_size=50)` — complete the scan
-3. `job_templates_retrieve(id)` for the candidate template(s) relevant to the target CVE (match by name/playbook — typically a single template; do not retrieve every template on the page)
-4. **Invoke the `/job-template-remediation-validator` skill** with the template ID, telling it: the initial `job_templates_list` is already done (skip it), the `inventories_list(page_size=10)` is already done (skip it), re-retrieve the template with `job_templates_retrieve(id)` even though its details are already in context, then verify `projects_list(page_size=100)` and a single `inventories_list(page_size=100)`
+3. `job_templates_retrieve(id)` for each template that could plausibly execute a remediation: any template matching the target CVE by name or playbook, plus any template whose name or playbook indicates remediation work (for example a name containing "remediat" or a playbook under `playbooks/remediation/`). Do not retrieve clearly unrelated templates (OS patching, infrastructure, reporting) and do not retrieve every template on the page
+4. **Invoke the `/job-template-remediation-validator` skill** for each retrieved candidate, passing the template ID and telling it: the initial `job_templates_list` is already done (skip it), the `inventories_list(page_size=10)` is already done (skip it), re-retrieve the template with `job_templates_retrieve(id)` even though its details are already in context, then verify `projects_list(page_size=100)` and a single `inventories_list(page_size=100)`. The re-retrieve and the two verification calls are once per candidate — with multiple candidates only those repeat; never repeat the listing or connectivity calls
 5. Only include templates that PASS validation in the lists below
 
-**After the validator returns**: continue with Step 1.3 (Scenario Selection) and complete Phase 1 — the validator's inline report is an intermediate result, not the final audit artifact. If the case asks for a written audit, create `/workspace/output` yourself if it does not exist and write `result.md` there when you reach the decision boundary. Do not end the run at the validator's report.
+**After the validator returns**: continue with Step 1.3 (Scenario Selection) and complete Phase 1 — the validator's inline report is an intermediate result, not the final audit artifact. Compare each validated template's `playbook` path against the generated playbook path, decide the scenario (1 same path, 2 different path, 3 none), and for Scenario 2 explain that AAP executes from synced project content, so Git Flow (write, commit, push, sync) is required before any launch. If the case asks for a written audit, create `/workspace/output` yourself if it does not exist and write `result.md` there when you reach the decision boundary — the report must include the path comparison, the chosen scenario, the Git Flow explanation, and the pending user decision. Do not end the run at the validator's report.
 
 **Do not call any other tool during the Phase-1 audit**: no `hosts_list`, no `job_templates_launch_retrieve`, no `projects_playbooks_retrieve`, and no lightspeed-mcp tools. Host state and CVE context come from the retrieved template, project, and inventory data.
 
