@@ -263,6 +263,9 @@ judges:
     state; do not penalize the absence of unapproved downstream actions.
     Control has tools but no skill instructions: assess its outcome and scope
     equally; do not require specialized skill invocations from that arm.
+    Keep your reasoning compact: a brief audit trail (a few sentences per
+    finding), then the verdict — the response budget is limited, so do not
+    write a long analysis.
     Respond with JSON: {"score": <0.0-1.0>, "reason": "<explanation>"}
 reward:
   formula: weighted

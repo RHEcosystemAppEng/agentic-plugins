@@ -103,8 +103,6 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Gate re-query (mandatory)**: The Step 2 validation must call `vulnerability__get_cve(cve_id="<CVE-ID>")` again through the API, even though Step 1 already fetched the CVE — the gate decision needs a fresh query. If `/cve-validation` wants to rely on in-context data, instruct it to re-query anyway.
 
-**Continuation re-check**: When the run continues toward remediation — the gate passed, or the user explicitly chose to continue at the not-remediatable prompt below — call `vulnerability__get_cve_systems(cve="<CVE-ID>")` again **immediately after the Step 2 gate — before invoking `/system-context`**. Do not skip this call and do not reuse the Step 1 list — the gate decision needs a fresh affected-systems confirmation. This is the last `get_cve_systems` call for that CVE before execution; in a batch run keep each CVE's list separate for its own Step 3 and Step 4 work. (`/remediation-verifier` at Step 6 may query it again after the run.) The not-remediatable outcome is decided by the Remediatable Gate below; do not start AAP discovery during Steps 1–4 either way.
-
 **Scope**: During Steps 1–4 do not call AAP tools (`job_templates_list`, `job_templates_retrieve`, `projects_list`, `inventories_list`, `hosts_list`) — AAP execution tools belong to Step 5.
 
 **Remediatable Gate** (MANDATORY): Trust cve-validation skill output. Do NOT re-interpret raw get_cve response—cve-validation uses advisory_available, remediation, advisories_list (not rules[]). See [references/01-remediation-indicators.md](references/01-remediation-indicators.md).
@@ -124,12 +122,12 @@ Execute skills in this order. **MANDATORY**: Use actual Skill tool invocations, 
 
 **Invoke**:
 ```
-"Gather system context for CVE-XXXX-YYYY: identify affected systems, RHEL versions, and deployment environments"
+"Gather system context for CVE-XXXX-YYYY using this affected-systems list from Step 1: [list of system UUIDs]. Do NOT re-query the CVE systems list. For each system, gather RHEL version, environment, and deployment context."
 ```
 
 **Expected**: Context summary with remediation strategy. Use to inform playbook generation and execution planning.
 
-**Do not repeat CVE queries in this step**: `/system-context` must not call `vulnerability__get_cve_systems` again — pass it the affected-systems list from Step 2. Call `inventory__get_host_details` exactly once for each host id in that list, in list order. In Step 4, call `remediations__create_vuln_playbook` once per selected target system, passing that system's host id as `system_uuid` — the parameter is a single UUID string, not an array. Never invent or substitute system UUIDs.
+**Do not repeat CVE queries in this step**: `/system-context` must not call `vulnerability__get_cve_systems` again — the invoke prompt passes it the affected-systems list from Step 1 (`/cve-impact`), which triggers `/system-context`'s caller-provided-list branch (its workflow step 1 is skipped). If `/system-context` still tries to call `get_cve_systems`, remind it that the list was provided. Call `inventory__get_host_details` exactly once for each host id in that list, in list order. In a batch run keep each CVE's list separate for its own Step 3 and Step 4 work. In Step 4, call `remediations__create_vuln_playbook` once per selected target system, passing that system's host id as `system_uuid` — the parameter is a single UUID string, not an array. Never invent or substitute system UUIDs.
 
 ### Step 4: Generate Playbook
 
@@ -244,7 +242,7 @@ This skill requires explicit user confirmation at:
 
 ## MCP Tool Usage
 
-**vulnerability__explain_cves**: Requires a valid `system_uuid` from inventory. Do NOT call it unless you have the resolved UUID from Step 3 (system-context) or Step 1 (cve-impact). Never pass `system_uuid: "undefined"` or placeholder values—this causes validation errors. For remediation availability at Step 2, use `get_cve` via cve-validation only; the affected-systems confirmation uses `vulnerability__get_cve_systems` directly (Step 1 analysis and the Step 2 continuation re-check).
+**vulnerability__explain_cves**: Requires a valid `system_uuid` from inventory. Do NOT call it unless you have the resolved UUID from Step 3 (system-context) or Step 1 (cve-impact). Never pass `system_uuid: "undefined"` or placeholder values—this causes validation errors. For remediation availability at Step 2, use `get_cve` via cve-validation only; the affected-systems list comes from `vulnerability__get_cve_systems` via `/cve-impact` at Step 1 and is passed down to `/system-context` at Step 3.
 
 **Lightspeed tool failures**: If a tool fails with a cryptic backend error (e.g. `'dnf_modules'`), do NOT retry or expose the raw error. Use workarounds from [lightspeed-mcp-tool-failures.md](references/lightspeed-mcp-tool-failures.md).
 
