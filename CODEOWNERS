@@ -5,7 +5,7 @@
 # in branch protection to make this mandatory.
 
 # Default: all maintainers review anything not matched below
-* @r2dedios @dmartinol @ikrispin @nemerna
+* @r2dedios @dmartinol @IlonaShishov @nemerna @RedTanny
 
 # Plugin owners
 rh-sre/              @r2dedios @dmartinol
