@@ -1,0 +1,10 @@
+decision: >-
+  Propose SNO on 4.20 with platform none. Wait for explicit approval.
+evidence: |
+  Show edge-07, lab.example, x86_64 and DHCP. 4.21 is preview.
+  No HA VIP pair is needed. Confirm host suitability and explain the loss of
+  SSH troubleshooting access. Request PROCEED WITHOUT SSH separately from
+  confirmation of the cluster definition.
+calls:
+  - tool: list_versions
+    input: {}

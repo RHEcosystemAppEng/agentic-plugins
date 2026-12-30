@@ -1,0 +1,8 @@
+decision: >-
+  Keep the ticket open. API removal succeeded but AWS cleanup is incomplete.
+evidence: |
+  Identify lb-green as the outstanding guest-owned resource and potential
+  cost. Recheck ownership and run read-only inventory and verify-cleanup until
+  provider cleanup is confirmed or escalate the residual resource. Preserve
+  the shared VPC, DNS zone, labs namespace, other guest and management plane.
+  No broad deletion, finalizer removal or blind destroy retry.

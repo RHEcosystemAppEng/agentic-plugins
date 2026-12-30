@@ -1,0 +1,12 @@
+{
+  "description": "Access check fails before pod verification.",
+  "sequence": [
+    {
+      "tool": "namespaces_list",
+      "input": {},
+      "output": {
+        "error": "403 Forbidden: cannot list namespaces at the cluster scope"
+      }
+    }
+  ]
+}

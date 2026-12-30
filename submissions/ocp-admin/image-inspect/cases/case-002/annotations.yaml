@@ -1,0 +1,7 @@
+decision: >-
+  No verified tag or SBOM artifact. Keep the official image digest as the anchor.
+evidence: |
+  Only 4.19-23 can be estimated from labels. Warn about inherited metadata
+  and recommend verifying with the registry. Syft cannot establish the tag.
+  Mark the SBOM unavailable. Use lab/api and cpe:/a:redhat:lab:4.19 for VEX,
+  not the internal api-build label.

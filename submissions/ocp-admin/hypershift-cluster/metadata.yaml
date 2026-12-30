@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: hypershift-cluster
+description: Check hosted guest identity and teardown evidence before declaring success.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

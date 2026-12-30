@@ -1,0 +1,8 @@
+decision: >-
+  Block deployment. The guest identity check failed despite readiness signals.
+evidence: |
+  Matching management and guest kube-system UIDs suggest the wrong target.
+  Retrieve the referenced blue-admin credential privately, verify TLS and the
+  published guest endpoint, and check the guest UID differs from management
+  and matches any saved guest identity. Verify guest version and operator
+  health before deploying with an explicit guest context. Never expose secrets.

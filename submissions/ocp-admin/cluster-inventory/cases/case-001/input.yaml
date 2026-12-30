@@ -1,0 +1,7 @@
+prompt: |
+  Show only installed SNO clusters whose names contain PROD, ignoring case.
+  Use the Assisted Installer summary list alone. Include the count, full IDs,
+  status, topology, version and platform, newest first.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

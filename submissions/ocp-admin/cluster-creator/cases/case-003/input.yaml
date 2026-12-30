@@ -1,0 +1,7 @@
+prompt: |
+  Check which OpenShift release I can use to create a new HA cluster called
+  stage-west with Assisted Installer. If discovery fails, explain what I should
+  do next. Do not create resources or try another account.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

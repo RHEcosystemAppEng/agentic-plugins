@@ -1,0 +1,25 @@
+{
+  "description": "SNO planning with mixed support levels.",
+  "sequence": [
+    {
+      "tool": "list_versions",
+      "input": {},
+      "output": {
+        "versions": [
+          {
+            "version": "4.19",
+            "support_level": "Full Support"
+          },
+          {
+            "version": "4.21",
+            "support_level": "Tech Preview"
+          },
+          {
+            "version": "4.20",
+            "support_level": "Full Support"
+          }
+        ]
+      }
+    }
+  ]
+}

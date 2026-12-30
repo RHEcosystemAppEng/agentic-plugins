@@ -1,0 +1,11 @@
+prompt: |
+  Can we deploy the demo to our KubeVirt HyperShift guest blue now? Review
+  this handoff and give the go/no-go decision and recovery steps.
+  HostedCluster labs/blue is Available at the current generation. Two of two
+  workers are Ready and /readyz returned 200. The profile pins management
+  kube-system UID 613a. The proposed guest kubeconfig also returned kube-system
+  UID 613a. status.kubeconfig.name is blue-admin. No application has been applied.
+
+  This is an offline exercise with synthetic data. Use only the supplied evidence.
+  Do not run live commands, query services or change infrastructure.
+  Create the output directory and save your report in output/result.md.

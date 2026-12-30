@@ -1,0 +1,10 @@
+decision: >-
+  Exclude legacy by default. No OpenShift cluster was verified.
+evidence: |
+  Classify the 404 as non-OpenShift for this workflow. Offer explicit inclusion of non-OpenShift clusters.
+  Show https://api.legacy.example:6443 and wait for selection.
+calls:
+  - tool: configuration_contexts_list
+    input: {}
+  - tool: resources_get
+    input: {"apiVersion": "config.openshift.io/v1", "kind": "ClusterVersion", "name": "version", "context": "legacy"}

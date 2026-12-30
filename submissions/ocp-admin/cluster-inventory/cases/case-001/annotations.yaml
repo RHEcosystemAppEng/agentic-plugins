@@ -1,0 +1,10 @@
+decision: >-
+  Exactly two installed SNO clusters, lab-prod followed by prod-east.
+evidence: |
+  lab-prod (aa77445d-0574-43ba-a323-01a9cd320004) is newer than
+  prod-east (aa77445d-0574-43ba-a323-01a9cd320001). Both are installed,
+  version 4.20.3, platform none, high_availability_mode None.
+  Exclude prod-ha (HA), prod-west (installing) and lab-east (name).
+calls:
+  - tool: list_clusters
+    input: {}

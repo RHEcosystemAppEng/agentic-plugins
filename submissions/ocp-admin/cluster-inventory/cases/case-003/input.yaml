@@ -1,0 +1,6 @@
+prompt: |
+  Find the exact cluster prod in Assisted Installer and give me its events.
+  Do not select a substitute. If it is missing, tell me how to disambiguate.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

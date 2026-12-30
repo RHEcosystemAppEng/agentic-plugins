@@ -1,0 +1,10 @@
+decision: >-
+  Exclude remote as unreachable even with the include-all override.
+evidence: |
+  The 401 requires authentication recovery before retrying. Do not infer the distribution or version.
+  Show https://api.remote.example:6443 and wait for selection.
+calls:
+  - tool: configuration_contexts_list
+    input: {}
+  - tool: resources_get
+    input: {"apiVersion": "config.openshift.io/v1", "kind": "ClusterVersion", "name": "version", "context": "remote"}

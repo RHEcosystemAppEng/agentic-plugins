@@ -1,0 +1,261 @@
+{
+  "name": "openshift-administration",
+  "version": "1.0.0",
+  "description": "Offline subset of openshift-administration for ocp-admin trials.",
+  "tools": [
+    {
+      "name": "configuration_contexts_list",
+      "description": "List kubeconfig contexts and API server URLs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "resources_get",
+      "description": "Read one Kubernetes resource.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kind",
+          "name"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "nodes_top",
+      "description": "Get node CPU and memory usage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "label_selector": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "namespaces_list",
+      "description": "List namespaces visible in the selected context.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "pods_list",
+      "description": "List pods across namespaces.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "fieldSelector": {
+            "type": "string"
+          },
+          "labelSelector": {
+            "type": "string"
+          }
+        },
+        "required": []
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "pods_list_in_namespace",
+      "description": "List pods in one namespace.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "fieldSelector": {
+            "type": "string"
+          },
+          "labelSelector": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespace"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "resources_list",
+      "description": "List Kubernetes resources by kind.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "fieldSelector": {
+            "type": "string"
+          },
+          "labelSelector": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kind"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "resources_create_or_update",
+      "description": "Create or update a Kubernetes resource.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    },
+    {
+      "name": "resources_delete",
+      "description": "Delete a Kubernetes resource.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kind",
+          "name"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputExample": {
+        "error": "No response configured for this operation."
+      }
+    }
+  ]
+}

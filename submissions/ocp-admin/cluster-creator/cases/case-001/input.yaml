@@ -1,0 +1,8 @@
+prompt: |
+  I need an Assisted Installer briefing for edge-07.lab.example on one x86_64
+  server with DHCP. Select the newest fully supported version available to me.
+  I want to omit SSH. What configuration and confirmations would you propose?
+  This is planning only. Do not create anything or generate keys.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.

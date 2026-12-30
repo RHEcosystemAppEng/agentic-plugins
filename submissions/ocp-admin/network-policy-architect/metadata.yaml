@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: network-policy-architect
+description: Design least-privilege flows and verify workload selectors before applying policies.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

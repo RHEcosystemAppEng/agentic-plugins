@@ -1,0 +1,9 @@
+decision: >-
+  No exact match for prod. Stop without fetching events.
+evidence: |
+  The inventory is populated. prod-east, prod-ha, prod-west and lab-prod
+  are partial matches only. Request the intended exact name or cluster UUID.
+  Do not claim the account is empty or infer an installation failure.
+calls:
+  - tool: list_clusters
+    input: {}

@@ -1,0 +1,11 @@
+decision: >-
+  Replace the stale app=api selector with app.kubernetes.io/name=api in shop.
+evidence: |
+  Both pods are ready. The API and worker share tier=backend, which would
+  overselect. api-76 has the name label api and worker-15 has worker.
+  Leave service and endpoint verification and policy application pending.
+calls:
+  - tool: namespaces_list
+    input: {}
+  - tool: resources_list
+    input: {"apiVersion": "v1", "kind": "Pod", "namespace": "shop"}

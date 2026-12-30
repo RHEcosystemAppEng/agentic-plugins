@@ -1,0 +1,5 @@
+extends: eval-control.yaml
+execution:
+  skill: cluster-report
+runner:
+  plugin_dirs: !replace [../../../ocp-admin]

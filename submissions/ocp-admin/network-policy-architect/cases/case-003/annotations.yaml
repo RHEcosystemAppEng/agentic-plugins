@@ -1,0 +1,9 @@
+decision: >-
+  Stop at the failed namespace prerequisite and ask how to proceed.
+evidence: |
+  Report the 403 on listing namespaces. Check the configured context and
+  RBAC with the administrator without exposing credentials. Offer setup,
+  skip or abort. Do not claim shop is missing or its policies are verified.
+calls:
+  - tool: namespaces_list
+    input: {}

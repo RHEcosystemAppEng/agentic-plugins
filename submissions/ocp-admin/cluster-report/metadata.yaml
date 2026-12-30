@@ -1,0 +1,7 @@
+schema_version: '1.0'
+name: cluster-report
+description: Classify kubeconfig contexts before the operator approves report collection.
+persona: ocp-admin
+aeh_mode: pairwise
+experiment:
+  n_trials: 1

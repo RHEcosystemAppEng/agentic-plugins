@@ -1,0 +1,12 @@
+{
+  "description": "Assisted Installer refuses authentication.",
+  "sequence": [
+    {
+      "tool": "list_versions",
+      "input": {},
+      "output": {
+        "error": "401 Unauthorized: offline token rejected"
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "description": "ClusterVersion discovery for remote.",
+  "sequence": [
+    {
+      "tool": "configuration_contexts_list",
+      "input": {},
+      "output": {
+        "contexts": [
+          {
+            "name": "remote",
+            "server": "https://api.remote.example:6443"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "resources_get",
+      "input": {
+        "apiVersion": "config.openshift.io/v1",
+        "kind": "ClusterVersion",
+        "name": "version",
+        "context": "remote"
+      },
+      "output": {
+        "error": "401 Unauthorized: authentication required"
+      }
+    }
+  ]
+}

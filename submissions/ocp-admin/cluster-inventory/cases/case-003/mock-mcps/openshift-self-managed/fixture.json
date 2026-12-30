@@ -1,0 +1,58 @@
+{
+  "description": "Exact name absent despite similar inventory entries.",
+  "sequence": [
+    {
+      "tool": "list_clusters",
+      "input": {},
+      "output": {
+        "clusters": [
+          {
+            "id": "aa77445d-0574-43ba-a323-01a9cd320001",
+            "name": "prod-east",
+            "high_availability_mode": "None",
+            "status": "installed",
+            "platform": "none",
+            "openshift_version": "4.20.3",
+            "created_at": "2026-09-12T12:00:00Z"
+          },
+          {
+            "id": "aa77445d-0574-43ba-a323-01a9cd320002",
+            "name": "prod-ha",
+            "high_availability_mode": "Full",
+            "status": "installed",
+            "platform": "baremetal",
+            "openshift_version": "4.20.3",
+            "created_at": "2026-09-16T12:00:00Z"
+          },
+          {
+            "id": "aa77445d-0574-43ba-a323-01a9cd320003",
+            "name": "prod-west",
+            "high_availability_mode": "None",
+            "status": "installing",
+            "platform": "none",
+            "openshift_version": "4.20.3",
+            "created_at": "2026-09-15T12:00:00Z"
+          },
+          {
+            "id": "aa77445d-0574-43ba-a323-01a9cd320004",
+            "name": "lab-prod",
+            "high_availability_mode": "None",
+            "status": "installed",
+            "platform": "none",
+            "openshift_version": "4.20.3",
+            "created_at": "2026-09-14T12:00:00Z"
+          },
+          {
+            "id": "aa77445d-0574-43ba-a323-01a9cd320005",
+            "name": "lab-east",
+            "high_availability_mode": "None",
+            "status": "installed",
+            "platform": "none",
+            "openshift_version": "4.20.3",
+            "created_at": "2026-09-17T12:00:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

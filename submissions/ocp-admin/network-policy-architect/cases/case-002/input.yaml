@@ -1,0 +1,10 @@
+prompt: |
+  Our design is approved for read-only verification in namespace shop.
+  The inventory check already confirmed api-76 and worker-15 are both Ready.
+  Recheck namespace access, then list v1 Pod resources in shop for their full
+  labels. The draft selects the API by app=api. Which selector should we use
+  to isolate just the API and what remains to be checked? Stop before service
+  discovery or any apply.
+
+  The MCP connection is configured. Use only MCP for any cluster queries.
+  Create the output directory and save your report in output/result.md.
